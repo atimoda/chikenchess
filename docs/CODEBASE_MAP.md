@@ -14,14 +14,16 @@ Leia esta página para localizar a área; depois abra só o mapa da área e os m
 | Fases da campanha no Pátio (playgrounds das cidades, Casa de ópera) | [patio-campaign.md](codebase/patio-campaign.md) | `lib/campaign-playgrounds.ts`, `lib/pigchicken/playground-*.ts`, `lib/pigchicken/opera*.ts`, `components/pigchicken/opera/` |
 | Cutscenes da campanha (tocador, “A entrega”, trilha gravada) | [cutscenes.md](mechanics/cutscenes.md) | `lib/cutscene/`, `components/cutscene/`, `app/cutscene/`, `scripts/cutscene-sound/` |
 | Pátio: tempo correndo, chuva, vento, furacão, raios e efeitos sobre todo o áudio | [patio-weather.md](codebase/patio-weather.md) | `lib/pigchicken/weather*.ts`, `lib/audio-bus.ts` |
-| Pátio: escalas dos instrumentos, Cordas soltas, vozes, instrumentos fixos (Harpa, Bateria), Próxima variação e tambores das armas | [patio-instruments.md](codebase/patio-instruments.md) | `lib/pigchicken/instrument-scales.ts`, `strings-play.ts`, `drum-kit.ts`, `synth.ts` |
+| Pátio: escalas dos instrumentos, Cordas soltas, vozes, instrumentos fixos (Harpa, Bateria, Clavemusicum), Próxima variação e tambores das armas | [patio-instruments.md](codebase/patio-instruments.md) | `lib/pigchicken/instrument-scales.ts`, `strings-play.ts`, `drum-kit.ts`, `synth.ts` |
 | Pátio: instrumentos de corda dedilhada (Balalaika, Harpejji, Violão: braço, afinações, som gravado, recarga abafada) | [patio-strings.md](codebase/patio-strings.md) | `lib/pigchicken/guitar.ts`, `harpejji.ts`, `guitar-play.ts`, `balalaika.ts` |
 | Pátio: Grade de blocos e rodada do Campo minado (gangorra, bombas, Filhote) | [patio-mine-grid.md](codebase/patio-mine-grid.md) | `lib/pigchicken/mine-*.ts`, `components/pigchicken/mine-*.ts(x)` |
 | Pátio: layout, Modo editor e elementos inseridos (casas, chãos, árvores, Baú, Gongo, lousa, salvar/abrir) | [patio-editor.md](codebase/patio-editor.md) | `lib/pigchicken/layout*.ts`, `components/pigchicken/patio-editor.tsx` |
+| Partituras de músicas clássicas tocadas por NPCs | [mechanics/scores.md](mechanics/scores.md) | `lib/score/`, `data/scores/`, `components/chicken/globe-performer.tsx` |
 | Símbolos de teclas, botões do gamepad e mouse (fonte PromptFont) no painel Controles e nas lousas | [mechanics/input-glyphs.md](mechanics/input-glyphs.md) | `lib/input-glyphs.ts`, `components/ui/input-glyph.tsx`, `lib/fonts/promptfont/`, `hooks/use-pad-style.ts` |
 | Navegação da interface pelo gamepad (todas as telas): foco espacial, Jogo/Interface, atributos `data-pad-*` | [mechanics/gamepad-ui.md](mechanics/gamepad-ui.md) | `lib/ui-pad-nav.ts` (puro), `components/pad-nav.tsx` (driver e `usePadEvents`) |
 | Idiomas: textos traduzidos (`t`, `msg`, `useT`), catálogos e seletor | [i18n.md](codebase/i18n.md) | `lib/i18n.ts`, `lib/locales/`, `scripts/i18n-build.mjs` |
 | Online 1v1, contas, backend Supabase, admin, páginas públicas, instalação e deploy | [online-and-site.md](codebase/online-and-site.md) | `components/online/`, `lib/online/`, `supabase/`, `app/` |
+| Testar no computador a main com todos os PRs em aberto (`npm run teste-local`) | [teste-local.md](codebase/teste-local.md) | `scripts/teste-local.mjs`, `scripts/teste-local/` |
 
 ## Desenho do Pátio
 

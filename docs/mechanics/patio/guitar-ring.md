@@ -61,3 +61,5 @@ Não conferido aqui: o som e a sensação em aparelho físico.
 ## Ideias futuras
 
 - As casas do acorde também piscando na escala vertical.
+
+Os tipos de acorde de 31 notas do [Clavemusicum](clavemusicum.md) estão na mesma tabela (`CHORD_TYPES`, com `steps`), mas não aparecem na lista do Violão.

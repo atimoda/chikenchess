@@ -29,4 +29,4 @@ Vale na campanha (ambas as engines) e no online, fora do layout mobile e do embe
 
 - **Campanha**: o kit pode ser trocado durante a partida. O menu lista todos os kits como `ANO CIDADE`, primeiro os liberados (a cidade da partida e as fases conquistadas na campanha, `conqueredCityIds` do perfil), depois os bloqueados, esmaecidos e com cadeado. Passar o mouse num bloqueado, ou clicar nele, mostra “Locked (Campaign)” e não seleciona. Escolher um liberado carrega o kit (`loadCityKit`) e troca só os instrumentos das peças brancas (`replaceTeamKit` em `hooks/use-music.ts`), mantendo o loop de cada peça, tom, escala, progressão e Sections; as pretas continuam com o kit da cidade. A escolha vale só para essa partida e volta à cidade ao trocar de cidade.
 - **Online (kit)**: mostra o kit da própria conta, sem troca durante a partida.
-- Não aparece na partida sobre o Pátio (embed) nem na Mesa de chickenchess entre duas pessoas (hotseat).
+- Não aparece na partida sobre o Pátio (embed) nem na Mesa de xadrez entre duas pessoas (hotseat).

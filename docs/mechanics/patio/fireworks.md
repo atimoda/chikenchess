@@ -21,7 +21,7 @@ Vale em todos os modos do Pátio (offline, tela dividida e online).
   - **Anel duplo (`ring`):** casca estilo Saturno em 3D (globo central + dois anéis inclinados em perspectiva real).
   - **Estalo (`crackle`):** coroa brocada que explode em cascata de micro-estalos cintilantes com crepitação estéreo.
   - **Crossette (`crossette`):** estrelas grossas que se partem em 4 sub-estrelas perpendiculares no meio do trajeto com mini-flash e estalo seco (`pop`).
-- **Paletas:** Festivo, Dourado e prata, Neon, Pôr do sol, Gelo e safira, Arco-íris e **Cor do evento** (usa a cor da raridade do Baú, a cor do time vencedor na Partida, o dourado na Mesa de chickenchess ou as cores dos graus da escala no Boss e nas músicas).
+- **Paletas:** Festivo, Dourado e prata, Neon, Pôr do sol, Gelo e safira, Arco-íris e **Cor do evento** (usa a cor da raridade do Baú, a cor do time vencedor na Partida, o dourado na Mesa de xadrez ou as cores dos graus da escala no Boss e nas músicas).
 - **Áudio:** síntese estéreo (`StereoPannerNode`) com ruído rosa/marrom, saturação suave de onda de choque, reverberação procedural de céu aberto (`ConvolverNode`) e compressor no bus de fogos: *thump* oco de morteiro + chiado de propelente + assobio helicoidal opcional no lançamento, estalo + sub-grave + trovão de pólvora + chiado de ignição no estouro, *pops* no Crossette e chuva estéreo de estalos na crepitação. Segue o volume de Efeitos com atenuação pela distância horizontal da câmera e pode ser desligado por configuração (**Som dos fogos**).
 - **Qualidade gráfica:** acompanha a qualidade configurada em Camadas (`Alta`, `Média`, `Baixa`, `Baixíssima`), reduzindo densidade, comprimento da cauda e limite simultâneo de estrelas e faíscas para manter fluidez.
 
@@ -35,7 +35,7 @@ Os campos de Fogos (**Estilo**, **Cores dos fogos**, **Foguetes** 1–60, **Dura
 | **Fogueira da Miração** (`miracao`) | Ao afinar todas as vozes da Entidade (Boss) | Show variado (Cor do evento, 10 foguetes) |
 | **Jukebox / Vitrola** (`jukebox`, `vitrola`) | Ao vencer uma música (fase de notas / guitar-hero) | Show variado (Festivo, 8 foguetes) |
 | **Gerenciador de partida** (`matchmanager`) | Ao vencer a Partida (não dispara em empate) | Show variado (Cor do evento / time vencedor, 12 foguetes) |
-| **Mesa de chickenchess** (`chesstable`) | Ao vencer na mesa (entrega da Chave de ouro) | Salgueiro (Dourado e prata, 5 foguetes) |
+| **Mesa de xadrez** (`chesstable`) | Ao vencer na mesa (entrega da Chave de ouro) | Salgueiro (Dourado e prata, 5 foguetes) |
 
 Além disso, a **Campanha do Templo do Gongo** (ao passar de fase ou vencer) e o fim de rodada do **Campo minado** também disparam salvas realistas de fogos automaticamente.
 

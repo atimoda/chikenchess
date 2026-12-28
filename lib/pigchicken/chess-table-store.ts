@@ -1,6 +1,6 @@
 // The Mesas de chickenchess of the Pátio open in this browser (lib/pigchicken/chess-table.ts has their rules): where
 // they stand, the options picked on each one (by a slam on its top: they last while the Pátio is open, over the ones
-// its element saves), each one's queue and match, the match this screen shows and the Chaves de ouro it won.
+// its element saves), each one's queue and match, the match this screen shows and what it won.
 // Runtime only.
 //
 // Who decides: offline, this browser; online, the lobby's owner. Everything a player of another browser does at a
@@ -13,24 +13,30 @@
 // chess-table-play.ts); the match over the Pátio reads the match this screen shows, plays its moves here and says
 // how it ended (components/pigchicken/patio-chess.tsx).
 import {
-  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessHoldsCards, chessKeep, chessLeave, chessMode, chessNpcRoom, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessUseNpc, chessWho, defaultChessTable,
-  chessWhoParts, chessPrized, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, npcOf, whoOf,
-  type ChessOption, type ChessResult, type ChessSide, type ChessTableParams, type ChessTableState, type NetChessTable,
+  CHESS_RANDOM, CHESS_VIEW_REACH, chessAct, chessOutcome, chessPiks, chessHoldsCards, chessKeep, chessLeave, chessMode, chessNpcRoom, chessQuit, chessResultOf, chessStart, chessTick, chessUse, chessUseNpc, chessWho, defaultChessTable,
+  chessWhoParts, chessPrized, chessPrompt, exportChessTable, idleChessTable, importChessTable, isBot, nextChessOption, normalizeChessTable, npcOf, whoOf,
+  type ChessMode, type ChessNext, type ChessOption, type ChessOutcome, type ChessResult, type ChessRival, type ChessSide, type ChessTableParams, type ChessTableState, type NetChessTable,
 } from './chess-table'
+import type { BotLevel } from '../chess-bots'
+import type { NpcGame } from './npc'
 
 // a table in the world: its element's box (world units) and the options it saves
 export type ChessTableBox = { id: string; x: number; y: number; w: number; h: number; params: ChessTableParams }
 export type ChessRole = 'local' | 'owner' | 'follower'
 // the match this screen shows: at which table, which of its sides this screen plays ('both': two players of this
-// screen; null: it watches), whether it runs the bot, minimized here
+// screen; null: it watches), whether it runs the bot, minimized here (whoever watches starts so: the board over the
+// table shows the match, and Usar brings the big one), silenced here (Minimizar partida)
 export type ChessView = {
   key: string; tableId: string; serial: number; side: 'w' | 'b' | 'both' | null; botHere: boolean; hotseat: boolean
-  phase: 'countdown' | 'playing'; since: number; minimized: boolean
+  phase: 'countdown' | 'playing'; since: number; minimized: boolean; silent: boolean
 }
 
 let boxes: ChessTableBox[] = []
 const states = new Map<string, ChessTableState>()
 const picked = new Map<string, ChessTableParams>()
+// the tables whose ChickenChess a player opened with a Chave, and the ones put back to plain chess by a slam
+const unlocked = new Set<string>()
+const plain = new Set<string>()
 // when each option of each table last changed (performance.now ms): its tag's flip and the city's photo
 const changedAt = new Map<string, number>()
 let role: ChessRole = 'local'
@@ -39,10 +45,12 @@ let serial = 0
 let view: ChessView | null = null
 // the matches minimized and the ones closed on this screen (by their key, `${table}:${serial}`)
 const minimized = new Set<string>()
+// the ones others play that were opened to watch here
+const watched = new Set<string>()
 const dismissed = new Set<string>()
-// the players of this screen who won a Chave de ouro and still have to get it (with the Piks of its table); the
-// matches that already gave one
-export type ChessReward = { who: string; piks: number; tableId: string }
+// what the matches gave the players of this screen and they still have to get: the Piks, the Chave de ouro when it is
+// hers, and what happened; the matches that already gave theirs
+export type ChessReward = { who: string; piks: number; tableId: string; key: boolean; mode: ChessMode; city: string; npc: boolean; won: { outcome: ChessOutcome; rival: ChessRival } | null }
 const rewards: ChessReward[] = []
 const rewarded = new Set<string>()
 // where the one who listens is (the first player's body, world units): how loud the match's music is
@@ -73,8 +81,11 @@ export const chessTableStore = {
   // counts over the slams; a table whose options cannot be changed plays with the ones it saves)
   params: (id: string): ChessTableParams => {
     const saved = boxes.find(b => b.id === id)?.params, p = picked.get(id)
-    return p && saved?.tags !== false ? { ...p, photo: saved?.photo ?? p.photo, tags: true, prize: saved?.prize ?? p.prize, piks: saved?.piks ?? p.piks, fireworks: saved?.fireworks ?? p.fireworks } : saved ?? { ...defaultChessTable(), radius: 0, piks: 0 }
+    return p && saved?.tags !== false ? { ...p, photo: saved?.photo ?? p.photo, tags: true, chicken: saved?.chicken ?? p.chicken, bot: saved?.bot ?? p.bot, prize: saved?.prize ?? p.prize, piks: saved?.piks ?? p.piks, fireworks: saved?.fireworks ?? p.fireworks } : saved ?? { ...defaultChessTable(), radius: 0, piks: 0 }
   },
+  // a table's ChickenChess is open, and what its next match is
+  isOpen: (id: string) => chessTableStore.params(id).chicken === 'free' || unlocked.has(id),
+  game: (id: string): ChessMode => (chessTableStore.isOpen(id) && !plain.has(id) ? 'chicken' : 'chess'),
   changedAt: (id: string, option: ChessOption) => changedAt.get(`${id}:${option}`) ?? -Infinity,
   // a player of this screen by her Parquinho id, as the tables know her
   who: (local: string) => chessWho(myPid, local),
@@ -97,12 +108,12 @@ const randomCity = () => cityIds[Math.floor(Math.random() * cityIds.length)] ?? 
 export function setChessTables(list: ChessTableBox[]) {
   boxes = list
   let changed = false
-  for (const id of [...states.keys()]) if (!list.some(b => b.id === id)) { states.delete(id); picked.delete(id); changed = true }
+  for (const id of [...states.keys()]) if (!list.some(b => b.id === id)) { states.delete(id); picked.delete(id); unlocked.delete(id); plain.delete(id); changed = true }
   if (changed) { dirty = true; refreshView(); emit() }
 }
 // another Pátio opened: nothing of the last one stays
 export function resetChessTables() {
-  states.clear(); picked.clear(); changedAt.clear(); rewards.length = 0; rewarded.clear(); minimized.clear(); dismissed.clear()
+  states.clear(); picked.clear(); unlocked.clear(); plain.clear(); changedAt.clear(); rewards.length = 0; rewarded.clear(); minimized.clear(); watched.clear(); dismissed.clear()
   outbox = []; dirty = false; view = null
   emit()
 }
@@ -115,8 +126,9 @@ export type ChessRequest =
   | ['r', string, number, ChessResult] // the board's verdict: table, match, result
   | ['x', string, number, string] // Encerrar partida: table, match, the player
   | ['l', string, string] // walked away from a queue: table, the player
-  | ['s', string, 'city' | 'radius'] // a slam on the top: table, option
-  | ['n', string, string, string] // an NPC's invitation accepted: table, the NPC (its element's id), the player
+  | ['s', string, ChessOption] // a slam on the top: table, option
+  | ['k', string] // the table's ChickenChess opened with a Chave
+  | ['n', string, string, string, ChessMode] // an NPC's invitation accepted: table, the NPC (its element's id), the player, what they play
 
 // a busy browser: one of its players is in a match on at another table (a screen shows one match at a time)
 function busy(pid: number, but: string) {
@@ -127,10 +139,18 @@ function busy(pid: number, but: string) {
   return false
 }
 const canStart = (id: string, s: ChessTableState) => s.seats.every(o => { const w = whoOf(o); return w === null || !busy(chessWhoParts(w).pid, id) })
-const nextMatch = (id: string) => {
-  const city = chessTableStore.params(id).city
-  return { serial: ++serial, city: city === CHESS_RANDOM ? randomCity() : city }
+const nextMatch = (id: string): ChessNext => {
+  const { city, bot } = chessTableStore.params(id)
+  return { serial: ++serial, city: city === CHESS_RANDOM ? randomCity() : city, mode: chessTableStore.game(id), bot }
 }
+
+// the NPCs of the world that challenge at the tables, by their element's id: what each one plays, how hard, and its
+// breed (its face beside the board)
+export const chessNpcs = new Map<string, { game: NpcGame; bot: BotLevel; breed: string }>()
+
+// Whether beating the bot at this game wins a phase of the campaign: ChickenChess always does; plain chess where a
+// challenger plays it, or where there is no challenger to ask for a Chave
+export const chessWinsPhase = (mode: ChessMode) => mode === 'chicken' || !chessNpcs.size || [...chessNpcs.values()].some(n => n.game === 'chess')
 
 // the table where an NPC of the layout is playing (as the bot), if any
 export function chessNpcSeat(npc: string): { id: string; side: ChessSide } | null {
@@ -184,7 +204,8 @@ function apply(from: number, r: ChessRequest, now: number): boolean {
   else if (r[0] === 'n') {
     const who = chessWho(from, r[3])
     if (busy(from, id) || chessNpcSeat(r[2]) || !chessNpcRoom(s, who)) return false
-    next = chessUseNpc(s, who, r[2], now, nextMatch(id))
+    const npc = chessNpcs.get(r[2])
+    next = chessUseNpc(s, who, r[2], now, { ...nextMatch(id), mode: r[4] === 'chicken' && (npc?.game === 'chicken' || chessTableStore.isOpen(id)) ? 'chicken' : 'chess', ...(npc && { bot: npc.bot }) })
     if (!canStart(id, next)) return false
     for (const [other, st] of states) if (other !== id) states.set(other, chessLeave(st, who))
   }
@@ -192,7 +213,21 @@ function apply(from: number, r: ChessRequest, now: number): boolean {
   else if (r[0] === 'r') next = chessResultOf(s, from, r[2], r[3])
   else if (r[0] === 'x') next = s.match?.serial === r[2] || s.phase === 'idle' ? chessQuit(s, chessWho(from, r[3]), now) : s
   else if (r[0] === 'l') next = chessLeave(s, chessWho(from, r[2]))
-  else if (r[0] === 's') {
+  else if (r[0] === 'k') {
+    if (chessTableStore.isOpen(id)) return false
+    unlocked.add(id); plain.delete(id)
+    changedAt.set(`${id}:mode`, now)
+    dirty = true
+    return true
+  }
+  else if (r[0] === 's' && r[2] === 'mode') {
+    if (!chessTableStore.isOpen(id)) return false
+    if (!plain.delete(id)) plain.add(id)
+    changedAt.set(`${id}:mode`, now)
+    dirty = true
+    return true
+  }
+  else if (r[0] === 's' && r[2] !== 'mode') {
     if (!chessTableStore.params(id).tags) return false
     const p = nextChessOption(chessTableStore.params(id), r[2], cityIds)
     picked.set(id, p)
@@ -219,9 +254,16 @@ function afterChange() {
   for (const [id, s] of states) {
     const m = s.match
     if (!m?.result) continue
-    const params = chessTableStore.params(id)
-    const key = keyOf(id, m.serial), prized = chessPrized(s, m.result, params.prize)
-    if (prized && mine(prized) && !rewarded.has(key)) { rewarded.add(key); rewards.push({ who: chessWhoParts(prized).local, piks: params.piks, tableId: id }) }
+    const key = keyOf(id, m.serial)
+    if (rewarded.has(key)) continue
+    rewarded.add(key)
+    const params = chessTableStore.params(id), prized = chessPrized(s, m.result, params.prize)
+    for (const side of [0, 1] as const) {
+      const who = whoOf(s.seats[side])
+      if (!mine(who)) continue
+      const won = chessOutcome(s, side), hasKey = m.mode === 'chicken' && who === prized
+      if (won || hasKey) rewards.push({ who: chessWhoParts(who!).local, piks: won ? chessPiks(params.piks, m.mode, won.rival, won.outcome) : 0, tableId: id, key: hasKey, mode: m.mode, city: m.city, npc: npcOf(s.seats[1 - side]) !== null, won })
+    }
   }
   refreshView()
 }
@@ -245,22 +287,32 @@ function refreshView() {
     if (rank >= bestD) continue
     const botHere = (mw && isBot(s.seats[1])) || (mb && isBot(s.seats[0]))
     if (side === null && s.phase !== 'playing') continue
-    best = { key, tableId: b.id, serial: s.match.serial, side, botHere, hotseat: !isBot(s.seats[0]) && !isBot(s.seats[1]), phase: s.phase, since: s.since, minimized: minimized.has(key) }
+    best = { key, tableId: b.id, serial: s.match.serial, side, botHere, hotseat: !isBot(s.seats[0]) && !isBot(s.seats[1]), phase: s.phase, since: s.since, minimized: side === null ? !watched.has(key) : minimized.has(key), silent: minimized.has(key) }
     bestD = rank
   }
-  const same = best && view && best.key === view.key && best.side === view.side && best.botHere === view.botHere && best.hotseat === view.hotseat && best.phase === view.phase && best.minimized === view.minimized
+  const same = best && view && best.key === view.key && best.side === view.side && best.botHere === view.botHere && best.hotseat === view.hotseat && best.phase === view.phase && best.minimized === view.minimized && best.silent === view.silent
   if (!same && (best || view)) { view = best; emit() }
 }
 
 // Usar on a stool: joins, leaves, starts against the bot, takes the bot's place or opens the match minimized here
 export function chessTableUse(id: string, side: ChessSide, local: string, now: number) {
   const s = chessTableStore.state(id)
-  if (s.match && minimized.has(keyOf(id, s.match.serial)) && view?.tableId === id) { chessMinimize(false); return true }
+  if (s.match && view?.minimized && view.tableId === id && chessWatchPrompt(s, side, chessWho(myPid, local))) { chessMinimize(false); return true }
   return ask(['u', id, side, local], now)
 }
 
+// a match minimized (or only watched) here: what Usar does at this stool of its table; a free place against the bot
+// comes before watching
+export function chessWatchPrompt(s: ChessTableState, side: ChessSide, who: string): 'open' | 'watch' | null {
+  if (!s.match || !view?.minimized) return null
+  if (view.side !== null) return 'open'
+  return chessPrompt(s, side, who) === 'replace' ? null : 'watch'
+}
+// a player of this screen opened a table's ChickenChess with her Chave (or had opened it before)
+export function chessTableUnlock(id: string, now: number) { ask(['k', id], now) }
+
 // an NPC's invitation accepted by a player of this screen: the match against it starts at that table
-export function chessTableNpc(id: string, npc: string, local: string, now: number) { return ask(['n', id, npc, local], now) }
+export function chessTableNpc(id: string, npc: string, local: string, mode: ChessMode, now: number) { return ask(['n', id, npc, local, mode], now) }
 
 // ---------- each frame ----------
 
@@ -284,9 +336,10 @@ export function stepChessTables(now: number, near: (local: string, box: ChessTab
     if (s !== chessTableStore.state(b.id)) { states.set(b.id, s); changed = true; dirty = true }
   }
   // a match watched from afar is minimized only while one stays near it
-  if (view && view.side === null && view.minimized) {
+  // (and one opened to watch closes once she walks off)
+  if (view && view.side === null) {
     const b = boxes.find(o => o.id === view!.tableId)
-    if (b && Math.hypot(listener.x - (b.x + b.w / 2), listener.y - (b.y + b.h)) > CHESS_VIEW_REACH) minimized.delete(view.key)
+    if (b && Math.hypot(listener.x - (b.x + b.w / 2), listener.y - (b.y + b.h)) > CHESS_VIEW_REACH) { minimized.delete(view.key); watched.delete(view.key) }
   }
   if (changed) { afterChange(); emit() } else refreshView()
 }
@@ -313,13 +366,13 @@ export function chessMatchQuit(tableId: string, serialNo: number) {
 // Minimizar partida (and back): the board goes into the table and its music stops, on this screen only
 export function chessMinimize(on: boolean) {
   if (!view) return
-  if (on) minimized.add(view.key); else minimized.delete(view.key)
+  if (on) { minimized.add(view.key); watched.delete(view.key) } else { minimized.delete(view.key); if (view.side === null) watched.add(view.key) }
   refreshView(); emit()
 }
 // the acts and the position of a table's match now
 export const chessMatchOf = (tableId: string) => states.get(tableId)?.match ?? null
 
-// the Chaves de ouro still to give, once each
+// what the matches gave, still to be handed over, once each
 export function takeChessRewards() { return rewards.length ? rewards.splice(0) : rewards }
 // the golden eggs a match ended on this screen gives (components/chess-game.tsx → embed.onEggs): to the player of
 // this screen sitting on that side, for her cesto de ovos
@@ -335,8 +388,8 @@ export function setChessListener(x: number, y: number) { listener = { x, y } }
 // ---------- online (lib/pigchicken/net-world-sync.ts) ----------
 
 // what travels in the "share" message under `ct`: a follower's requests (q) or the owner's tables (t: [id, table,
-// options picked by a slam or null])
-export type NetChessMsg = { q?: ChessRequest[]; t?: [string, NetChessTable, ChessTableParams | null][] }
+// options picked by a slam or null, its ChickenChess: 0 not opened, 1 opened, 2 opened and put back to plain chess])
+export type NetChessMsg = { q?: ChessRequest[]; t?: [string, NetChessTable, ChessTableParams | null, (0 | 1 | 2)?][] }
 
 // this browser's part: deciding (offline, or owning the lobby) or showing the owner's tables
 export function setChessRole(next: ChessRole, pid: number) {
@@ -346,7 +399,7 @@ export function setChessRole(next: ChessRole, pid: number) {
   outbox = []
   if (next === 'follower') {
     // the owner's tables come next
-    states.clear(); picked.clear()
+    states.clear(); picked.clear(); unlocked.clear(); plain.clear()
   } else if (was === 'local' || wasPid !== pid) {
     // this browser's players go on under its new pid; anyone else's leave
     for (const [id, s] of states) {
@@ -367,8 +420,9 @@ const cleanRequest = (r: unknown): ChessRequest | null => {
   if (r[0] === 'r' && num(r[2]) && (r[3] === 'w' || r[3] === 'b' || r[3] === 'draw')) return ['r', r[1], r[2], r[3]]
   if (r[0] === 'x' && num(r[2]) && str(r[3])) return ['x', r[1], r[2], r[3]]
   if (r[0] === 'l' && str(r[2])) return ['l', r[1], r[2]]
-  if (r[0] === 'n' && str(r[2], 80) && str(r[3])) return ['n', r[1], r[2], r[3]]
-  if (r[0] === 's' && (r[2] === 'city' || r[2] === 'radius')) return ['s', r[1], r[2]]
+  if (r[0] === 'n' && str(r[2], 80) && str(r[3])) return ['n', r[1], r[2], r[3], r[4] === 'chicken' ? 'chicken' : 'chess']
+  if (r[0] === 'k') return ['k', r[1]]
+  if (r[0] === 's' && (r[2] === 'city' || r[2] === 'radius' || r[2] === 'mode')) return ['s', r[1], r[2]]
   return null
 }
 
@@ -397,8 +451,12 @@ export function receiveChessNet(from: number, raw: unknown, fromOwner: boolean, 
         for (const o of ['city', 'radius'] as const) if (p[o] !== was[o]) changedAt.set(`${e[0]}:${o}`, now)
         picked.set(e[0], p)
       } else if (picked.delete(e[0])) changedAt.set(`${e[0]}:city`, now)
+      const game = chessTableStore.game(e[0])
+      if (e[3]) unlocked.add(e[0]); else unlocked.delete(e[0])
+      if (e[3] === 2) plain.add(e[0]); else plain.delete(e[0])
+      if (game !== chessTableStore.game(e[0])) changedAt.set(`${e[0]}:mode`, now)
     }
-    for (const id of [...states.keys()]) if (!seen.has(id)) states.delete(id)
+    for (const id of [...states.keys()]) if (!seen.has(id)) { states.delete(id); unlocked.delete(id); plain.delete(id) }
     afterChange(); emit()
   }
 }
@@ -416,8 +474,9 @@ export function chessNetOut(full: boolean, now = performance.now()): NetChessMsg
   const t: NetChessMsg['t'] = []
   for (const b of boxes) {
     const s = states.get(b.id), p = picked.get(b.id) ?? null
-    if (!s && !p) continue
-    t.push([b.id, exportChessTable(s ?? idleChessTable(now), now), p])
+    const chicken = plain.has(b.id) ? 2 : unlocked.has(b.id) ? 1 : 0
+    if (!s && !p && !chicken) continue
+    t.push([b.id, exportChessTable(s ?? idleChessTable(now), now), p, chicken])
   }
   return { t }
 }

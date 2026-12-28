@@ -19,6 +19,7 @@ Parado, Andando e Correndo tocam o instrumento como ele é (Correr só dobra o a
 | Teclado | 2 notas: terça / sexta / oitava | 3 notas: oitava abaixo e quinta | Planando, nota longa (1,5 s) |
 | Hangdrum, Marimbula | 2 notas: oitava / quinta / terça | como é | Planando, nota longa (2 s e 1,6 s) |
 | Piano de cauda | como é | Notas cromáticas ligadas | como é |
+| [Clavemusicum](clavemusicum.md) | um acorde por estado | um acorde | um acorde |
 | Violino | como é | como é | Planando, vibrato largo |
 | Flauta, Flauta tripla | como é | como é | Planando, vibrato largo |
 | Sax, Clarinete, Oboé, Fagote | como é | uma oitava abaixo | Planando, vibrato largo |
@@ -45,7 +46,7 @@ Parado, Andando e Correndo tocam o instrumento como ele é (Correr só dobra o a
 
 - Todo instrumento que ela carrega, em qualquer escala (primária, quintas, tensão, espiral, campo harmônico, Hangdrum, Flauta tripla, Marimbula, Cordas soltas, Estrela e Bateria quando ligadas num instrumento de mão), e o Piano de cauda. Armas, esportivos, consumíveis e bastões não têm dinâmica.
 - Parquinho, Templo e Vila, local e online, para cada player local, com qualquer controle.
-- Sentada na Harpa de pedal ou na Bateria não há estado: as binds de movimento são do próprio instrumento (sustenido, peças) e ele toca como antes. Sentada num instrumento que toca a Estrela (o Piano de cauda) valem as binds, ver abaixo.
+- Sentada na Harpa de pedal ou na Bateria não há estado: as binds de movimento são do próprio instrumento (sustenido, peças) e ele toca como antes. Sentada num instrumento que toca a Estrela (o Piano de cauda) ou no Clavemusicum valem as binds, ver abaixo.
 
 ### Estados
 
@@ -65,7 +66,7 @@ O estado sai do que o motor diz do corpo dela a cada quadro (`stanceOf`), mais a
 | Voando | no ar com Pular segurado, subindo (ou sem velocidade vertical) |
 | Slide | deslizando |
 
-- **Sentada no Piano de cauda** (`bindStance`): as binds valem como se ela se movesse: Pular é Pulando e, segurado por 0,3 s, Voando; Chocar é Chocando; Agachar é Agachado (com Esquerda ou Direita, Agachado andando; com Correr junto, Agachado correndo); Correr é Correndo; Esquerda ou Direita, Andando; nada, Parado. Ordem como no corpo: Pular primeiro, depois Chocar (a não ser com Agachar), Agachar, Correr. Planando e Slide não têm bind.
+- **Sentada no Piano de cauda** (`bindStance`): as binds valem como se ela se movesse: Pular é Pulando e, segurado por 0,3 s, Voando; Chocar é Chocando; Agachar é Agachado (com Esquerda ou Direita, Agachado andando; com Correr junto, Agachado correndo); Correr é Correndo; Esquerda ou Direita, Andando; nada, Parado. Ordem como no corpo: Pular primeiro, depois Chocar (a não ser com Agachar), Agachar, Correr. Planando e Slide não têm bind. **No Clavemusicum** têm: Pular segurado com Esquerda ou Direita é Planando, e Agachar com Correr, sem andar, é Slide.
 
 ### Volume
 

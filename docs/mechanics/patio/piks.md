@@ -34,7 +34,7 @@ Código: item `goldegg` em `lib/pigchicken/items.ts` (`isGoldEgg`, `isMoney`), `
 
 - **O ovo:** ovo dourado com brilho, o mesmo das partidas de chickenchess. No Modo editor ele está na aba Itens da paleta, grupo “Dinheiro” (“Ovo de ouro”, item solto, 1 ovo cada). Como os Piks, não ocupa o inventário e não tem lugar cheio: Golpe ou Usar perto pega na hora, inclusive um Filhote.
 - **Pegar:** soma à bolsa do player (até 99.999, `EGGS_MAX`), toca um “toc” com um sininho, mostra “+N ovo(s) de ouro” em dourado e o ovo voa girando até o cesto.
-- **Mesa de chickenchess:** no fim da partida (xeque-mate ou empate), os ovos que a regra da campanha dá ao player daquela tela (`matchEggPayout`: quem vence leva os dois contadores, empate divide, quem perde não leva) voam dele para o cesto. Contra o bot de xadrez puro o adversário não tem ovos. Entre dois players da mesma tela, leva quem venceu. Desistir ou sair não dá ovos. A partida da mesa não grava ovos no perfil; eles só chegam lá pelo Cofre (abaixo).
+- **Mesa de xadrez:** no fim da partida (xeque-mate ou empate), os ovos que a regra da campanha dá ao player daquela tela (`matchEggPayout`: quem vence leva os dois contadores, empate divide, quem perde não leva) voam dele para o cesto. Contra o bot de xadrez puro o adversário não tem ovos. Entre dois players da mesma tela, leva quem venceu. Desistir ou sair não dá ovos. A partida da mesa não grava ovos no perfil; eles só chegam lá pelo Cofre (abaixo).
 - **Cesto de ovos:** ganha-se com o primeiro ovo e entra balançando como o saco. Fica pendurado por uma corda **abaixo do saco de dinheiro** (sem saco, abaixo das Gaiolas; sem as duas coisas, no canto superior esquerdo). É um cesto raso de arame dourado (o corpo tem 60% da altura do desenho original), com alça alta em arco que nasce nas pontas da borda e pé de madeira; o trançado é vazado, sem fundo. Os ovos aparecem dentro dele, de 1 a 9 conforme a quantidade: os três primeiros deitados no fundo, vistos entre os arames, os seguintes por cima, aparecendo acima da borda. Balança com a câmera, brilha em dourado quando entra ovo e mostra o número em branco (ver Número só quando importa).
 - **Outros players locais:** um ovinho com o número, à esquerda do saquinho de Piks.
 - **A morte não leva os ovos:** só o saco rasga. Quem sai da tela dividida deixa os ovos no chão, num monte só.
@@ -59,7 +59,7 @@ Cada coisa tem o seu valor, que quem edita o Pátio pode mudar. Zero desliga.
 | Baú simples / lendário | Modo editor: campo **Piks** do Baú | 25 / 150 |
 | Música vencida numa Jukebox ou Vitrola | Modo editor: campo **Piks** do sequenciador | 100 |
 | Entidade A Vigia afinada | Modo editor: campo **Piks** da Fogueira da Miração | 500 |
-| Mesa de chickenchess | Modo editor: campo **Piks** da mesa | 200 |
+| Mesa de xadrez | Modo editor: campo **Piks** da mesa | 200 |
 | Zumbi / alien derrubado | Configurações do Pátio → Piks | 3% deles, de 1 a 10 |
 | Cada título do Campo minado | Configurações do Pátio → Piks | 50 |
 | Partida de almas, para quem vence | Gerenciador de partida: **Piks para quem vence** | 300 |
@@ -68,7 +68,7 @@ Cada coisa tem o seu valor, que quem edita o Pátio pode mudar. Zero desliga.
 - **Baú:** os Piks pulam junto com os itens, em até 5 bolos (`rewardPiles`). Um Baú salvo antes recebe o valor da sua raridade. “Vazio” só aparece quando não há item nem Piks.
 - **Música vencida:** os Piks pulam do topo do sequenciador com o “Prêmio!”, mesmo sem itens de prêmio. Sequenciadores salvos antes passam a dar 100.
 - **Entidade:** no instante em que todas as vozes ficam afinadas, os Piks pulam da Fogueira. A Fogueira passou a ter o lápis de editar só para este campo.
-- **Mesa de chickenchess:** vão direto para o saco de quem recebe a Chave de ouro (quem vence ou quem perde, conforme a mesa).
+- **Mesa de xadrez:** vão direto para o saco de quem recebe a Chave de ouro (quem vence ou quem perde, conforme a mesa).
 - **Zumbi e alien** (uma regra só para os dois, em Configurações do Pátio → Piks; `enemyDrop` em `piks.ts`, `leavePiks` em `combat.ts`):
   - **Zumbis e aliens que deixam Piks** (0 a 100%, passo 1, padrão 3%): a chance de cada um deixar um bolo ao ser derrubado. Sorteada por inimigo; zero desliga.
   - **Mínimo de Piks de cada um** e **Máximo de Piks de cada um** (de 1 a 100, padrão 1 e 10): o valor do bolo é um inteiro sorteado do mínimo ao máximo, os dois incluídos. Um empurra o outro: o mínimo nunca passa do máximo. Os dois iguais dão valor fixo.
@@ -99,5 +99,5 @@ Código: `lib/chicken/piks-wallet.ts` (carteira e volta para casa), `lib/chicken
 ## Ainda não existe
 
 - Guardar a carteira na conta online e mostrar os Piks dos players de outros navegadores.
-- Ovos de ouro em Baú, cavalete e recompensas (hoje: item solto e Mesa de chickenchess).
+- Ovos de ouro em Baú, cavalete e recompensas (hoje: item solto e Mesa de xadrez).
 - A nota com a galinha (guardada em `data/pigchicken/piks/nota-galinha.svg`).

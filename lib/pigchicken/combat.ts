@@ -60,7 +60,7 @@ import { BATON_AIR, FLICK_AIR, batonLine, batonTouches, isFlick } from './baton'
 import { LUNGE_AIR, isThrust, isTipTouch, lungePush, newFence, parryProgress, parryStops, startParry, stepFence, thrustContact, thrustEnd, thrustNow, type Fence } from './fencing'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
 import { CHAIN_DELAY, DECK_SIZE, burstReaches, burstsAlone, cardSpot, cardTouches, nextCard, type CardPhase } from './cards'
-import { GuitarRingScale, GuitarScale, HangScale, STAR_SCALE, STRINGS_SCALE, SlideScale, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
+import { GuitarScale, HangScale, STAR_SCALE, STRINGS_SCALE, SlideScale, scaleAt, stringShift, type InstrumentScale, type SlideWay } from './instrument-scales'
 import { FALL_TIME, LIP_FLIP, PEDAL_PUSH, PEDAL_SIZE, TONGUE_DIP, fallOf, sadWah, slideOfReach, stepMute, stepSlide, tongued, valveSemis, type SlideShape } from './trombone'
 import { ORBIT_MAX, ballAt, newOrbit, spinSeconds, spreadPhases, stepOrbit, type Orbit } from './note-orbit'
 import { FLOAT_DAMAGE, FLOAT_MAX, FLOAT_SIZE, launchVelocity, newFloat, reachSpeed, rungStep, stepFloat, type GlissFloat } from './gliss-float'
@@ -74,12 +74,14 @@ import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Sta
 import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
-import { BODY_PUSH, ballPush, carry, fieldMeets, fieldMeetsBox, fieldTargets, STRIKES, fieldPush, forceFieldOf, knockedAway, shove, type ForceField } from './bass-field'
+import { BODY_PUSH, ballPush, carry, fieldMeets, fieldMeetsBox, fieldTargets, STRIKES, fieldPush, forceFieldOf, knockedAway, roundForce, roundMeets, roundMiddle, roundPush, shove, type ForceField } from './bass-field'
+import { gallopAfter, gallopLength, nextGallop } from './gallop'
 import { acrossBend, pickGap, tuningNow } from './guitar'
-import { CHORD, ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
+import { CHORD, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
 import { NO_EFFECTS, type ZoneEffects } from './zone-physics'
 import { WIND_GRIP, blow as blowAlong, type SpinPull, type Wind } from './weather'
+import { REGISTER_NAMES, REGISTER_SAID, nextRegister } from './clave'
 import { aimUp, chordOn, createConductor, DEGREE_COLORS, NOTE_SYMBOLS, SCALES, type PitchSet } from './music'
 import type { Drum, Held, Vibrato, VoiceId } from './synth'
 import { AIR_VOICES } from './wind-air'
@@ -97,6 +99,11 @@ type StringNote = { held: Held | null; bullet: Bullet | null; base: number; from
 // played (s of its `t`), the dynamic now and whether Atirar (or a trigger's least push) was held last frame
 type StarPlay = { hands: StarHand[]; run: StarRun; struck: Map<number, number>; dyn: Dynamic; fireWas: boolean; t: number }
 const newStarPlay = (): StarPlay => ({ hands: [newStarHand(), newStarHand()], run: newStarRun(), struck: new Map(), dyn: 'mp', fireWas: false, t: 0 })
+// who sits where: the instrument she plays there and, at the Clavemusicum, the register Olhar pra cima left it in (`up`:
+// held last frame; lib/pigchicken/clave.ts)
+type Seated = { seat: Seat; owned: Owned; register: number; saidT: number; up: boolean }
+// a note's symbol in the air (the Clavemusicum's notes are between the numbers)
+const noteSym = (n: number) => { const i = Math.round(n) % NOTE_SYMBOLS.length; return NOTE_SYMBOLS[i < 0 ? i + NOTE_SYMBOLS.length : i] }
 type HarpState = { hands: StringHand[]; notes: Map<number, StringNote>; plucked: Map<number, number>; late: { index: number; r: number; due: number; bonus: number }[]; t: number; star: StarPlay }
 const newHarp = (): HarpState => ({ hands: [newStringHand(), newStringHand()], notes: new Map(), plucked: new Map(), late: [], t: 0, star: newStarPlay() })
 /**
@@ -393,7 +400,7 @@ export function combineEffects(list: readonly Effect[]): Effect | null {
 // room: the house it lies in (lib/pigchicken/house-rooms.ts): it rests on that room's floors and only whoever is in
 // there sees it and takes it
 // fly: a bill of Piks in the air (lib/pigchicken/piks.ts): it floats down instead of falling
-export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: number; resting: boolean; noPick: number; mirror?: number; room?: string; fly?: BillFly }
+export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: number; resting: boolean; noPick: number; mirror?: number; room?: string; fly?: BillFly; vx?: number }
 // a Baú of the layout (lib/pigchicken/chests.ts): x is its middle, y the floor it stands on. lid: 0 shut … 1 open
 // (eased by the world's step); t: s since it opened; shake: s left of the shiver of a press that could not open it
 // room: the house it stands in (only whoever is in there opens it)
@@ -445,6 +452,7 @@ export type FrameInput = {
   pickVariations?: boolean
   groupVariations?: boolean
   move?: { from: number; to: number; after: boolean } | null // a slot dragged on the bar, dropped before / after another
+  toss?: { item: Owned; x: number; y: number } | null // an item dragged out of the bar, let go at this world point: thrown there as softly as it goes
   deselect?: boolean // empty hands without dropping anything; cancels prepared actions
   cancelFire?: boolean // UI, focus loss or a grabbed/portal chicken cancels preparation
   grab?: boolean // standing on an item: takes it (free slot) or swaps it with the held one (full inventory)
@@ -792,10 +800,18 @@ export function createCombat() {
       if (!by) stanceDefs.set(d, by = {})
       out = by[stance] ??= stanceItem(d, stance)
     }
-    if (d.arp === 'repeat') out = repeated(out)
-    return scaleOf(held(), d) instanceof GuitarRingScale ? ringed(out) : out
+    if (d.arp === 'repeat' || out.gallop > 0) out = repeated(out)
+    if (seated?.register) out = registered(out, seated.register)
+    return scaleOf(held(), d).stanceChords ? ringed(out) : out
   }
-  // Repetir plays one note, the aim's, again and again: her stance's chord is for the patterns
+  // the Clavemusicum in the register Olhar pra cima left it in, octaves over its own
+  const registerDefs = new WeakMap<ItemDef, Record<number, ItemDef>>()
+  function registered(d: ItemDef, register: number) {
+    let by = registerDefs.get(d)
+    if (!by) registerDefs.set(d, by = {})
+    return by[register] ??= { ...d, octave: d.octave + register }
+  }
+  // Repetir and the Galope play one note, the aim's, again and again: her stance's chord is for the patterns
   const repeatDefs = new WeakMap<ItemDef, ItemDef>()
   function repeated(d: ItemDef): ItemDef {
     let one = repeatDefs.get(d)
@@ -949,8 +965,8 @@ export function createCombat() {
       // the two highest strings of a neck, the ones a bass pops (Slap e pop; the others are slapped with the thumb)
       high: () => sc instanceof GuitarScale && sc.touch(q).string >= sc.strings - 2,
       pedal: () => sc instanceof SlideScale && sc.pedalAt(music, q),
-      // the Violão horizontal's cells that play some notes (null: another scale)
-      frets: (notes: readonly number[]) => (sc instanceof GuitarRingScale ? sc.cellsOf(music, q, notes) : null),
+      // the cells that play some notes, on a scale where her stance says the chord (null: another scale)
+      frets: (notes: readonly number[]) => sc.cellsOf(music, q, notes),
     }
   }
   // ---------- Aim Assist (lib/pigchicken/aim-assist.ts) ----------
@@ -1037,7 +1053,7 @@ export function createCombat() {
     const b: Bullet = {
       x: muzzle.x, y: muzzle.y, vx: 0, vy: 0, dist: 0, damage: 0, pierce: d.pierce, hits: new Set(), size: d.size * FLOAT_SIZE, drop: 0, range: d.range,
       item, t: 0, explode: 0, explodeDamage: 0, fuse: 0, bounce: d.bounce, ghost: true, by: active, room: shotRooms.get(active),
-      note: { midi: midi + detuneNow(), color: tones(d).color(midi), sym: NOTE_SYMBOLS[(midi + k) % NOTE_SYMBOLS.length], wave: d.wave, phase: rand(0, Math.PI * 2), voice },
+      note: { midi: midi + detuneNow(), color: tones(d).color(midi), sym: noteSym(midi + k), wave: d.wave, phase: rand(0, Math.PI * 2), voice },
       float: { f: newFloat(k, muzzle.x - origin.x, muzzle.y - origin.y, Math.random()), owner: active, ax: origin.x - body.x, ay: origin.y - body.y, scale: body.scale || 1 },
     }
     bullets.push(b)
@@ -1258,7 +1274,7 @@ export function createCombat() {
     const b: Bullet = {
       x: muzzle.x, y: muzzle.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, dist: 0, damage: d.damage * part.damage * bonus, pierce: part.pierce ?? d.pierce, hits: new Set(), size: d.size * part.size, drop: d.drop, range: d.range,
       item: h.item, t: 0, explode: 0, explodeDamage: 0, explodePush: 0, fuse: 0, bounce: d.bounce, room: shotRooms.get(active), ghost: true, by: active,
-      note: { midi: midi + detuneNow(), color, sym: NOTE_SYMBOLS[midi % NOTE_SYMBOLS.length], wave: part.wave ?? d.wave, phase: rand(0, Math.PI * 2), voice },
+      note: { midi: midi + detuneNow(), color, sym: noteSym(midi), wave: part.wave ?? d.wave, phase: rand(0, Math.PI * 2), voice },
     }
     b.ring = d.ringNotes
     if (hold) b.hold = { on: true, trail: [muzzle.x, muzzle.y], fade: 0, vx0: b.vx, vy0: b.vy }
@@ -1471,7 +1487,7 @@ export function createCombat() {
   let netHead: (pid: number, slot: number) => Head | null = () => null
 
   // sitting at a fixed instrument: it is what she holds (never in the inventory), until she gets up
-  let seated: { seat: Seat; owned: Owned } | null = null
+  let seated: Seated | null = null
   const held = (): Owned | null => seated?.owned ?? inv[cur] ?? null
   const ownGroup = (item: ItemId) => itemGroup(item, !!items[item]?.instrument)
   const groupOf = (o: Owned) => o.group ?? ownGroup(o.item)
@@ -2454,7 +2470,7 @@ export function createCombat() {
     throwT: number; throwAngle: number; throwItem: Owned | null; throwVoid: boolean; chargeT: number; prevFire: boolean; fireHeldItem: Owned | null; fireResume: Owned | null; fireFirst: { redo: boolean } | null; aimAngle: number; pumpT: number; swing: Swing | null; lastStrong: boolean; swingCombo: number; swingGap: number; heavyItem: Owned | null; heavyT: number
     beam: { x1: number; y1: number; x2: number; y2: number; midi: number; color: string; target: number | null; bend?: number; vib?: number; item?: ItemId; rise?: { t: number; time: number } } | null; beamHeld: Held | null; beamMidi: number; beamCell: string; arpStep: number; arpIdle: number; arpNext: number; phraseBase: number
     glissLast: number; glissSteps: number; hover: Pickup | null; hoverOwned: Pickup | null; lastBody: Body | null; consumption: Consumption; effects: Effect[]; cages: Owned[]; cageDeny: number; cageArm: number | null; fireDeny: number
-    trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: { seat: Seat; owned: Owned } | null; aimPoint: { x: number; y: number } | null
+    trem: TremoloState; tremBend: number; tremReach: number | null; aimReach: number; aimKind: AimKind; stance: Stance | null; seatJump: number; harp: HarpState; stringAims: (StringAim | null)[] | null; kit: KitState; seated: Seated | null; aimPoint: { x: number; y: number } | null
   }
   const loadouts = new Map<string, Loadout>()
   let active = 'p1'
@@ -2723,8 +2739,10 @@ export function createCombat() {
     popPiks(c.x, top, c.params.piks, c.room ?? null)
   }
   // items jump out of (x, top) side by side and fall to the floor around it (a Baú's loot, a won song's prize)
-  function popItems(x: number, top: number, loot: ItemId[], room: string | null) {
+  // side: thrown up and to that side (1: right) instead, the second one to the other, so that they are seen flying
+  function popItems(x: number, top: number, loot: ItemId[], room: string | null, side?: 1 | -1) {
     loot.forEach((item, i) => {
+      if (side) { dropItem({ id: nextId++, owned: fresh(item), x, y: top + 10, vx: (i % 2 ? -side : side) * (rand(345, 385) + (i >> 1) * 70), vy: -rand(780, 840), resting: false, noPick: 0.9 }, room); return }
       const off = (i - (loot.length - 1) / 2) * 30
       dropItem({ id: nextId++, owned: fresh(item), x: x + off, y: top + 10, vy: -rand(420, 560), resting: false, noPick: 0.45 }, room)
     })
@@ -2819,7 +2837,7 @@ export function createCombat() {
       const low = chord.slice().sort((a, b) => a - b)
       return [low[arpIndex(d.arp, arpStep++, low.length)]]
     }
-    if (t.scale instanceof GuitarRingScale) return [base] // the stance's Uma nota: there is nothing to walk
+    if (t.scale.stanceChords) return [base] // the stance's Uma nota: there is nothing to walk
     if (d.gliss) return [base] // the glissando's notes already played while the aim was dragged
     if (sustainOn(d)) return [base] // a sustained note: the one under the aim, held
     if (!walks) return [t.walk(base, 0, d.pitchSet)] // Nota única, Repetir: the aim's note
@@ -2856,7 +2874,7 @@ export function createCombat() {
     stopBeam(); peck = null; peckPrep = 0; swing = null; heavyItem = null; heavyT = 0
     reloadT = 0; burstLeft = 0; chargeT = 0; pumpT = 0; throwT = 0; throwItem = null
     const item = FIXED_INSTRUMENTS[seat.kind].item
-    seated = { seat, owned: { item, ammo: 0, durability: items[item].durability } }
+    seated = { seat, owned: { item, ammo: items[item].mag, durability: items[item].durability }, register: 0, saidT: 0, up: false }
     seat.by = active
     harp = newHarp()
     kit = newKit()
@@ -3120,7 +3138,7 @@ export function createCombat() {
     const pz = pizzicato(d), pzRate = 1 / Math.max(0.02, arpGapBeats(d, runHeld) * music.secondsPerBeat())
     // Dedilhado: the chord's notes one after the other, this many seconds apart (0: strummed, all leaving at once)
     // (on the Violão horizontal a held chord too: its notes come in one by one)
-    const ring = d.instrument && scaleOf(h, d) instanceof GuitarRingScale
+    const ring = d.instrument && scaleOf(h, d).stanceChords
     if (ring) cutRing(active)
     const gap = d.instrument && d.pick > 0 && n > 1 && (!sustained || ring) && !pz && !d.hitscan ? pickGap(d.pick, music.secondsPerBeat(), runHeld) : 0
     const brushed = ring && !sustained && !d.pick ? brush : 0
@@ -3131,8 +3149,9 @@ export function createCombat() {
     // the Hangdrum's aim between its notes: the hit is a percussive slap (its voice), ringing the nearest note
     const voice: VoiceId = pz ? 'pizz' : d.instrument && tones(d).slap() ? 'hangSlap' : d.voice
     // Slap e pop: the thumb on the low strings, a high one pulled; of a chord, its lowest note slapped and the others popped
-    const struck = d.slapPop > 0 && voice === 'ebass', popped = struck && tones(d).high()
-    const voiceOf = (m: number): VoiceId => !struck ? voice : popped || m > Math.min(...notes) ? 'ebassPop' : 'ebassSlap'
+    // (Abafado com a palma goes before it: every note muted)
+    const muted = d.palmMute > 0 && voice === 'ebass', struck = !muted && d.slapPop > 0 && voice === 'ebass', popped = struck && tones(d).high()
+    const voiceOf = (m: number): VoiceId => muted ? 'ebassMute' : !struck ? voice : popped || m > Math.min(...notes) ? 'ebassPop' : 'ebassSlap'
     // the Hangdrum scale's ball under the aim (none: another scale, or the gap between them), on any instrument: its
     // note may spin there (Giro na bola) and cut the one still ringing on it (Cada nota interrompe a anterior), as the
     // scale's numbers say (Escalas → Hangdrum)
@@ -3165,6 +3184,8 @@ export function createCombat() {
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
       }
       const tune = tuneOf(h, d)
+      // (the Galope's notes end before the next one)
+      const noteLen = d.gallop > 0 ? Math.min(d.noteLen, gallopLength(music.beat + at / music.secondsPerBeat()) * music.secondsPerBeat()) : d.noteLen
       const fade = sustained ? fadeNow(d, tied) : undefined
       if (sustained) notes.forEach((m, i) => {
         const v: Sustain['voices'][number] = { base: m, bend: tremBend + detuneNow() + tune, held: null }, vol = 0.75 * noteVol(d)
@@ -3174,7 +3195,7 @@ export function createCombat() {
         else hold()
       })
       else {
-        notes.forEach((m, i) => { const h = out.note(voiceOf(m), m + tremBend + detuneNow() + tune, at + i * delay, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+        notes.forEach((m, i) => { const h = out.note(voiceOf(m), m + tremBend + detuneNow() + tune, at + i * delay, pz ? Math.min(d.noteLen, 0.15) : noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
       }
     }
@@ -3217,7 +3238,7 @@ export function createCombat() {
       if (d.instrument) {
         const m = notes[Math.min(notes.length - 1, turn)]
         // (a soul singing out of tune near her: the note itself goes off, not only its sound)
-        b.note = { midi: m + detuneNow(), color: tones(d).color(m), sym: NOTE_SYMBOLS[(m + i) % NOTE_SYMBOLS.length], wave: d.wave, phase: rand(0, Math.PI * 2), voice: voiceOf(m) }
+        b.note = { midi: m + detuneNow(), color: tones(d).color(m), sym: noteSym(m + i), wave: d.wave, phase: rand(0, Math.PI * 2), voice: voiceOf(m) }
         b.range *= STRIKES[b.note.voice]?.range ?? 1
         b.ring = Math.ceil(d.ringNotes / share); b.ghost = true
         // Giro na bola: to the ball (or born on it), then round inside it
@@ -3258,7 +3279,7 @@ export function createCombat() {
       const a = Math.atan2(mel.vy, mel.vx), off = (k % 2 ? -1 : 1) * Math.max(8, mel.size * 1.8) * (1 + Math.floor(k / 2))
       const b: Bullet = {
         ...mel, x: mel.x - Math.sin(a) * off, y: mel.y + Math.cos(a) * off, hits: new Set(), damage: mel.damage * 0.5,
-        note: { ...mel.note!, midi: m + detuneNow(), color: tones(d).color(m), sym: NOTE_SYMBOLS[(m + k + 1) % NOTE_SYMBOLS.length], phase: rand(0, Math.PI * 2) },
+        note: { ...mel.note!, midi: m + detuneNow(), color: tones(d).color(m), sym: noteSym(m + k + 1), phase: rand(0, Math.PI * 2) },
       }
       bullets.push(b)
       if (netOn) netShots.push(shotOf(b))
@@ -3849,10 +3870,34 @@ export function createCombat() {
   }
 
   // a throw let go now: its speed at this charge (0..1), plus half of her own run
-  function throwVelocity(angle: number, charge: number, bodyVx: number) {
-    const d = def()
+  function throwVelocity(angle: number, charge: number, bodyVx: number, d = def()) {
     const v = d.throwMin + (Math.max(d.throwMin, d.throwSpeed) - d.throwMin) * charge
     return { vx: Math.cos(angle) * v + bodyVx * 0.5, vy: Math.sin(angle) * v }
+  }
+
+  // an item leaves her wing (or her inventory) through the air; whoever calls it takes it off the inventory
+  function throwOwned(o: Owned, d: ItemDef, from: { x: number; y: number }, angle: number, charge: number, bodyVx: number) {
+    const { vx, vy } = throwVelocity(angle, charge, bodyVx, d)
+    sound('throw', null)
+    const spin = (Math.cos(angle) >= 0 ? 1 : -1) * (8 + 10 * charge)
+    thrown.push({ x: from.x, y: from.y, vx, vy, spin, angle, owned: o, damage: d.throwDamage * (0.4 + 0.6 * charge), hit: false, room: shotRooms.get(active), by: active })
+    if (netOn) netShots.push({ k: 'th', i: o.item, x: from.x, y: from.y, vx, vy, sp: spin, a: angle })
+  }
+
+  // an item dragged out of the bar: a throw with no charge towards the point where it was let go. One that is away
+  // (a Boomerang in the air) or being eaten stays. Another item than the held one leaves without touching her wing;
+  // the held one gives way to the one before it, as in a throw
+  function tossOut(toss: { item: Owned; x: number; y: number }, from: { x: number; y: number }, bodyVx: number) {
+    const o = toss.item, i = inv.indexOf(o), h = held()
+    if (i < 0 || o.out || o.flying || (o === h && consumption)) return
+    throwOwned(o, o === h ? def() : skilled(items[o.item]), from, Math.atan2(toss.y - from.y, toss.x - from.x), 0, bodyVx)
+    if (o === h) {
+      stopBeam(); removeHeld(); cur = Math.max(0, i - 1)
+      reloadT = 0; burstLeft = 0; chargeT = 0; pumpT = 0
+      return
+    }
+    inv.splice(i, 1)
+    cur = h ? inv.indexOf(h) : inv.length
   }
 
   // the arc a throw let go now would fly (a dry run of the thrown item's flight): until it lands or hits a target
@@ -4702,16 +4747,17 @@ export function createCombat() {
   function stepFields() {
     const carriers = bullets.filter(b => {
       if (b.note && b.field === undefined) b.field = b.orbit || b.float ? null : forceFieldOf(items[b.item], b.note.midi, b.note.voice)
+      if (b.field && !b.field.round && STRIKES[b.note?.voice ?? '']?.round) b.field.round = roundMiddle(b, items[b.item].muzzleX)
       return !!b.field
     })
     for (const b of carriers) {
-      const field = b.field!, on = fieldTargets(items[b.item].fieldOn)
+      const field = b.field!, on = fieldTargets(items[b.item].fieldOn), mid = field.round, reach = b.size + field.r
       if (on.notes && !b.room) for (const n of noteShots) {
         if (n.solo || n.state === 'missed' || field.done.has(n)) continue
-        const met = fieldMeets(b, n, field)
+        const near = mid ? roundMeets(mid, reach, n) : null, met = !mid ? fieldMeets(b, n, field) : near === null ? null : { force: near, direct: false }
         if (!met || (met.direct && !b.remote && isDefense(n) && (n.parts?.length ?? 1) < noteLoad)) continue
         field.done.add(n)
-        const k = n.state === 'fused' ? ballPush(n.size) : 1, p = fieldPush(b, field, met.force), vx = n.vx + p.x * k, vy = n.vy + p.y * k
+        const k = n.state === 'fused' ? ballPush(n.size) : 1, p = mid ? roundPush(mid, n.x, n.y, field.push * met.force) : fieldPush(b, field, met.force), vx = n.vx + p.x * k, vy = n.vy + p.y * k
         if (n.state === 'incoming' && knockedAway(n.vx, n.vy, vx, vy)) {
           const player = b.by ?? ''
           noteEvents.push({ kind: 'parry', shot: n, player }); countNote('cancel', n.x, n.y, player)
@@ -4720,7 +4766,8 @@ export function createCombat() {
         }
         n.vx = vx; n.vy = vy
       }
-      if (on.notes) for (const o of bullets) {
+      // (a round one guards who plays: the band's notes go through it)
+      if (on.notes && !mid) for (const o of bullets) {
         // (the other instruments' notes: not another bass's, nor one still held, spinning or floating round her)
         if (!o.note || o.field || o.orbit || o.float || o.hold?.on || o.room?.id !== b.room?.id || field.done.has(o)) continue
         const met = fieldMeets(b, o, field)
@@ -4731,10 +4778,13 @@ export function createCombat() {
       // the enemies and the training dummies on its side of the walls (another browser's are moved there)
       if (on.foes) for (const t of targets) {
         if ((t.room ?? null) !== (b.room?.id ?? null) || t.kind === 'button' || t.deadT > 0 || (t.mirror && reportHit) || field.done.has(t)) continue
-        const force = fieldMeetsBox(b, { l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y }, field)
+        const box = { l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y }
+        const away = mid ? Math.hypot(Math.max(box.l - mid.x, 0, mid.x - box.r), Math.max(box.t - mid.y, 0, mid.y - box.b)) : 0
+        const force = !mid ? fieldMeetsBox(b, box, field) : away < reach ? roundForce(away, reach) : null
         if (force === null) continue
         field.done.add(t)
-        const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }, p = shove(m.vx, m.vy, fieldPush(b, field, force * BODY_PUSH * (field.body ?? 1)))
+        const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }, k = force * BODY_PUSH * (field.body ?? 1)
+        const p = shove(m.vx, m.vy, mid ? roundPush(mid, t.x, t.y - t.h / 2, field.push * k) : fieldPush(b, field, k))
         m.vx += p.x; m.vy += p.y
       }
     }
@@ -4832,7 +4882,7 @@ export function createCombat() {
     if (h.ammo <= 0) { stopBeam(); if (emptyReloads(d)) startReload() }
   }
   function stopBeam() { beamHeld?.stop(); beamHeld = null; beamCell = ''; beam = null; beamWall.delete(active) }
-  // the arpeggiator held (a pattern, Repetir, the Tremolo de rasgueado): the press plays at once (No ritmo as ever),
+  // the arpeggiator held (a pattern, Repetir, the Galope, the Tremolo de rasgueado): the press plays at once (No ritmo as ever),
   // then a note on each of its beats of the zone's music (arpBeat a beat, twice running) while Atirar stays held
   function stepArp(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, ctx: StepCtx) {
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); arpNext = NaN; return }
@@ -4841,7 +4891,7 @@ export function createCombat() {
     const beat = music.beat, gap = arpGapBeats(d, runHeld)
     // (the next note on the grid of the pattern, at least half a step after this one: the press may be pulled to the
     // next sixteenth)
-    const after = (b: number) => Math.ceil((b + gap / 2) / gap - 1e-9) * gap
+    const gallop = d.gallop > 0, after = (b: number) => gallop ? gallopAfter(b) : Math.ceil((b + gap / 2) / gap - 1e-9) * gap
     if (Number.isNaN(arpNext)) {
       if (cooldown > 0) return
       arpStep = 0
@@ -4852,7 +4902,8 @@ export function createCombat() {
     if (beat + 1e-9 < arpNext) return
     shoot(muzzle, spreadDeg, 1, ctx, undefined, false, true)
     // (a jump of the music, a block's pass skipped: back on the grid from here)
-    arpNext = beat - arpNext >= gap ? after(beat) : arpNext + gap
+    const next = gallop ? nextGallop(arpNext) : arpNext + gap
+    arpNext = beat >= next ? after(beat) : next
   }
 
   // ---------- what the souls flying free do for and against their owners (lib/pigchicken/soul-acts.ts) ----------
@@ -5742,7 +5793,7 @@ export function createCombat() {
       const h = held(), d = h && items[h.item]
       if (!h || !d?.instrument || !stance) return null
       const vara = scaleOf(h, d) instanceof SlideScale, sd = staged(d), toot = !!sustains.get(active)?.drone?.toot
-      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot), ring: scaleOf(h, d) instanceof GuitarRingScale }
+      return { item: d, stance, run: runHeld, mute: vara ? slideNow().mute : 0, valve: vara ? valveSemis(runHeld, crouchHeld, sd.valve1, sd.valve2) : 0, toot, dynamic: heldDyn(d, toot), ring: scaleOf(h, d).stanceChords }
     },
     // the Vara in her wing: where the slide is (0 the 1st position … 1 the 7th; the Golpe throws it all the way out),
     // the plunger (0 open … 1 shut) and the valves held (semitones); null: no Vara
@@ -5801,6 +5852,8 @@ export function createCombat() {
     get stopTime() { return stopLeft > 0 ? STOP_TIME : 1 },
     // the fixed instrument the current player sits at (null: none), the free one they are next to, and getting up
     get seated() { return seated?.seat ?? null },
+    /** The Clavemusicum's register just chosen, while its name shows over the keys (left: seconds to go). */
+    get registerSaid(): { name: string; left: number } | null { return seated && seated.saidT > 0 ? { name: REGISTER_NAMES[seated.register], left: seated.saidT } : null },
     get seatNear() { return seatNear.get(active) ?? null },
     standUp,
     addSeat(id: string, kind: FixedKind, x: number, y: number, face: 1 | -1): Seat { const s: Seat = { id, kind, x, y, face, by: null }; seats.push(s); return s },
@@ -6155,7 +6208,7 @@ export function createCombat() {
     },
     /** owner: what fell in another browser lies here now, for everyone */
     addNetDrops(list: ReturnType<typeof cleanDrops>) {
-      for (const d of list) pickups.push({ id: nextId++, owned: d.owned, x: d.x, y: d.y, vy: d.vy, resting: false, noPick: d.noPick, ...(d.room ? { room: d.room } : {}), ...(d.fly ? { fly: d.fly } : {}) })
+      for (const d of list) pickups.push({ id: nextId++, owned: d.owned, x: d.x, y: d.y, vy: d.vy, resting: false, noPick: d.noPick, ...(d.room ? { room: d.room } : {}), ...(d.fly ? { fly: d.fly } : {}), ...(d.vx ? { vx: d.vx } : {}) })
     },
     /** what new souls in a Gaiola that came from another browser take as their ids */
     nextNetId: () => nextId++,
@@ -6191,13 +6244,13 @@ export function createCombat() {
     closeNetChest(id: string) { const c = chests.find(o => o.id === id); if (c?.open) { c.open = false; c.t = 0 } },
     // a Baú of the layout (x: its middle, y: its floor); the layout sync keeps its place and params up to date
     // a won song's prize (the Jukebox's or Vitrola's): its items jump out of the sequencer's top, with a glint
-    // and its Piks with them
-    popPrize(x: number, top: number, loot: ItemId[], piks = 0) {
+    // and its Piks with them (side: they are thrown to that side)
+    popPrize(x: number, top: number, loot: ItemId[], piks = 0, side?: 1 | -1) {
       if (!loot.length && !piks) return
       sound('chest', null)
       burst(x, top + 20, 18, '#ffd76a', 220, 3)
       addText(x, top - 16, tr('Prêmio!'), '#ffd76a')
-      popItems(x, top, loot, null)
+      popItems(x, top, loot, null, side)
       popPiks(x, top, cleanPiks(piks, 0), null)
     },
     addChest(id: string, x: number, y: number, params: ChestParams): Chest { const c: Chest = { id, x, y, params, open: false, lid: 0, t: 0, shake: 0 }; chests.push(c); return c },
@@ -6240,10 +6293,11 @@ export function createCombat() {
       let stoodUp = false
       if (seated) {
         if (!seats.includes(seated.seat) || seated.seat.yield || (input.grab && !input.grabKeep) || (seatKeepsJump(seated.seat.kind) && input.melee) || body.state === 'held' || body.state.startsWith('portal')) { standUp(); stoodUp = true; input = { ...input, grab: false, grabHeld: false, grabReleased: false, runPressed: false } }
-        else input = { ...input, ...NO_SWITCH, move: null, deselect: false, melee: false, throwHeld: false, throwReleased: false, reload: false, grab: false, grabHeld: false, grabReleased: false, runPressed: false }
+        else input = { ...input, ...NO_SWITCH, move: null, toss: null, deselect: false, melee: false, throwHeld: false, throwReleased: false, reload: false, grab: false, grabHeld: false, grabReleased: false, runPressed: false }
       }
       // rearranging the bar never changes what she holds (nor what is being done with it)
       if (input.move) moveSlot(input.move.from, input.move.to, input.move.after)
+      if (input.toss) tossOut(input.toss, opts.throwOrigin ?? origin, body.vx)
       if (input.deselect) {
         stopBeam(); peck = null; peckPrep = 0; swing = null; consumption = null; heavyItem = null; heavyT = 0
         cur = inv.length; reloadT = 0; burstLeft = 0; chargeT = 0; pumpT = 0
@@ -6264,12 +6318,20 @@ export function createCombat() {
       if (held()?.flying) input = { ...input, fire: false, firePressed: false, melee: false, throwHeld: false, throwReleased: false }
       else if (held()?.out) input = { ...input, throwHeld: false, throwReleased: false }
       // her stance: her body's; sitting, the binds' as if she moved when the instrument plays the Estrela (the Piano de
-      // cauda), and none at the others (their binds are their own: the Harpa's sustenido, the Bateria's pieces)
+      // cauda) or the Clavemusicum, and none at the others (their binds are their own: the Harpa's sustenido, the Bateria's pieces)
       {
         const moves = input.moves ?? NO_MOVES, hs = held()
         runHeld = moves.run; crouchHeld = moves.crouch
         seatJump = seated && moves.jump ? seatJump + frameDt : 0
-        stance = !seated ? stanceOf(body, moves.run) : hs && scaleOf(hs, items[hs.item]).id === 'star' ? bindStance(moves, seatJump) : null
+        const seatScale = seated && hs ? scaleOf(hs, items[hs.item]).id : null
+        stance = !seated ? stanceOf(body, moves.run) : seatScale === 'star' || seatScale === 'clave' ? bindStance(moves, seatJump, seatScale === 'clave') : null
+        // the Clavemusicum: Olhar pra cima goes to its next register
+        if (seated && seatScale === 'clave') {
+          if (moves.up && !seated.up) {
+            seated.register = nextRegister(seated.register); seated.saidT = REGISTER_SAID
+          }
+          seated.up = !!moves.up; seated.saidT = Math.max(0, seated.saidT - frameDt)
+        }
         // (the Vara's slide follows the aim, held or not)
         if (hs && items[hs.item].instrument) stepSlideOf(staged(items[hs.item]), frameDt)
       }
@@ -6623,12 +6685,12 @@ export function createCombat() {
         else if (reloadT > 0) { if (input.firePressed) reloadingDry() }
         else if (h.ammo <= 0) { if (input.firePressed) { sound('dry'); if (emptyReloads(d)) startReload(); else addText(origin.x, origin.y - 40, tr('vazio'), '#aaaaaa') } }
         else if (d.fireMode === 'semi') {
-          // the Violão's necks in Nota única: with Atirar held, each cell the aim is dragged into plays too
-          const neck = scaleOf(h, d), cell = d.instrument && d.arp === 'off' && neck instanceof GuitarScale ? tones(d).cell() : null, last = dragCells.get(active)
+          // the Violão's necks and the Clavemusicum in Nota única: with Atirar held, each cell the aim is dragged into plays too
+          const neck = scaleOf(h, d), cell = d.instrument && d.arp === 'off' && neck.dragPlays ? tones(d).cell() : null, last = dragCells.get(active)
           if (last) last.t += dt
           const entered = !!last && cell !== null && input.fire && cell !== last.cell && !(cell === last.from && last.t < DRAG_BACK)
           if ((input.firePressed || entered) && cooldown <= 0) {
-            shoot(muzzle, spreadDeg, 1, ctx, undefined, false, false, false, !input.firePressed && last && cell && neck instanceof GuitarScale ? ringBrush(last.cell, cell, neck.frets) : 0)
+            shoot(muzzle, spreadDeg, 1, ctx, undefined, false, false, false, !input.firePressed && last && cell ? neck.brush(last.cell, cell) : 0)
             if (cell !== null) dragCells.set(active, { cell, from: input.firePressed ? '' : last?.cell ?? '', t: 0 })
           }
         }
@@ -6694,12 +6756,7 @@ export function createCombat() {
         const t = held()
         if (t) {
           const p = Math.min(1, throwT / Math.max(0.05, d.throwCharge))
-          const { vx, vy } = throwVelocity(throwAngle, p, body.vx)
-          sound('throw', null)
-          const throwFrom = opts.throwOrigin ?? origin
-          const spin = (Math.cos(throwAngle) >= 0 ? 1 : -1) * (8 + 10 * p)
-          thrown.push({ x: throwFrom.x, y: throwFrom.y, vx, vy, spin, angle: throwAngle, owned: t, damage: d.throwDamage * (0.4 + 0.6 * p), hit: false, room: shotRooms.get(active), by: active })
-          if (netOn) netShots.push({ k: 'th', i: t.item, x: throwFrom.x, y: throwFrom.y, vx, vy, sp: spin, a: throwAngle })
+          throwOwned(t, d, opts.throwOrigin ?? origin, throwAngle, p, body.vx)
           const thrownAt = cur
           removeHeld(); reloadT = 0
           // the next item in the wing: the one before the thrown one (the new first when it was the first; empty
@@ -6720,6 +6777,8 @@ export function createCombat() {
         // the other browsers' violins: a beam they stopped saying stops here too
         remoteBeams.forEach((r, key) => { r.left -= dt; if (r.left <= 0) stopRemoteBeam(key) })
         stepRemoteBlows(dt, ctx)
+        // (before the notes move: one that ends right where it left still pushes)
+        stepFields()
         for (let i = bullets.length - 1; i >= 0; i--) {
           const b = bullets[i]
           if (!stepBullet(b, dt * (b.remote ? zoneTimeAt(b.x, b.y) : timeAt(b.x, b.y)), ctx)) continue
@@ -6728,7 +6787,6 @@ export function createCombat() {
           if (b.orbit && !b.remote && netOn) netShots.push({ k: 'ox', i: b.item, c: b.orbit.id })
         }
       }
-      if (world) stepFields()
       if (world) stepNoteShots(dt, ctx)
       if (world) for (let i = booms.length - 1; i >= 0; i--) { booms[i].life -= dt; if (booms[i].life <= 0) booms.splice(i, 1) }
       if (world) for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].life -= dt; if (tracers[i].life <= 0) tracers.splice(i, 1) }
@@ -6838,6 +6896,8 @@ export function createCombat() {
           // (a bill of Piks in the air floats down: lib/pigchicken/piks.ts)
           if (p.fly) { stepBillFly(p, dt, gravityAt(p.x, p.y)); if (air && !p.room) p.x += air.wind(p.x, p.y).x * 0.5 * air.push.shots * dt }
           else { p.vy += ITEM_GRAVITY * gravityAt(p.x, p.y) * dt; p.y += p.vy * dt }
+          // (thrown aside: it goes on until it lands or finds a wall)
+          if (p.vx) { const nx = p.x + p.vx * dt; if (!p.room && solidAt(boxes, nx, py)) delete p.vx; else p.x = nx }
           const home = p.room ? houseRooms.get(p.room) : undefined
           if (home) {
             // in a house: the first floor of its room it falls through, else its ground floor
@@ -6848,6 +6908,7 @@ export function createCombat() {
             if (top) { p.y = top.y; p.resting = true; p.vy = 0 }
             if (p.y >= groundY) { p.y = groundY; p.resting = true; p.vy = 0 }
           }
+          if (p.resting) delete p.vx
           // on the floor a bill is a pile like any other, and joins one lying right there
           if (p.resting && p.fly) { delete p.fly; if (p.mirror === undefined && joinPile(p)) { pickups.splice(i, 1); continue } }
         }

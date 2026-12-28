@@ -1,6 +1,7 @@
 {
   "settings": {
-    "temple": false
+    "temple": false,
+    "itemGlow": { "min": 33, "amount": 100, "distance": 600, "colors": { "instrument": "#ffc93c", "weapon": "#b05cff", "utility": "#3d8bff", "consumable": "#3ddc84" } }
   },
   "layers": {
     "backdrop": 100,

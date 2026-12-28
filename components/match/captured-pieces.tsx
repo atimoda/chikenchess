@@ -1,6 +1,7 @@
 "use client"
 
-import type { CSSProperties, RefObject } from "react"
+import { useEffect, type CSSProperties, type RefObject } from "react"
+import { preparePieceImages } from "@/lib/chess-piece-image"
 import { PiecesSVG } from "@/lib/chess-piece-svg"
 import { cn, stableHtml } from "@/lib/utils"
 
@@ -26,6 +27,8 @@ export function CapturedPieces({ pieces, color, viewportRef, contentRef, scale, 
   const itemStyle: CSSProperties | undefined = outlineColor ? {
     filter: `drop-shadow(1px 0 0 ${outlineColor}) drop-shadow(-1px 0 0 ${outlineColor}) drop-shadow(0 1px 0 ${outlineColor}) drop-shadow(0 -1px 0 ${outlineColor})`,
   } : undefined
+  // a taken piece flies here as an image (hooks/use-match-layout.ts)
+  useEffect(() => preparePieceImages(color), [color])
   return <div ref={viewportRef} aria-label={rest["aria-label"]} className={cn("flex-1 min-w-0 overflow-hidden flex", justify === "end" ? "justify-end" : "justify-start", align === "top" ? "h-8 items-start" : "h-full items-center", className)}>
     <div
       ref={contentRef}
@@ -35,6 +38,8 @@ export function CapturedPieces({ pieces, color, viewportRef, contentRef, scale, 
       {pieces.map((piece, i) => (
         <div
           key={i}
+          data-piece={`${color}${piece.toUpperCase()}`}
+          data-outline={outlineColor}
           className="w-6 h-6 shrink-0 opacity-90 p-0.5"
           style={itemStyle}
           dangerouslySetInnerHTML={stableHtml(PiecesSVG[`${color}${piece.toUpperCase()}` as keyof typeof PiecesSVG])}

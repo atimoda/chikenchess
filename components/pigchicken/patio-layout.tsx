@@ -32,6 +32,8 @@ import { LanesArt, ZoneArt } from "./sound-zone-art"
 import { IslandStyles, SurfaceArt } from "./surface-art"
 import { OperaArt } from "./opera-art"
 import { FactoryArt } from "./factory-art"
+import { FretboardArt } from "./fretboard-art"
+import { NECK, fretLines } from "@/lib/pigchicken/fretboard"
 import { FACTORY_LIFT, FACTORY_WALKWAY, factoryLines } from "@/lib/pigchicken/factory"
 import { OPERA_AWNING, operaLines, operaShellOutline, operaStageOutline } from "@/lib/pigchicken/opera-building"
 import { WindmillArt, WindmillStyles } from "./windmill-art"
@@ -69,6 +71,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, worldY, editing
   if (el.kind === "building") return <BuildingArt building={el.params.building ?? normalizeBuilding(null)} w={el.w} h={el.h} />
   if (el.kind === "opera") return <OperaArt />
   if (el.kind === "factory") return <FactoryArt />
+  if (el.kind === "fretboard") return <FretboardArt />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
   if (el.kind === "windvane") return <WindVaneArt vane={el.params.windvane ?? defaultWindVane()} w={el.w} h={el.h} x={worldX} y={worldY} />
   if (el.kind === "lighthouse") return <LighthouseArt lighthouse={el.params.lighthouse ?? defaultLighthouse()} showBeam={withBeam} />
@@ -401,6 +404,14 @@ function FactoryCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   </>
 }
 
+// Braço do violão (lib/pigchicken/fretboard.ts): its frets, a ladder up the neck (fretboard-play.ts takes them away while
+// the neck is in pieces)
+function FretboardCollider({ el, depth }: { el: LayoutElement; depth: number }) {
+  const lines = useMemo(() => fretLines(), [])
+  return <div data-chicken-id={`${el.id}:frets`} data-fretboard={el.id} data-chicken-depth={depth} data-chicken-line={lines} data-chicken-nearby
+    data-chicken-world-box={`${el.x + NECK.l},${el.y + NECK.nut},${NECK.r - NECK.l},${NECK.end - NECK.nut}`} className="absolute" />
+}
+
 // Catavento solar (opt-in collider): walkable walkway/ledges/nacelle/hub crown + climbable tapered tower flanks
 function WindmillCollider({ el, depth }: { el: LayoutElement; depth: number }) {
   const { floorLines, wallLines } = useMemo(() => {
@@ -518,6 +529,7 @@ export const LayoutColliders = memo(function LayoutColliders({ elements }: { ele
         // the net over a Quadra, for whoever is outside: she can stand on it
         if (el.kind === "court") return el.hidden ? null : <div key={el.id} data-chicken-id={`${el.id}:top`} data-chicken-depth={depth} data-chicken-world-box={`${el.x},${el.y},${el.w},${el.h}`} data-chicken-line={`0,0 ${el.w},0`} data-chicken-nearby className="absolute" />
         if (el.kind === "factory") return el.hidden ? null : <FactoryCollider key={el.id} el={el} depth={depth} />
+        if (el.kind === "fretboard") return el.hidden ? null : <FretboardCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "opera") return el.hidden ? null : <OperaCollider key={el.id} el={el} depth={depth} />
         if (el.kind === "windmill") {
           if (!el.params.windmill?.collider) return null

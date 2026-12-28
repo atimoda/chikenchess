@@ -233,12 +233,17 @@ function portalLayout(vw: number) {
   return vw < 768 ? { d: 135, right: 6 } : { d: 177, right: 58 }
 }
 
+/** The portal's left edge on the globe, for a window this wide. */
+export function chickenPortalLeft(vw: number) {
+  const { d, right } = portalLayout(vw)
+  return vw - right - d
+}
+
 // The horizontal span the chicken's entrance must avoid: the portal plus a margin around it, so she
 // never drops straight into it and leaves the globe right away.
 export function chickenPortalAvoid(vw: number): [number, number][] {
-  const { d, right } = portalLayout(vw)
   const margin = 70
-  return [[vw - right - d - margin, vw]]
+  return [[chickenPortalLeft(vw) - margin, vw]]
 }
 
 // a portal standing in a moving world (the Pátio): its centre x and the ground's y in the world element's units; z:
@@ -664,7 +669,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
             onClick={e => { if (e.detail === 0) enterRef.current?.(true) }}
             disabled={!touching && !engine?.canWalkToPortal()}
             title={touching ? t("Usar portal (mesmo comando de Pegar)") : engine?.canWalkToPortal() ? t("Ir até o portal e entrar") : t("Aproxime o boneco para usar o portal")}
-            className="whitespace-nowrap rounded-full border border-[#7cc4ff]/70 bg-[#0a1a4a]/85 px-4 py-2 font-semibold text-sm text-white shadow-[0_0_18px_rgba(60,150,255,0.6)] backdrop-blur transition hover:bg-[#123080]/90 active:scale-95 disabled:cursor-default"
+            className="whitespace-nowrap rounded-full border border-transparent px-4 py-2 font-semibold text-sm text-white transition [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] hover:border-[#7cc4ff]/70 hover:bg-[#123080]/90 hover:shadow-[0_0_18px_rgba(60,150,255,0.6)] focus-visible:border-[#7cc4ff]/70 focus-visible:bg-[#123080]/90 focus-visible:outline-none active:scale-95 active:border-[#7cc4ff]/70 active:bg-[#123080]/90 active:shadow-[0_0_18px_rgba(60,150,255,0.6)] disabled:cursor-default"
           >
             {label.trim() ? t(label) : t("Usar")}
           </button>
@@ -695,7 +700,7 @@ function EntryModeSwitch({ mode, onChange }: { mode: LobbyMode; onChange: (mode:
     <button type="button" onClick={() => onChange(m)} aria-pressed={mode === m} className={mode === m ? "text-white" : "text-white/55 hover:text-white"}>{text}</button>
   )
   return (
-    <div className="flex items-center gap-2 rounded-full border border-[#7cc4ff]/40 bg-[#0a1a4a]/80 px-3 py-1 font-mono text-[11px] backdrop-blur" title={online ? t("Entra no lobby online aberto (até 13 players)") : t("Lobby só com os players deste computador")}>
+    <div className="flex items-center gap-2 px-3 py-1 font-mono text-[11px] [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]" title={online ? t("Entra no lobby online aberto (até 13 players)") : t("Lobby só com os players deste computador")}>
       {side("online", t("online"))}
       <button
         type="button"

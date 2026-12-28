@@ -1,7 +1,8 @@
 // The fixed instruments' own binds, read for one player (pure: the page reads the keys and the gamepad). The Harpa's
 // are in ChickenControls.harp (Controles → Instrumentos → Harpa); the Bateria's are the kit's shortcuts
 // (lib/pigchicken/drum-kit.ts, the same list as Escalas → Bateria → Kit). The Piano de cauda's are the movement binds
-// themselves (the dynamics and Correr's accumulator of the Estrela: lib/pigchicken/star-play.ts).
+// themselves (the dynamics and Correr's accumulator of the Estrela: lib/pigchicken/star-play.ts), and the
+// Clavemusicum's are the same ones (its chord) and Olhar pra cima (its register).
 import { type ChickenAction, type ChickenControls, type HarpAction } from '../chicken/controls'
 import type { MoveBinds } from './stance-dynamics'
 import { isPadDevice, keyTokensFor, type InputDeviceId } from '../chicken/input-devices'
@@ -32,9 +33,10 @@ const actionTokens = (c: ChickenControls, a: ChickenAction, devices: readonly In
   [...keyTokensFor(c, a, devices), ...(hasPad(devices) ? c.pad[a].filter((t): t is string => !!t) : [])]
 
 /** Every key and button the instrument she sits at uses for that player: the Harpa's binds, the kit's shortcuts or
- * the Piano de cauda's movement binds. */
-export function seatTokens(kind: 'harp' | 'drums' | 'piano', c: ChickenControls, devices: readonly InputDeviceId[] | null, kit: DrumKit): Set<string> {
+ * the Piano de cauda's movement binds (the Clavemusicum's too, and Olhar pra cima, its register). */
+export function seatTokens(kind: SeatBinds, c: ChickenControls, devices: readonly InputDeviceId[] | null, kit: DrumKit): Set<string> {
   if (kind === 'harp') return new Set((['sharp'] as HarpAction[]).flatMap(a => harpTokens(c, a, devices)))
+  if (kind === 'clave') return new Set([...PIANO_ACTIONS, 'up' as const].flatMap(a => actionTokens(c, a, devices)))
   if (kind === 'piano') return new Set(PIANO_ACTIONS.flatMap(a => actionTokens(c, a, devices)))
   return new Set(DRUM_IDS.flatMap(id => kit.binds[id].flatMap(b => bindTokens(b, c, devices))))
 }
@@ -51,7 +53,8 @@ export function grabIsSeatBind(c: ChickenControls, devices: readonly InputDevice
 }
 
 /** The seat's kind of binds for a fixed instrument. */
-export const seatBindsOf = (kind: string): 'harp' | 'drums' | 'piano' => (kind === 'drumkit' ? 'drums' : kind === 'grandpiano' ? 'piano' : 'harp')
+export type SeatBinds = 'harp' | 'drums' | 'piano' | 'clave'
+export const seatBindsOf = (kind: string): SeatBinds => (kind === 'drumkit' ? 'drums' : kind === 'grandpiano' ? 'piano' : kind === 'clavemusicum' ? 'clave' : 'harp')
 
 /** How deep a player's gamepad Atirar is (its analog trigger's push, 0..1; a plain button: 0 or 1; no gamepad: 0). */
 export function fireDepth(c: ChickenControls, devices: readonly InputDeviceId[] | null, pad: readonly number[]) {
@@ -61,4 +64,4 @@ export function fireDepth(c: ChickenControls, devices: readonly InputDeviceId[] 
 
 /** The movement binds a player holds (the engine's actions): the Estrela's accumulator and her stance's dynamics. */
 export const movesOf = (a: Partial<Record<ChickenAction, boolean>>): MoveBinds =>
-  ({ run: !!a.run, crouch: !!a.crouch, brood: !!a.down, jump: !!a.jump, walk: !!a.left || !!a.right })
+  ({ run: !!a.run, crouch: !!a.crouch, brood: !!a.down, jump: !!a.jump, walk: !!a.left || !!a.right, up: !!a.up })

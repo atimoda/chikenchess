@@ -65,6 +65,11 @@ import { VANE_BLADES, VANE_METAL_LABELS, VANE_METALS, VANE_WHEEL_LABELS, VANE_WH
 import { WindVaneArt } from "./wind-vane-art"
 import { OperaArt } from "./opera-art"
 import { FactoryArt } from "./factory-art"
+import { FretboardThumb } from "./fretboard-art"
+import { FretboardFields } from "./fretboard-fields"
+import { defaultFretboard } from "@/lib/pigchicken/fretboard"
+import { fireWinFireworks } from "@/lib/pigchicken/win-event"
+import { fretboardFireworks } from "./fretboard-play"
 import { FACTORY_LIMITS, defaultFactory, type FactoryParams } from "@/lib/pigchicken/factory"
 import { OPERA_LIMITS, defaultOpera, type OperaParams } from "@/lib/pigchicken/opera"
 import { LIGHTHOUSE_LIMITS, defaultLighthouse, type LighthouseParams } from "@/lib/pigchicken/lighthouse"
@@ -105,7 +110,8 @@ import { defaultCoaster } from "@/lib/pigchicken/rollercoaster"
 import { KitThumb, MatchActionField, MatchManagerFields, MatchThumb, TeamField } from "./soul-match-fields"
 import { MATCH_TEAMS, defaultMatchRules } from "@/lib/pigchicken/soul-match"
 import { BASE_KITS, BASE_KIT_HINT, BASE_KIT_LABEL, LOBBY_KITS, LOBBY_KIT_DEFS, lobbyTakesBirths, matchKit, matchKitBox, type MatchKit } from "@/lib/pigchicken/match-kits"
-import { CHESS_PRIZES, CHESS_RADII, CHESS_RANDOM, chessRadiusLabel, defaultChessTable, type ChessPrize, type ChessTableParams } from "@/lib/pigchicken/chess-table"
+import { CHESS_BOT_LEVELS, CHESS_PRIZES, CHESS_RADII, CHESS_RANDOM, CHICKEN_LOCKS, chessRadiusLabel, defaultChessTable, type ChessPrize, type ChessTableParams, type ChickenLock } from "@/lib/pigchicken/chess-table"
+import { BOT_LEVEL_NAMES, type BotLevel } from "@/lib/chess-bots"
 import { chessCityLabel, chessCityOrder } from "./draw/chess-table"
 import { GONG_FORGET, GONG_HITS, PLAYER_ACCURACY, PLAYER_HEARTS, defaultGong, defaultPlayer, type GongParams, type PlayerParams } from "@/lib/pigchicken/gong"
 import { BUILDING_COLUMNS, BUILDING_LANTERNS, BUILDING_ROOFS, defaultBuilding, type BuildingParams } from "@/lib/pigchicken/buildings"
@@ -1237,6 +1243,7 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
       )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
       {el.kind === "dome" && <DomeFields key={el.id} id={el.id} dome={el.params.dome ?? defaultDome()} onEnd={endSlider} onChange={(dome, step) => set({ dome }, step && `dome:${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "fretboard" && <FretboardFields fretboard={el.params.fretboard ?? defaultFretboard()} onEnd={endSlider} onTest={event => fireWinFireworks(event, fretboardFireworks(el))} onChange={(fretboard, step) => set({ fretboard }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "factory" && <FactoryFields factory={el.params.factory ?? defaultFactory()} onEnd={endSlider} onChange={(factory, step) => set({ factory }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "opera" && <OperaFields opera={el.params.opera ?? defaultOpera()} onEnd={endSlider} onChange={(opera, step) => set({ opera }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "windmill" && <WindmillFields windmill={el.params.windmill ?? defaultWindmill()} onEnd={endSlider} onChange={(windmill, step) => set({ windmill }, step && `${step}:${editSession}:${sliderGesture.current}`)} />}
@@ -1437,7 +1444,7 @@ function GongFields({ gong, onChange }: { gong: GongParams; onChange: (gong: Gon
 function MineActivatorFields({ activator: a, shape, onChange }: { activator: MineActivatorParams; shape: MineShape; onChange: (activator: MineActivatorParams, step?: string) => void }) {
   const tr = useT()
   return <div className="grid gap-field">
-    <Toggle label={tr("Trancado (só Chave de ouro)")} hint={tr("Trancado, as barras não enchem: só uma Chave de ouro, ganha na Mesa de chickenchess, liga a grade.")} checked={a.lock} onChange={lock => onChange({ ...a, lock })} />
+    <Toggle label={tr("Trancado (só Chave de ouro)")} hint={tr("Trancado, as barras não enchem: só uma Chave de ouro, ganha numa partida de ChickenChess, liga a grade.")} checked={a.lock} onChange={lock => onChange({ ...a, lock })} />
     {!a.lock && <>
       <PatioRange label={tr("Notas até ativar")} min={MINE_ACTIVATOR_NOTES.min} max={MINE_ACTIVATOR_NOTES.max} step={MINE_ACTIVATOR_NOTES.step} value={a.notes} onChange={notes => onChange({ ...a, notes }, "activator-notes")} />
       <PatioRange label={tr("Dano até ativar")} min={MINE_ACTIVATOR_DAMAGE.min} max={MINE_ACTIVATOR_DAMAGE.max} step={MINE_ACTIVATOR_DAMAGE.step} value={a.damage} onChange={damage => onChange({ ...a, damage }, "activator-damage")} />
@@ -1454,7 +1461,7 @@ function MineActivatorFields({ activator: a, shape, onChange }: { activator: Min
   </div>
 }
 
-// a Mesa de chickenchess: the options its matches start with (a slam on its top changes them while the Pátio is open)
+// a Mesa de xadrez: the options its matches start with (a slam on its top changes them while the Pátio is open)
 function ChessTableFields({ table: t, onChange, onTestFireworks }: { table: ChessTableParams; onChange: (table: ChessTableParams, step?: string) => void; onTestFireworks?: () => void }) {
   const tr = useT()
   return <div className="grid gap-field">
@@ -1468,6 +1475,18 @@ function ChessTableFields({ table: t, onChange, onTestFireworks }: { table: Ches
       <span>{tr("Raio do som")}</span>
       <StepSelect aria-label={tr("Raio do som")} value={String(t.radius)} onChange={e => onChange({ ...t, radius: Number(e.target.value) })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
         {CHESS_RADII.map(r => <option key={r} value={r}>{chessRadiusLabel(r)}</option>)}
+      </StepSelect>
+    </label>
+    <label className="grid gap-1" title={tr("Trancado, a mesa joga xadrez normal até alguém usar uma Chave nela.")}>
+      <span>{tr("ChickenChess")}</span>
+      <StepSelect aria-label={tr("ChickenChess")} value={t.chicken} onChange={e => onChange({ ...t, chicken: e.target.value as ChickenLock })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {CHICKEN_LOCKS.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
+      </StepSelect>
+    </label>
+    <label className="grid gap-1" title={tr("A dificuldade do bot desta mesa. Um NPC que desafia nela joga com a dele.")}>
+      <span>{tr("Dificuldade do bot")}</span>
+      <StepSelect aria-label={tr("Dificuldade do bot")} value={t.bot} onChange={e => onChange({ ...t, bot: e.target.value as BotLevel })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {CHESS_BOT_LEVELS.map(l => <option key={l} value={l}>{tr(BOT_LEVEL_NAMES[l])}</option>)}
       </StepSelect>
     </label>
     <label className="flex items-center justify-between gap-2">
@@ -1484,7 +1503,7 @@ function ChessTableFields({ table: t, onChange, onTestFireworks }: { table: Ches
         {CHESS_PRIZES.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
       </StepSelect>
     </label>
-    <PiksField value={t.piks} onChange={piks => onChange({ ...t, piks })} title={tr("Piks que vão com a Chave de ouro. Zero: nenhum.")} />
+    <PiksField value={t.piks} onChange={piks => onChange({ ...t, piks })} title={tr("Piks de base da partida, multiplicados pelo jogo, pelo adversário e pelo resultado. Zero: nenhum.")} />
     <FireworkFields value={t.fireworks} onChange={(fireworks, step) => onChange({ ...t, fireworks }, step && `chess-${step}`)} onTest={onTestFireworks} />
   </div>
 }
@@ -1756,6 +1775,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     { key: "windvane", kind: "windvane", label: ELEMENT_DEFS.windvane.label },
     { key: "opera", kind: "opera", label: ELEMENT_DEFS.opera.label },
     { key: "factory", kind: "factory", label: ELEMENT_DEFS.factory.label },
+    { key: "fretboard", kind: "fretboard", label: ELEMENT_DEFS.fretboard.label },
     { key: "lighthouse", kind: "lighthouse", label: ELEMENT_DEFS.lighthouse.label },
   ] },
   { group: msg("Iluminação"), items: LAMP_COVERS.map(cover => ({ key: `lamp-${cover}`, kind: "streetlamp" as ElementKind, label: `Poste de luz · ${LAMP_COVER_LABELS[cover]}`, fmt: pf(msg("Poste de luz · {model}"), { model: LAMP_COVER_LABELS[cover] }), params: { streetlamp: defaultStreetLamp(cover) } })) },
@@ -1784,7 +1804,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     ...LOBBY_KITS.map(kit => ({ key: `kit-${kit}`, kind: "matchmanager" as ElementKind, label: LOBBY_KIT_DEFS[kit].label, kit, hint: LOBBY_KIT_DEFS[kit].hint })),
     ...BASE_KITS.map((kit, i) => ({ key: `kit-${kit}`, kind: "spawn" as ElementKind, label: `Base do time ${MATCH_TEAMS[i].name}`, fmt: pf(BASE_KIT_LABEL, { team: MATCH_TEAMS[i].name }), kit, hint: BASE_KIT_HINT })),
   ] },
-  { group: msg("Música"), items: (["zone", "lanes", "gong", "jukebox", "vitrola", "resetstone", "miracao", "pedalharp", "drumkit", "grandpiano"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
+  { group: msg("Música"), items: (["zone", "lanes", "gong", "jukebox", "vitrola", "resetstone", "miracao", "pedalharp", "drumkit", "grandpiano", "clavemusicum"] as const).map(k => ({ key: k, kind: k, label: ELEMENT_DEFS[k].label })) },
   // the Templo do Gongo's pieces: its halls and its gong
   { group: msg("Templo"), items: [
     { key: "building-hall", kind: "building", label: msg("Prédio: salão"), params: { building: defaultBuilding() } },
@@ -1825,6 +1845,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "dome") return <span className="relative block h-9" style={{ aspectRatio: `${d.w} / ${d.h}` }}><ElementArt el={{ kind: "dome", params: {}, w: d.w, h: d.h }} /></span>
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
   if (entry.kind === "factory") return <span className="relative block h-5 w-14"><FactoryArt /></span>
+  if (entry.kind === "fretboard") return <FretboardThumb />
   if (entry.kind === "opera") return <span className="relative block h-5 w-14"><OperaArt /></span>
   if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
   if (entry.kind === "windvane") return <span className="relative block h-11 w-7"><WindVaneArt vane={entry.params?.windvane ?? defaultWindVane()} w={28} h={44} /></span>
@@ -1842,6 +1863,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "pedalharp") return <HarpThumb />
   if (entry.kind === "drumkit") return <DrumKitThumb />
   if (entry.kind === "grandpiano") return <GrandPianoThumb />
+  if (entry.kind === "clavemusicum") return <ClavemusicumThumb />
   if (entry.kind === "chest") return <ChestThumb rarity={entry.params?.chest?.rarity ?? "simple"} />
   if (entry.kind === "spawn") return <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#7cc4ff] bg-blue-950/60 shadow-[0_0_6px_#408cff]"><span className="h-2 w-2 rounded-full bg-[#ffd166]" /></span>
   if (entry.kind === "chalkboard" && entry.params?.chalkboard?.frame === false) return <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center font-bold text-[15px] tracking-tight text-[#f4f1e6]">Aa</span>
@@ -1947,6 +1969,20 @@ function GrandPianoThumb() {
       <rect x="2" y="17" width="5" height="2" fill="#f2ecdc" />
       <path d="M7 24 L7 31 M27 24 L27 31 M35 24 L35 30" stroke="#16161a" strokeWidth="1.8" />
       <path d="M26 18 L30 9" stroke="#d4a84a" strokeWidth="0.8" />
+    </svg>
+  )
+}
+
+// the Clavemusicum on its card: the long wooden case with its painted lid open, the stepped keys and the turned legs
+function ClavemusicumThumb() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 40 32" className="h-8 w-10">
+      <path d="M9 17 L35 17 L34 5 L12 5 Z" fill="#7fb3c8" stroke="#e0b354" strokeWidth="1" />
+      <path d="M9.5 16.5 Q18 10 24 14 Q30 10 34.5 14 L34.6 16.5 Z" fill="#6f8a56" />
+      <path d="M5 17 L35 17 L38 19 L38 22 L35 23 L5 23 Z" fill="#b9854c" />
+      <path d="M8 20 L33 20" stroke="#e0b354" strokeWidth="0.8" />
+      <rect x="1.5" y="19" width="4" height="2" fill="#f1ead8" />
+      <path d="M8 23 L8 31 M21 23 L21 31 M34 23 L34 31" stroke="#5b3a22" strokeWidth="2" />
     </svg>
   )
 }
@@ -2082,7 +2118,7 @@ function Palette({ open, tab: tabState, onTab, zonesPopup, onZonesPopup, active,
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || el.kind === "court" || el.kind === "ball" || el.kind === "coop" || el.kind === "farmprop" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
-      if (el.kind === "dome" || el.kind === "opera" || el.kind === "factory") el.y = floorBelow(p.x, p.y) - el.h
+      if (el.kind === "dome" || el.kind === "opera" || el.kind === "factory" || el.kind === "fretboard") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "windvane") el.y = floorBelow(p.x, p.y) - el.h + 2
       if (el.kind === "streetlamp") el.y = floorBelow(p.x, p.y) - el.h + 2

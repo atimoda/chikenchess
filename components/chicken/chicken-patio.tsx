@@ -112,6 +112,7 @@ import { MineActivatorOverlay } from "@/components/pigchicken/mine-activator-ove
 import { resetChessTables } from "@/lib/pigchicken/chess-table-store"
 import { resetGoldBirds } from "@/lib/pigchicken/gold-bird-store"
 import { resetFootball } from "@/lib/pigchicken/football-store"
+import { resetFretboards } from "@/lib/pigchicken/fretboard-store"
 import { resetTractors } from "@/lib/pigchicken/tractor-store"
 import { resetPlayground } from "@/lib/pigchicken/playground-store"
 import { resetSoulMatch, setMatchBirthTeam, soulMatchStore } from "@/lib/pigchicken/soul-match-store"
@@ -1041,7 +1042,7 @@ export function ChickenPatio() {
   useEffect(() => { resetMineActivators() }, [patioKey])
   // the Mesas de chickenchess: no queue nor match of the last Pátio stays
   useEffect(() => { resetChessTables() }, [patioKey])
-  useEffect(() => { resetGoldBirds(); resetTractors(); resetFootball(); resetPlayground() }, [patioKey])
+  useEffect(() => { resetGoldBirds(); resetTractors(); resetFootball(); resetFretboards(); resetPlayground() }, [patioKey])
   // the Pátio's match: nothing of the last Pátio's stays; the team of the portal they were born at (teams by portal)
   const birthTeam = portalTeam(spawn) as ElementTeam
   useEffect(() => { resetSoulMatch(); setMatchBirthTeam(birthTeam) }, [patioKey, birthTeam])
@@ -1403,7 +1404,7 @@ export function ChickenPatio() {
         </RoomCamera.Provider>
       ))}
       {/* a match of a Mesa de chickenchess, over the Pátio */}
-      <PatioChess />
+      <PatioChess names={playerNames} looks={playerLooks} />
       {/* what a phase of the campaign gives, one prize at a time */}
       <PhasePrizes />
       {/* an Ativador de grid: the count before its grid and the flash of its options */}

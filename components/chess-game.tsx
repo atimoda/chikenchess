@@ -72,7 +72,7 @@ import { loadCityKit } from "@/lib/music/city-kits"
 import { ensureCityKits } from "@/lib/music/city-kit-store"
 import { useCityKitsReady } from "@/hooks/use-city-kits"
 import { BOARD_CARDS_RESIZE_RATIO, powerCardsResizeLimits, useBoardResize } from "@/hooks/use-board-resize"
-import { DESKTOP_CARDS_WIDTH, matchRestOffsets, useBoardPan } from "@/hooks/use-board-pan"
+import { DESKTOP_CARDS_WIDTH, embedRestOffsets, matchRestOffsets, useBoardPan } from "@/hooks/use-board-pan"
 import { arrowsForAnalysis, type AnalysisArrowKind } from "@/lib/analysis-arrows"
 import { BoardResizeHandles } from "./board-resize-handles"
 import { GameActionCostHint, GameActionRow, GameBoardChanceBar, GameCityBackground, GameCityTitleIntro, GameFooter, GameWidgetConnections, GameWidgetEntranceStyles, GlobeGridIcon } from "./game-presentation"
@@ -83,6 +83,8 @@ import { loadEditableBotProfiles, saveBotProfile } from "@/lib/admin/bot-profile
 import { isAdminUser } from "@/lib/admin/access"
 import { msg, t as tr, useT } from "@/lib/i18n"
 import { useOnline } from "./online/online-provider"
+import { ChickenHeadIcon } from "./chicken/chicken-vestiario"
+import type { ChickenLook } from "@/lib/chicken/look-art"
 import type { Occurrence, Trigger } from "@/lib/music/reactions"
 import { duckSourceOptions } from "@/lib/music/sound-design"
 
@@ -96,6 +98,12 @@ export interface ChessEmbed {
   volume: number
   /** The Pátio's volume for these matches alone (lib/pigchicken/mixer.ts), 0 to 1: the match's sound effects. */
   sfxVolume?: number
+  /** Plain chess: only the board and the captured pieces (no eggs, powers, cards, widgets, music nor its selectors). */
+  plain?: boolean
+  /** How hard the bot plays (its kind follows `plain`); it does not change during the match. */
+  bot?: BotLevel
+  /** Who sits at each side of the table, White at the left stool: the face beside that side's eggs and its name. */
+  faces?: Record<'w' | 'b', { look: ChickenLook | null; name?: string } | null>
   /** Shown right of the Harmonia dropdown, over the board (the Pátio's Encerrar and Minimizar partida). */
   headerEnd?: React.ReactNode
   /** Whether the music engine runs at all (off outside the table's radius, to save the device). */
@@ -131,6 +139,13 @@ interface ChessGameProps {
 
 // the height the Pátio's header takes from a match over it (set by components/pigchicken/patio-chess.tsx)
 const EMBED_TOP = "var(--patio-chess-top, 56px)"
+// a match over the Pátio opens (on a computer) with the board over its table and the players on it, the hand under one
+// half of the board (hooks/use-board-pan.ts, embedRestOffsets) and the Mixer and the Partitura at its sides
+const EMBED_BOARD_WIDTH = `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),48.5dvh,512px)`
+const EMBED_CARDS_WIDTH = "min(90vw,44.6dvh,512px)"
+const EMBED_MARGIN_TOP = `max(30px, calc(50vh - 393px - ${EMBED_TOP}))`
+const EMBED_ANCHORS = { mixer: { dx: -168, dy: 49 }, knobs: { dx: 107, dy: -88 }, minTop: 8 }
+const NONE_FOLDED = () => false, ALL_FOLDED = () => true, EMBED_FOLDED = (id: string) => id !== 'mixer' && id !== 'knobs'
 // Campaign opening: pause between the lines, and from the last line to the button
 const INTRO_LINE_DELAY_MS = 1500
 const INTRO_BUTTON_DELAY_MS = 2000
@@ -191,6 +206,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   const embedRef = useRef(embed)
   embedRef.current = embed
   const hotseat = !!embed?.hotseat
+  const plain = !!embed?.plain
   // over the Pátio, a match played across screens: the side this screen moves (both at one screen), none when it
   // watches; the powers are the ones of the side this screen plays
   const netSide = embed?.side === undefined ? 'both' : embed.side
@@ -199,7 +215,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   const netLocked = !!embed?.acts
   // at a table of the Pátio the Mulligan is for whoever plays the bot, until the match is decided (the mate there
   // already gave its prizes)
-  const undoLocked = netLocked && !(embed?.botHere && netSide === 'w')
+  const undoLocked = plain || (netLocked && !(embed?.botHere && netSide === 'w'))
   // the acts of the match this screen has on its board (its own and the ones that came), and how it tells its own
   const netLogRef = useRef<string[]>([])
   const netReplayingRef = useRef(false)
@@ -241,22 +257,24 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   const [undoAnimationKey, setUndoAnimationKey] = useState(0)
   const [gameStatus, setGameStatus] = useState<string>(msg("Your move"))
   const [botProfiles, setBotProfiles] = useState<BotProfile[]>(() => DEFAULT_BOT_PROFILES)
-  const [selectedBotId, setSelectedBotId] = useState<string>(DEFAULT_BOT_ID)
+  // over the Pátio the table (or the NPC at it) says which bot plays
+  const firstBotId = (embed?.bot && findBotProfile(DEFAULT_BOT_PROFILES, plain ? 'pure' : 'chicken', embed.bot)?.id) ?? DEFAULT_BOT_ID
+  const [selectedBotId, setSelectedBotId] = useState<string>(firstBotId)
   const selectedBotProfile = useMemo(
     () => botProfiles.find(profile => profile.id === selectedBotId) ?? botProfiles[0] ?? DEFAULT_BOT_PROFILES[0],
     [botProfiles, selectedBotId],
   )
-  const [botParams, setBotParams] = useState<BotConfigParams>(() => getBotConfigParams(DEFAULT_BOT_PROFILES[0]))
+  const [botParams, setBotParams] = useState<BotConfigParams>(() => getBotConfigParams(DEFAULT_BOT_PROFILES.find(profile => profile.id === firstBotId) ?? DEFAULT_BOT_PROFILES[0]))
   const activeBot = useMemo(() => new ChessBot(selectedBotProfile, botParams), [selectedBotProfile, botParams])
   const activeBotRef = useRef<ChessBot>(activeBot)
   activeBotRef.current = activeBot
   const [openDropdown, setOpenDropdown] = useState<BoardDropdownId>(null)
   // Every city starts on Easy Pure Chess; the menu can override it for this match.
   useEffect(() => {
-    const initialBot = botProfiles.find(profile => profile.id === DEFAULT_BOT_ID) ?? botProfiles[0] ?? DEFAULT_BOT_PROFILES[0]
+    const initialBot = botProfiles.find(profile => profile.id === firstBotId) ?? botProfiles[0] ?? DEFAULT_BOT_PROFILES[0]
     setSelectedBotId(initialBot.id)
     setBotParams(getBotConfigParams(initialBot))
-  }, [city.id])
+  }, [city.id, firstBotId])
 
   useEffect(() => {
     const updateVisibility = () => setTabVisible(document.visibilityState === 'visible')
@@ -418,7 +436,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   const [showIntroBoxes, setShowIntroBoxes] = useState(false)
   const [showIntroGlow, setShowIntroGlow] = useState(true)
   const [introExitStarted, setIntroExitStarted] = useState(false)
-  const gameplayTip = useGameplayTip(introPhase === 3)
+  const gameplayTip = useGameplayTip(introPhase === 3 && !plain)
   const introStartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const introVolumeFadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const introStartRequestedRef = useRef(false)
@@ -431,8 +449,6 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
 
   const [activeWidgetOrder, setActiveWidgetOrder] = useState<string[]>([])
   const [widgetTogglesReady, setWidgetTogglesReady] = useState(false)
-  // Minimizar: each widget folds down to its title strip; over the Pátio they all begin folded
-  const widgetMinimize = useWidgetMinimize(!!embed)
   const [musicEngineOn, setMusicEngineOn] = useState(true)
 
   const [isBackgroundDark, setIsBackgroundDark] = useState(false)
@@ -538,13 +554,20 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   useEffect(() => { if (embedRef.current) embedStartRef.current() }, [])
 
   const { isMobile, isPortraitMobile } = useMatchViewport(boardScale)
+  // Minimizar: each widget folds down to its title strip; over the Pátio they begin folded, on a computer all but the
+  // Mixer and the Partitura
+  const widgetMinimize = useWidgetMinimize(!embed ? NONE_FOLDED : isMobile ? ALL_FOLDED : EMBED_FOLDED)
   const powerCardsRef = useRef<HTMLDivElement | null>(null)
   const boardResize = useBoardResize({ boardRef: boardAreaRef, enabled: !isPortraitMobile, scale: boardScale, reservedHeight: powerDisplay === "cards" ? () => (powerCardsRef.current?.offsetWidth ?? 0) * BOARD_CARDS_RESIZE_RATIO : undefined })
   const cardsResize = useBoardResize({ boardRef: powerCardsRef, enabled: !isPortraitMobile && powerDisplay === "cards", customLimits: powerCardsResizeLimits })
-  // tablet/desktop open with the board and the hand where the 21/12/2026 layout puts them (not over the Pátio)
-  const [restOffsets] = useState(() => matchRestOffsets(typeof window === "undefined" ? 1280 : window.innerWidth))
-  const boardPan = useBoardPan({ boardRef: boardAreaRef, enabled: !isMobile && introPhase >= 3, defaultOffset: isMobile || embed ? undefined : restOffsets.board })
-  const cardsPan = useBoardPan({ boardRef: powerCardsRef, enabled: !isMobile && introPhase >= 3 && powerDisplay === "cards", defaultOffset: isMobile || embed ? undefined : restOffsets.cards })
+  // tablet/desktop open with the board and the hand where the 21/12/2026 layout puts them; over the Pátio, the hand to
+  // the side where this screen's player sits
+  const [restOffsets] = useState(() => {
+    const width = typeof window === "undefined" ? 1280 : window.innerWidth
+    return embed ? embedRestOffsets(width, typeof window === "undefined" ? 800 : window.innerHeight, netSide === 'b' ? 'right' : 'left') : matchRestOffsets(width)
+  })
+  const boardPan = useBoardPan({ boardRef: boardAreaRef, enabled: !isMobile && introPhase >= 3, defaultOffset: isMobile ? undefined : restOffsets.board })
+  const cardsPan = useBoardPan({ boardRef: powerCardsRef, enabled: !isMobile && introPhase >= 3 && powerDisplay === "cards", defaultOffset: isMobile ? undefined : restOffsets.cards })
   // the buttons mode drags from its background like the cards
   const actionRowRef = useRef<HTMLDivElement | null>(null)
   const actionsPan = useBoardPan({ boardRef: actionRowRef, enabled: !isMobile && introPhase >= 3 && powerDisplay !== "cards" })
@@ -620,7 +643,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   }, [lastEvalScore])
   const musicOptions = useMemo(() => ({ actionEvents: reactionLog, evaluations: evaluationLog }), [reactionLog, evaluationLog])
   const musicPositions = useMemo(() => powerTimelineRef.current.map(entry => entry.game), [game, matchPowers])
-  const music = useMusic(game, city, isPlaying && tabVisible, globalEffects.bpm, globalEffects.volume * (embed ? embed.volume : 1), codeBackdropOn || liveCodeOn, musicEngineOn && (!embed || embed.audible), musicPositions, musicOptions)
+  const music = useMusic(game, city, isPlaying && tabVisible, globalEffects.bpm, globalEffects.volume * (embed ? embed.volume : 1), codeBackdropOn || liveCodeOn, musicEngineOn && !plain && (!embed || embed.audible), musicPositions, musicOptions)
   if (paramsOpen && !music.selected) setParamsOpen(false)
   // The bottom player's kit (white): starts as the city's, changes among the conquered stages' kits (bottom-right corner).
   const [playerKitId, setPlayerKitId] = useState(city.id)
@@ -1181,7 +1204,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   // over the Pátio: the eggs of the match go to the cesto of this screen's player who takes them (lib/match-eggs.ts)
   const embedEggsPaidRef = useRef(false)
   const payEmbedEggs = (winner: 'w' | 'b' | null) => {
-    if (!embed?.onEggs || netSide === null || embedEggsPaidRef.current) return
+    if (plain || !embed?.onEggs || netSide === null || embedEggsPaidRef.current) return
     embedEggsPaidRef.current = true
     const mine: 'w' | 'b' = netSide === 'b' ? 'b' : 'w', other = mine === 'w' ? 'b' : 'w'
     const opponent = activeBotRef.current.isPureChess ? 0 : opponentEggBalanceRef.current
@@ -1663,7 +1686,8 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
       const uci = `${move.from}${move.to}${move.promotion ?? ''}`
       const currentAnalysis = currentCompleteAnalysisRef.current
       // Eggs still drawn on the destination square pay that square's reward to any piece.
-      const rewardDetails = squareMoveRewardDetails(squareEggGroupRef.current, move.before, uci)
+      // (plain chess has no eggs to win)
+      const rewardDetails = plain ? null : squareMoveRewardDetails(squareEggGroupRef.current, move.before, uci)
         ?? rankedMoveRewardDetails(currentAnalysis, move.before, uci, shownSuggestionsRef.current)
       const rewardKind = rewardDetails?.kind ?? null
       const rewardKey = `${move.before}|${uci}`
@@ -1748,7 +1772,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
             { duration: 6000 })
         }
       }
-      if (!rewardKind && currentAnalysis?.complete && currentAnalysis.fen === move.before && currentAnalysis.legalMoves === 1) {
+      if (!plain && !rewardKind && currentAnalysis?.complete && currentAnalysis.fen === move.before && currentAnalysis.legalMoves === 1) {
         const id = ++rewardSerialRef.current
         setRankedMoveAnnouncement({ square: move.to, kind: 'neutral', id, headline: randomMessage(SINGLE_LEGAL_MOVE_MESSAGES), earnedEggs: 0, streak: false })
         if (rewardAnnouncementTimerRef.current !== null) window.clearTimeout(rewardAnnouncementTimerRef.current)
@@ -1789,7 +1813,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
 
       requestEvaluation(gameCopy, activeBotRef.current.skill, activeBotRef.current.delayMs)
     },
-    [game, isPlaying, resumeAudio, requestEvaluation, engineRef, logMatch],
+    [game, isPlaying, resumeAudio, requestEvaluation, engineRef, logMatch, plain],
   )
 
   const undoMove = useCallback(() => {
@@ -2077,7 +2101,8 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
   const crossfaderBeside = !isPortraitMobile && crossfaderPosition === "board"
   const { pieceConnections, chainConnections, hoverConnections, resizeTick, mixerSide } = useGameWidgetLayout({
     // Connections are hidden on portrait phones; skip measuring them after every move.
-    rootRef, boardAreaRef, boardScale, musicEngineOn: musicEngineOn && !isPortraitMobile,
+    rootRef, boardAreaRef, boardScale, musicEngineOn: musicEngineOn && !plain && !isPortraitMobile,
+    anchors: embed ? EMBED_ANCHORS : undefined,
     orientation: boardOrientation,
     selectedSquare: music.selected?.square ?? null,
     songLinks,
@@ -2366,6 +2391,30 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
 
   // the match's title (year and city; over the Pátio it drags the whole match) and its key, scale and harmony
   const BOARD_TITLE_STYLE: React.CSSProperties = { color: city.color, fontFamily: '"Bitcount Prop Single", sans-serif', fontVariantNumeric: 'tabular-nums' }
+  // over the Pátio both counters are under the board, each at the side where its player sits, with the face of the
+  // character on that stool
+  const embedCounter = (side: 'w' | 'b') => {
+    if (!embed || plain) return null
+    const mine = side === (netSide === 'b' ? 'b' : 'w'), left = side === 'w', face = embed.faces?.[side] ?? null
+    const eggs = mine ? visibleEggs : visibleOpponentEggs, bot = !mine && !!embed.botHere
+    return <div className="relative shrink-0 self-center">
+      <EggCounter
+        ref={mine ? eggCounterRef : opponentEggCounterRef}
+        tone={mine ? "player" : "opponent"}
+        value={eggs}
+        widthFor={[visibleEggs, visibleOpponentEggs]}
+        empty={mine && eggs === 0}
+        role="img"
+        aria-label={mine ? (eggs === 1 ? t("1 golden egg for you") : t("{n} golden eggs for you", { n: eggs })) : (eggs === 1 ? t("1 golden egg for the opponent") : t("{n} golden eggs for the opponent", { n: eggs }))}
+        avatarFirst={left}
+        avatar={face?.look ? <CounterAvatarFace round><ChickenHeadIcon look={face.look} /></CounterAvatarFace> : bot ? <CounterAvatarFace><BotAvatar kind={activeBot.kind} level={activeBot.level} /></CounterAvatarFace> : undefined}
+        onOpen={mine && !hotseat && !watching ? () => setProfileOpen(true) : undefined}
+        openLabel={t("Your profile")}
+        className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")}
+      />
+      {face?.name && <span className={cn(MATCH_STATUS_TEXT_CLASS, "pointer-events-none absolute top-full mt-0.5 max-w-40 truncate whitespace-nowrap transition-opacity duration-1000", left ? "left-0" : "right-0", introPhase < 3 ? "opacity-0" : "opacity-100")} style={{ color: city.color }}>{face.name}</span>}
+    </div>
+  }
   const boardTitle = <>
     <h1 aria-label={`${city.year} ${city.name.toUpperCase()}`} data-embed-drag={embed ? "" : undefined} className={cn(BOARD_HEADER_CHIP_CLASS, "min-w-0", embed && "cursor-grab touch-none select-none active:cursor-grabbing")}>
       <span className="truncate">{city.year} {city.name.toUpperCase()}</span>
@@ -2588,9 +2637,9 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
       <div className={cn("relative z-10 w-full flex flex-col lg:block justify-start pointer-events-none", isMobile ? "shrink-0 min-h-full pb-16 pt-4" : "h-full pt-4 lg:pt-0")}
         style={{
           // (over the Pátio the match has the window less the Pátio's header: `--patio-chess-top`, patio-chess.tsx)
-          "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? (crossfaderBeside ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)") : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
+          "--game-board-width": boardResize.width !== null ? `${boardResize.width}px` : isMobile ? (crossfaderBeside ? "min(calc(100vw - 64px),512px)" : "min(calc(100vw - 16px),512px)") : embed ? EMBED_BOARD_WIDTH : powerDisplay === "cards" ? "min(90vw,calc(100dvh - 350px),512px)" : "min(90vw,calc(100dvh - 270px),512px)",
           // The cards keep their own size: resizing the board never resizes them.
-          "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? `min(90vw,calc(100dvh - 350px - ${EMBED_TOP}),512px)` : `min(90vw,calc(100dvh - 276px),${DESKTOP_CARDS_WIDTH}px)`,
+          "--power-cards-width": cardsResize.width !== null ? `${cardsResize.width}px` : isMobile ? "min(calc(100vw - 16px),512px)" : embed ? EMBED_CARDS_WIDTH : `min(90vw,calc(100dvh - 276px),${DESKTOP_CARDS_WIDTH}px)`,
         } as React.CSSProperties}>
         
         {/* Main Game Area (Board Container) stays in place while its squares fade in. */}
@@ -2600,7 +2649,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
             )}
             style={{
                 // over the Pátio only the title's row needs room over the board
-                marginTop: isMobile ? '0px' : embed ? `max(48px, calc(50vh - 350px - ${EMBED_TOP}))` : 'max(90px, calc(50vh - 350px))'
+                marginTop: isMobile ? '0px' : embed ? EMBED_MARGIN_TOP : 'max(90px, calc(50vh - 350px))'
             }}
         >
           <div
@@ -2614,36 +2663,36 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
               <div
                 className={cn(
                   "flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-[11px] font-semibold leading-none tracking-[0.025em] sm:text-xs md:text-sm transition-opacity duration-500",
-                  !isMobile && "absolute bottom-1 left-1/2 w-max max-w-[min(96vw,760px)] -translate-x-1/2",
+                  plain && !isMobile && "justify-end",
+                  !isMobile && (plain ? "absolute bottom-1 right-0" : "absolute bottom-1 left-1/2 w-max max-w-[min(96vw,760px)] -translate-x-1/2"),
                   introPhase < 3 ? "opacity-0 pointer-events-none" : "opacity-100"
                 )}
                 style={{ ...BOARD_TITLE_STYLE, "--city-neon": city.color } as React.CSSProperties}
               >
-                {boardTitle}
+                {!plain && boardTitle}
                 {embed.headerEnd && <div className="pointer-events-auto flex items-center gap-1 pl-1 font-sans">{embed.headerEnd}</div>}
               </div>
             </div>}
 
             <div className={cn("relative min-h-[2rem] h-8 w-[var(--game-board-width)] pointer-events-none mb-2 sm:mb-3 flex items-center justify-between gap-1.5", isMobile && crossfaderBeside && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
-              {!turnOnCrossfader && statusPlacement === "top" && <MatchStatus placement="top" text={statusText} color={statusColor} pulse={statusAlert} className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />}
-              <EggCounter
+              {!plain && !turnOnCrossfader && statusPlacement === "top" && <MatchStatus placement="top" text={statusText} color={statusColor} pulse={statusAlert} className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />}
+              {!embed && <EggCounter
                 ref={opponentEggCounterRef}
                 tone="opponent"
                 value={visibleOpponentEggs}
                 widthFor={[visibleEggs, visibleOpponentEggs]}
                 role="img"
                 aria-label={visibleOpponentEggs === 1 ? t("1 golden egg for the opponent") : t("{n} golden eggs for the opponent", { n: visibleOpponentEggs })}
-                // the Xadrez Puro has no golden eggs: only its avatar; two people at a Pátio table: no bot to show
+                // the Xadrez Puro has no golden eggs: only its avatar
                 eggsHidden={activeBot.isPureChess}
-                avatar={hotseat ? undefined : <CounterAvatarFace><BotAvatar kind={activeBot.kind} level={activeBot.level} /></CounterAvatarFace>}
-                onOpen={hotseat ? undefined : () => setBotPanelOpen(true)}
+                avatar={<CounterAvatarFace><BotAvatar kind={activeBot.kind} level={activeBot.level} /></CounterAvatarFace>}
+                onOpen={() => setBotPanelOpen(true)}
                 openLabel={`${t(BOT_KIND_NAMES[activeBot.kind])} · ${t(BOT_LEVEL_NAMES[activeBot.level])}`}
                 className={cn(
                   "transition-opacity duration-1000",
-                  activeBot.isPureChess && hotseat && "invisible pointer-events-none",
                   introPhase < 3 ? "opacity-0" : "opacity-100",
                 )}
-              />
+              />}
 
               <CapturedPieces align="center" justify="end" {...captures.opponent} />
             </div>
@@ -2661,7 +2710,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
                     visibility: introPhase < 2 ? 'hidden' : 'visible',
                 }}
               >
-                  {crossfaderPosition === "board" && (
+                  {!plain && crossfaderPosition === "board" && (
                     <BoardCrossfader
                       visible={introPhase >= 3}
                       isOn={musicEngineOn}
@@ -2693,7 +2742,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
                       ) : undefined}
                     />
                   )}
-                  {chancePosition === "board" && crossfaderPosition !== "board" && (
+                  {!plain && chancePosition === "board" && crossfaderPosition !== "board" && (
                     <GameBoardChanceBar
                       visible={introPhase >= 3}
                       score={lastEvalScore}
@@ -2726,7 +2775,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
                   cityColor={city.color} 
                   isThinking={isThinking} 
                   synthSelectedSquare={historyPosition ? null : music.selected?.square ?? null}
-                  musicEffectsEnabled={musicEngineOn}
+                  musicEffectsEnabled={musicEngineOn && !plain}
                   activeSquares={historyPosition ? NO_SQUARES : music.activeSquares}
                   teamMixes={music.teamMixes}
                   onPieceHold={music.engineActive ? music.audition : undefined}
@@ -2775,14 +2824,17 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
               </div>
 
               <div className={cn("flex w-[var(--game-board-width)] items-start justify-between gap-1.5 pointer-events-none", isMobile && crossfaderBeside && (mixerSide === "right" ? "mr-[48px]" : "ml-[48px]"))} style={{ translate: boardPan.translate }}>
+                {embedCounter('w')}
                 <CapturedPieces
                   align="top"
+                  justify={embed && !plain && netSide === 'b' ? "end" : "start"}
                   outlineColor={city.color}
                   className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")}
                   {...captures.player}
                 />
 
-                <div className="relative shrink-0 self-center">
+                {embedCounter('b')}
+                {!embed && <div className="relative shrink-0 self-center">
                 <EggCounter
                   ref={eggCounterRef}
                   tone="player"
@@ -2792,19 +2844,19 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
                   role="img"
                   aria-label={visibleEggs === 1 ? t("1 golden egg for you") : t("{n} golden eggs for you", { n: visibleEggs })}
                   title={visibleEggs === 1 ? t("1 golden egg") : t("{n} golden eggs", { n: visibleEggs })}
-                  avatar={hotseat || watching ? undefined : <CounterAvatarFace round><OwnChickenAvatar /></CounterAvatarFace>}
-                  onOpen={hotseat || watching ? undefined : () => setProfileOpen(true)}
+                  avatar={<CounterAvatarFace round><OwnChickenAvatar /></CounterAvatarFace>}
+                  onOpen={() => setProfileOpen(true)}
                   openLabel={t("Your profile")}
                   className={cn("transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")}
                 />
                 {/* the player's nickname under the counter, in the turn status's letters */}
-                {!hotseat && !watching && ownNickname && <span className={cn(MATCH_STATUS_TEXT_CLASS, "pointer-events-none absolute right-0 top-full mt-0.5 max-w-40 truncate whitespace-nowrap transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} style={{ color: city.color }}>{ownNickname}</span>}
-                </div>
+                {ownNickname && <span className={cn(MATCH_STATUS_TEXT_CLASS, "pointer-events-none absolute right-0 top-full mt-0.5 max-w-40 truncate whitespace-nowrap transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} style={{ color: city.color }}>{ownNickname}</span>}
+                </div>}
               </div>
 
-              <MatchStatus placement="bottom" text={!turnOnCrossfader && statusPlacement === "bottom" ? statusText : ""} color={statusColor} pulse={statusAlert} style={{ translate: boardPan.translate }} className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />
+              <MatchStatus placement="bottom" text={plain ? (statusAlert || gameStatus === "DRAW!" ? gameStatus : "") : !turnOnCrossfader && statusPlacement === "bottom" ? statusText : ""} color={statusColor} pulse={statusAlert} style={{ translate: boardPan.translate }} className={cn("mb-1 sm:mb-2 transition-opacity duration-1000", introPhase < 3 ? "opacity-0" : "opacity-100")} />
 
-              {powerDisplay === "cards" ? <PowerCardHand visible={introPhase === 3} locked={historyMulligan.locked} undoAnimationKey={undoAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (powerTargeting.floatingVisible ? armedPower : null) ?? (historyCardOut ? "undo" : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
+              {plain ? null : powerDisplay === "cards" ? <PowerCardHand visible={introPhase === 3} locked={historyMulligan.locked} undoAnimationKey={undoAnimationKey} rowRef={powerCardsRef} liftedCard={flyingPowerCard ?? (powerTargeting.floatingVisible ? armedPower : null) ?? (historyCardOut ? "undo" : null)} resize={{ enabled: cardsResize.enabled, onStart: cardsResize.startResize, onResizeBy: cardsResize.resizeBy, onCancel: cardsResize.cancelResize }} move={cardsPan.enabled ? { translate: cardsPan.translate, moving: cardsPan.panning, onPointerDown: cardsPan.startPan } : undefined} actions={{
                 best: {
                   disabled: playerHasActivePower || !displayedAnalysis?.complete || !!evaluationError || analysisArrows.some(arrow => arrow.tone === 'best'),
                   onClick: event => { if (!matchPowersRef.current.some(p => (p.appliedBy ?? 'w') === 'w')) spendEggForAction(event.currentTarget, 1, () => showAnalysisArrows("best")) },
@@ -2986,7 +3038,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
                 </div>
               </GameActionRow>}
 
-              {isMobile && introPhase >= 3 && <div
+              {isMobile && !plain && introPhase >= 3 && <div
                 data-mobile-widgets
                 className="flex w-[var(--game-board-width)] flex-col gap-5 pt-5 pointer-events-auto [&>[data-widget=piece]]:order-1 [&>[data-widget=piece-debug]]:order-2 [&>[data-widget=mixer]]:order-3 [&>[data-widget=spectrum]]:order-4 [&>[data-widget=strudel]]:order-5 [&>[data-widget=board]]:order-6"
               >{widgetsContent(true)}</div>}
@@ -3005,9 +3057,9 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
         data-pad-zone="widgets"
         className={cn("transition-opacity duration-1000", introPhase < 2 ? "opacity-0 pointer-events-none" : "opacity-100")}
       >
-      {!isMobile && widgetsContent(false)}
+      {!isMobile && !plain && widgetsContent(false)}
       </div>
-      {!isMobile && introPhase >= 2 && <WidgetToggleLayer items={widgetToggleItems} onReady={markWidgetToggleLayerReady} />}
+      {!isMobile && !plain && introPhase >= 2 && <WidgetToggleLayer items={widgetToggleItems} onReady={markWidgetToggleLayerReady} />}
 
       {!embed && !hotseat && music.tonality && music.baseTonality && music.harmony && <PlayerKitSelectors
         cityColor={city.color}
@@ -3023,7 +3075,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
         className={cn("pointer-events-auto z-[45] transition-opacity duration-1000", isMobile ? "relative mx-auto mb-10 justify-center px-4" : "fixed right-3 md:right-6", !isMobile && (codeBackdropOn ? "bottom-14" : "bottom-7"), introPhase < 3 ? "opacity-0 pointer-events-none" : "opacity-100")}
       />}
 
-      <GameFooter
+      {!plain && <GameFooter
         visible={introPhase >= 3}
         moves={moveHistory}
         history={historyMulligan.moves}
@@ -3035,7 +3087,7 @@ function ChessMatch({ city, onBack, panelsFollowPlayerTurn, showRankedMoveMarks 
         evaluating={isEvaluating}
         dimmed={thermometerDimmed}
         chancePosition={chancePosition}
-      />
+      />}
 
 
       <GameplayTipDialog tip={gameplayTip.tip} open={gameplayTip.open} onOpenChange={gameplayTip.setOpen} />

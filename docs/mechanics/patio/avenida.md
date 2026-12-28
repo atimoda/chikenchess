@@ -38,7 +38,7 @@ Os fios são pisos (andar por cima, pendurar por baixo): são as tirolesas. Os a
 
 ## O centro
 
-- **Praça do Relógio** (chão): a Mesa de chickenchess; a Chave de ouro que ela dá abre o Baú lendário ao lado (magia, uma arma e uma Chave; fecha de novo em 180 s). Os dois baralhos nas pontas e o Portal de entrada.
+- **Praça do Relógio** (chão): a Mesa de xadrez; a Chave de ouro que ela dá abre o Baú lendário ao lado (magia, uma arma e uma Chave; fecha de novo em 180 s). Os dois baralhos nas pontas e o Portal de entrada.
 - **Jardim do Dourado** (ilha do meio): a flor do Beija-flor-dourado, que depositado vale muitas almas ([gold-bird.md](gold-bird.md)), com um Passaguá e um Gaiolão arqueado.
 - **Coreto** (ilha alta): uma Jukebox (precisão mínima 50%, 3 corações) cujo prêmio é uma Chave, e o Baú lendário que ela abre (magia e um instrumento).
 - Escadas de plataformas ligam a praça ao Jardim e o Jardim ao Coreto.

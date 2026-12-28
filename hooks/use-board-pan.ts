@@ -116,6 +116,15 @@ export function useBoardPan({ boardRef, enabled, defaultOffset }: {
 export const DESKTOP_CARDS_WIDTH = 686
 
 /**
+ * Where they rest in a match over the Pátio: the board a little to the left, over the table, and the hand under the
+ * half of the board where this screen's player sits, never pushed past the window's edge.
+ */
+export function embedRestOffsets(viewportWidth: number, viewportHeight: number, seat: 'left' | 'right'): { board: BoardPanOffset; cards: BoardPanOffset } {
+  const cards = Math.min(viewportWidth * 0.9, viewportHeight * 0.446, 512), room = Math.max(0, (viewportWidth - cards) / 2 - 16)
+  return { board: { x: -36, y: 0 }, cards: { x: Math.round(seat === 'left' ? -Math.min(246, room) : Math.min(174, room)), y: 30 } }
+}
+
+/**
  * Where the board and the card hand rest when a tablet/desktop match opens (21/12/2026 layout): the board a little
  * up and to the left, the larger hand under the board's left half, never pushed past the window's left edge.
  */

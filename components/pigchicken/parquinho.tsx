@@ -30,7 +30,7 @@ import { PATIO_ZOOM, patioPiks, type PatioPiks, type PatioZoom } from "@/lib/pig
 import { type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { CONSUMABLE_LIMITS } from "@/lib/pigchicken/items"
 import { chessHandPose, heldItemPose } from "@/lib/pigchicken/held-pose"
-import { createCombat, lookDoses, type Box, type Catchable, type Effect, type MusicOut, type ShotRoom, type SoulPortal, type StringAim, type WorldCarry } from "@/lib/pigchicken/combat"
+import { createCombat, lookDoses, type Box, type Catchable, type Effect, type MusicOut, type Owned, type ShotRoom, type SoulPortal, type StringAim, type WorldCarry } from "@/lib/pigchicken/combat"
 import { createNetWorldSync } from "@/lib/pigchicken/net-world-sync"
 import { getNetState, remoteChicken } from "@/lib/chicken/online-room"
 import { chickNumber, chickStyleOf } from "@/lib/chicken/net-chicks"
@@ -97,6 +97,8 @@ import { bindTractorPlay } from "./tractor-play"
 import { CourtFronts } from "./court-art"
 import { createCoopFlock } from "./coop-flock"
 import { bindFootballPlay } from "./football-play"
+import { bindFretboardPlay } from "./fretboard-play"
+import { fretboardsSeen } from "@/lib/pigchicken/fretboard-store"
 import { ballsSeen, courtsSeen, setFootball } from "@/lib/pigchicken/football-store"
 import { drawTractorsBack, drawTractorsFront, tractorsInFront } from "./draw/tractor"
 import { defaultTractor } from "@/lib/pigchicken/tractor"
@@ -117,6 +119,7 @@ import { defaultChessTable } from "@/lib/pigchicken/chess-table"
 import { mineZoneBoxes } from "@/lib/pigchicken/mine-zones"
 import { drawScaleFan, SCALE_FAN_R, seatedFanSize } from "@/components/pigchicken/draw/scale-fan"
 import { starSeatFrame } from "@/components/pigchicken/draw/star-grid"
+import { claveSeatFrame } from "@/components/pigchicken/draw/clave-ring"
 import { drawStanceDebug, type StanceLine } from "@/components/pigchicken/draw/stance-debug"
 import { stanceModifiers } from "@/lib/pigchicken/stance-labels"
 import { STANCE_LABELS } from "@/lib/pigchicken/stance-dynamics"
@@ -139,7 +142,7 @@ import { setPlatformWorldOcclusion, setPlatformWorldOffset } from "@/lib/chicken
 import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type CameraPlayer, type CameraPoint } from "@/lib/pigchicken/split-camera"
 import { paneCanvas, projectPane, type SplitViews } from "./split-view"
-import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
+import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, screenToWorld, setCameraRestY, worldToScreen, worldTransform } from "@/lib/pigchicken/live-camera"
 import { FollowLayer, LayoutColliders, LayoutLayerView, LightGlowLayer, lightOf, PatioTreeStyles, WorldLayer } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, roomWays, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
@@ -203,7 +206,7 @@ import { sketchPath, drawnPath, flickTimes, liveTarget, type DrawnTime, type Swi
 import { aimReach } from "@/lib/pigchicken/aim-volume"
 import { drawVolumeRing } from "@/components/pigchicken/draw/volume-ring"
 import { drawHookDot, drawHookSpin } from "@/components/pigchicken/draw/hook"
-import { drawReticle, pressStep, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR, invGeom, barSlotAt, showKeyHints, drawInventory, wheelGeom, drawWheel, type BarDrag } from "@/components/pigchicken/draw/hud"
+import { drawReticle, pressStep, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR, invGeom, barSlotAt, offBar, showKeyHints, drawInventory, wheelGeom, drawWheel, type BarDrag } from "@/components/pigchicken/draw/hud"
 import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares } from "@/components/pigchicken/draw/souls"
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
@@ -514,10 +517,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   // the modo chickenchess hides the first player's bar (its click layer too) while she plays a match at a table
   const chessHidesBar = useSyncExternalStore(chessTableStore.subscribe, () => chessTableStore.modeFor("p1"), () => false)
   // which of those slots hold an item (the empty one does not drag)
-  const barItems = useRef<boolean[]>([false])
-  // a slot dragged on the first player's bar (null: none) and a drop waiting for the next frame
-  const barDrag = useRef<(BarDrag & { pointer: number; x0: number; y0: number; active: boolean }) | null>(null)
+  const barItems = useRef<(Owned | null)[]>([null])
+  // a slot dragged on the first player's bar (null: none) and a drop waiting for the next frame: on another slot, or
+  // off the bar (the item and where on the screen it was let go: it is thrown that way)
+  const barDrag = useRef<(BarDrag & { item: Owned | null; pointer: number; x0: number; y0: number; active: boolean }) | null>(null)
   const barMove = useRef<{ from: number; to: number; after: boolean } | null>(null)
+  const barToss = useRef<{ item: Owned; x: number; y: number } | null>(null)
   const equipRequestRef = useRef(equipRequest); equipRequestRef.current = equipRequest
   const inventoryLimitRef = useRef(inventoryLimit)
   inventoryLimitRef.current = inventoryLimit
@@ -581,6 +586,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let p1Kit = false
     // the main player sits at the Piano de cauda (its Estrela fits the screen; the camera keeps the piano in sight)
     let p1Star = false
+    // … at the Clavemusicum (its keyboard fits the screen too), with the hand over the keys, kept while a stick rests
+    let p1Clave = false, claveHand: StringAim | null = null
+    const extraClave = new Map<string, StringAim>()
     const clicks: { x: number; y: number }[] = []
     // the left button held since a click on the Bateria's chart: dragged, it hits every piece it goes into (from: where
     // it landed, until the next frame takes it)
@@ -783,6 +791,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       e.preventDefault(); e.stopImmediatePropagation()
       closeTaps.push(key)
     }
+    // a note (or the button) of a Braço do violão: a press plays it, and neither fires nor walks
+    let fretboardPlay: ReturnType<typeof bindFretboardPlay> | null = null, fretHover = false
+    const onFretDown = (e: PointerEvent) => {
+      if (e.button !== 0 || cameraKey || overUi(e.target)) return
+      const p = screenToWorld(e.clientX, e.clientY)
+      if (fretboardPlay?.press(p.x, p.y)) { e.preventDefault(); e.stopImmediatePropagation() }
+    }
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || noMouse()) return
       mouseOverUi = overUi(e.target) || overOtherPane(e)
@@ -793,6 +808,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       closeHover = mouseOverUi || cameraKey || cageHover ? null : closeBoxAt(e.clientX, stageY(e.clientY))
       if (closeHover) document.body.classList.add("pigchicken-bag-hover")
       if (cageHover || closeHover) mouseOverUi = true
+      fretHover = !!fretboardPlay?.hover(mouseOverUi || cameraKey ? null : screenToWorld(e.clientX, e.clientY))
+      if (fretHover) { document.body.classList.add("pigchicken-bag-hover"); mouseOverUi = true }
       if (cameraKey) {
         if (e.button === 1 && (e.buttons & 4)) resetView()
         if (panPointer === e.pointerId && (e.buttons & 1) && mouse) {
@@ -908,6 +925,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     window.addEventListener("pointerdown", onArpDown, true)
     window.addEventListener("pointerdown", onCloseDown, true)
     window.addEventListener("pointerdown", onCageDown, true)
+    window.addEventListener("pointerdown", onFretDown, true)
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerdown", onDown, true)
     window.addEventListener("pointerdown", onTouchDown, true)
@@ -1126,7 +1144,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const weather = createWeatherPlay(combat)
     // realistic fireworks engine + Lançadores de fogos placed in the layout
     const fireworks = createFireworkSystem()
-    const zombieRules = shareZombieRules(combat), phaseWon = (clean: boolean) => { const city = playgroundCity(lobbyFromUrl()); if (city) winPhaseChallenge(city, clean) }
+    // a phase's challenge done: its prizes, and the Chave that opens something else there (the table's ChickenChess, a Baú)
+    const zombieRules = shareZombieRules(combat), phaseWon = (clean: boolean) => {
+      const city = playgroundCity(lobbyFromUrl())
+      if (!city) return
+      winPhaseChallenge(city, clean)
+      const st = engine.getMotionState()
+      combat.popPrize(st.x + liveCamera.x, st.y - liveCamera.y - 170, ["key"])
+    }
     const operaPlay = createOperaPlay(combat, fireworks, zombieRules, phaseWon)
     const factoryPlay = createFactoryPlay(combat, fireworks, zombieRules, () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], phaseWon)
     const growNotes = createGrowNotes()
@@ -1177,10 +1202,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let cameraBeforeGhost: { x: number; y: number } | null = null
     const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
     // the layout's NPCs (patio-npcs.ts), in the same camera
-    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current) : null
+    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current, { has: id => chessPlay.keys.has(id), hand: (id, table) => chessPlay.keys.hand(id, table), clicked: () => chessPlay.keys.clicked() }) : null
     // the birds of the layout's Galinheiros (coop-flock.ts), beside them
     const flock = npcHostRef.current ? createCoopFlock(npcHostRef.current) : null
-    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen } })
+    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen }, __pigchickenFretboards: fretboardsSeen, __worldToScreen: worldToScreen })
     let ghostElements: LayoutElement[] = []
     // the Templo do Gongo's gong, stone, jukebox and racks are elements of the layout (layout-sync.ts)
     const place = () => { placed = true }
@@ -1253,6 +1278,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     })
     // the Bolas de futebol and the Quadras' scoreboards (football-play.ts): online, the lobby's owner decides
     const footballPlay = bindFootballPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current })
+    // the Braços do violão (fretboard-play.ts): online, the lobby's owner decides
+    fretboardPlay = bindFretboardPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current, width: () => SCENE_W * worldScenes(settingsRef.current.screens) })
     // the Parquinho toys (playground-play.ts): swings, seesaws, slides and monkeybars
     const playgroundPlay = bindPlaygroundPlay({
       engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
@@ -1293,7 +1320,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const groundScreen = st.height - groundHRef.current
       const sidePad = Math.min(edgePadRef.current, viewW * 0.35)
       const topPad = Math.min(edgePadRef.current, Math.max(LIMIT_BORDER, groundScreen * 0.4))
-      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? factoryPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad)
+      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? factoryPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? fretboardPlay!.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen)
       {
         const kFlyer = 1 - Math.exp(-dt / Math.max(0.1, flyerCam?.smooth ?? 1.2))
         flyerZoom += ((flyerCam?.zoomMult ?? 1) - flyerZoom) * kFlyer
@@ -1372,6 +1399,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
         const nextBoxes = layoutBoxes(shown), rooms = houseRooms(shown)
         footballPlay.set(shown, rooms)
+        fretboardPlay!.set(shown)
         shotRooms = new Map(rooms.map(room => [room.id, { id: room.id, ...roomShotWalls(room), ...roomWays(room), dome: room.dome }]))
         // (a dome's own platforms and walls stop what is fired in there)
         for (const room of shotRooms.values()) if (room.dome) room.boxes.push(...layoutBoxes(shown, room.id))
@@ -1482,7 +1510,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const yr = cameraYRange(zoomGround, worldTop, zoomTop, zoomCeiling)
       if (oy === null) oy = yr.lo
       // (sitting at a fixed instrument, it and its strings around her have to fit under the header)
-      const seatAbove = p1Star ? FIXED_INSTRUMENTS.grandpiano.box.h + 20 : p1Seated && !p1Kit ? Math.max(HARP_BOX.h + 20, st.y - engine.getState().shoulder.y + SCALE_FAN_R * seatedFanSize(scaleSizeRef.current) * st.scale * 1.12 + 16) : 0
+      const seatAbove = p1Star || p1Clave ? FIXED_INSTRUMENTS.grandpiano.box.h + 20 : p1Seated && !p1Kit ? Math.max(HARP_BOX.h + 20, st.y - engine.getState().shoulder.y + SCALE_FAN_R * seatedFanSize(scaleSizeRef.current) * st.scale * 1.12 + 16) : 0
       // (up or down too, as far as her feet and her head stay on the screen where the camera would be without it)
       let lift = manualView ? 0 : -flyerLookDown
       if (lean.y && !manualView && !st.held) {
@@ -1689,7 +1717,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // a click or a tap on what Pegar offers: Pegar pressed for this frame (let go on the next)
       const act = grabTap && !dragged ? { ...actNow, grab: true } : actNow
       grabTap = false
-      if (dragged) { mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null; slotPick = 0; slotTap.current = 0; barMove.current = null; wheel = 0 }
+      if (dragged) { mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null; slotPick = 0; slotTap.current = 0; barMove.current = null; barToss.current = null; wheel = 0 }
       const an = controls.analog
       const devs = activeDevices
       if (noMouse() && (mouse || mouseBtn.fire || mouseBtn.throw || rDown)) { mouse = null; mouseBtn.fire = false; mouseBtn.throw = false; lWalk = false; rDown = null; rUp = null }
@@ -1705,7 +1733,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const slots = combat.inventory, nSlots = slots.length
       const slotsKey = `${combat.inventoryGroups.join("")}:${combat.current}:${slots.some(Boolean) ? 1 : 0}`
       if (slotsKey !== slotsShown) { slotsShown = slotsKey; setInvKey(slotsKey) }
-      barItems.current = slots.map(Boolean)
+      barItems.current = slots
       let wheelPick = 0
       const showWheel = (on: boolean) => {
         if (wh.open === on) return
@@ -1996,6 +2024,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const group = wh.open ? null : groupPick
       const move = barMove.current
       barMove.current = null
+      const tossAt = barToss.current && engine.canThrow() ? unzoom(barToss.current) : null
+      const toss = tossAt ? { item: barToss.current!.item, x: tossAt.x + camX, y: tossAt.y - camY } : null
+      barToss.current = null
       const input = {
         deselect: act.deselectItem && !prev.deselectItem,
         cancelFire: cancelPecks || wh.open || fireBlock || document.hidden || st.held || st.state.startsWith('portal'),
@@ -2014,9 +2045,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           }
           return pressed
         })(), pick: wh.open ? 0 : pick, slot: wheelPick || slotPick || slotTap.current, grab: act.grab && !prev.grab, grabHeld: act.grab, grabReleased: !act.grab && !!prev.grab, grabRun: engine.grabIsRun(), runPressed: act.run && !prev.run && engine.runStores(),
-        grabKeep: !!combat.seated && grabIsSeatBind(controls, devs, drumKeys, padButtonValues(devs), seatTokens(seatBindsOf(combat.seated.kind), controls, devs, drumKit())),
+        grabKeep: !!combat.seated && grabIsSeatBind(controls, devs, drumKeys, padButtonValues(devs), seatTokens(seatBindsOf(combat.seated.kind), controls, devs, drumKit())) || (p1Clave && engine.grabIsRun()),
         fireDepth: wh.open || fireBlock ? 0 : fireDepth(controls, devs, padButtonValues(devs)), moves: movesOf(act),
-        groupPick: group, move, pickVariations: pickVar, groupVariations: groupVariations(controls, group),
+        groupPick: group, move, toss, pickVariations: pickVar, groupVariations: groupVariations(controls, group),
         variation: !wh.open && variationPress(act, prev),
       }
       slotPick = 0; slotTap.current = 0
@@ -2236,13 +2267,28 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             binds: wh.open ? {} : drumBindLevels(drumKit(), controls, devs, drumKeys, padButtonValues(devs)),
           })
         }
-      } else { p1Kit = false; p1Star = false }
+        // at the Clavemusicum: one hand, the pointer's place taken from its middle (with two fingers, the last one to
+        // land); a gamepad's is only the right stick, the left one says her stance. Each finger that lands plays
+        p1Clave = combat.scale.id === "clave"
+        if (p1Clave) {
+          const frame = claveSeatFrame(origin.x, origin.y, fanR), finger = fingers[fingers.length - 1]
+          const on = (px: number, py: number): StringAim => ({ angle: Math.atan2(py - frame.y, px - frame.x), reach: Math.hypot(px - frame.x, py - frame.y) / frame.r, kind: "point" })
+          if (finger) claveHand = on(zoom !== 1 ? (finger.x - stageWidth() / 2) / zoom + stageWidth() / 2 : finger.x, zoom !== 1 ? (finger.y - stageHeight() / 2) / zoom + stageHeight() / 2 : finger.y)
+          else if (padR) claveHand = { angle: Math.atan2(padR.y, padR.x), reach: padR.mag, kind: "stick" }
+          else if (aim.target) claveHand = on(aim.target.x, aim.target.y)
+          else if (!claveHand || (!padHands && aim.source === "keys")) claveHand = { angle: aim.angle, reach: 1, kind: "none" }
+          combat.setAimReach(Math.min(1, claveHand.reach), claveHand.kind)
+          combat.setScaleAimOffset(0)
+          if (finger?.fresh && input.fire) input.firePressed = true
+        }
+      } else { p1Kit = false; p1Star = false; p1Clave = false; claveHand = null }
       clicks.length = 0
       for (let i = fingers.length - 1; i >= 0; i--) { if (fingers[i].up || !combat.seated) fingers.splice(i, 1); else fingers[i].fresh = false }
       minePlay.step(dt)
       chessPlay.step(now)
       matchPlay.step(dt)
       footballPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER, t: topRef.current + LIMIT_BORDER, b: G, boxes: worldBoxes })
+      fretboardPlay!.step(dt)
       tractorPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER })
       playgroundPlay.step(dt)
       const sequencerPresses = new Set<string>()
@@ -2261,6 +2307,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       matchPlay.player("p1", engine, input, grabLabel(controls, devs))
       tractorPlay.player("p1", engine, input, grabLabel(controls, devs))
       playgroundPlay.player("p1", engine, input, grabLabel(controls, devs))
+      fretboardPlay!.player(engine, input, grabLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
       // (near an NPC with something to say, Usar is its talk's)
@@ -2292,14 +2339,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       })
       // the strong blow charged with an empty hand (Correntada, Rabada): the arm or the tail winds up
       engine.setBareCharge(!combat.held && combat.heavyCharging ? combat.heavyCharge : null)
-      combat.step(dt, body, worldOrigin, { x: m0.x + camX, y: m0.y - camY }, aim.angle, input, boxes, G, (vx, vy) => engine.impulse(vx, vy), { lunge: (vx, vy) => engine.lunge(vx, vy), peckOrigin: (() => { const p = engine.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = engine.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = engine.heldPoint(aim.angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
+      combat.step(dt, body, worldOrigin, { x: m0.x + camX, y: m0.y - camY }, p1Clave && claveHand ? claveHand.angle : aim.angle, input, boxes, G, (vx, vy) => engine.impulse(vx, vy), { lunge: (vx, vy) => engine.lunge(vx, vy), peckOrigin: (() => { const p = engine.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = engine.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = engine.heldPoint(aim.angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
       const configItem = equipRequestRef.current?.current
       if (configItem && equipRequestRef.current) {
         equipRequestRef.current.current = null
         combat.equipFromConfig(configItem)
       }
       // (she stays where its stool is, in the seated pose, until she gets up)
-      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); const ps = at || cs || ts ? null : playgroundPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
+      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) { document.body.classList.toggle("pigchicken-seated", !!seat); document.body.classList.toggle("pigchicken-seated-moves", seat?.kind === "clavemusicum") } p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs?.cards ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); const ps = at || cs || ts ? null : playgroundPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
       engine.setGame({ throwCharging: !!combat.held && !wh.open && (combat.throwCharge > 0 || (d.reticle === 'grenade' && d.fireMode === 'charge' && combat.fireCharge > 0)) })
       // the Itens panel follows the item the main player holds
       // (empty-handed, Pig and Ken hit with the chain and the tail: the panel opens on them)
@@ -2426,28 +2473,35 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           // (at the Piano de cauda only the right stick is a hand: the left one is the dynamics)
           if (combat.scale.id === "star") combat.setStringHands(rs ? [{ angle: Math.atan2(rs.y, rs.x), reach: rs.mag, kind: "stick" }, null] : pad ? [null, null] : [{ angle, reach: 0.6, kind: "none" }, null])
           else combat.setStringHands(rs || padL ? [rs ? stickHand(rs) : null, padL ? stickHand(padL) : null] : pad ? [null, null] : [{ angle, reach: 1, kind: "none", sharp }, null])
+          // (at the Clavemusicum: the right stick is the hand over the keys, the left one her stance)
+          if (combat.scale.id === "clave") {
+            const hand: StringAim = rs ? { angle: Math.atan2(rs.y, rs.x), reach: rs.mag, kind: "stick" } : pad || botAim !== null ? extraClave.get(id) ?? { angle, reach: 1, kind: "none" } : { angle: xKeys ? angle : extraClave.get(id)?.angle ?? angle, reach: 1, kind: "none" }
+            extraClave.set(id, hand)
+            combat.setAimReach(hand.reach, hand.kind)
+          } else extraClave.delete(id)
           // (at the Bateria: their sticks are the drumsticks, their keys and buttons the pieces' shortcuts)
           if (combat.scale.id === "drums") {
             extraKit.add(id); preloadDrumKit()
             const stickAt = (s: Stick | null) => (s ? { x: s.x * s.mag, y: s.y * s.mag } : null)
             combat.setDrumInput({ sticks: [stickAt(rs), stickAt(padL)], taps: [], binds: drumBindLevels(drumKit(), controls, devs, drumKeys, padButtonValues(devs)) })
           } else extraKit.delete(id)
-        } else extraKit.delete(id)
+        } else { extraKit.delete(id); extraClave.delete(id) }
         const xTalking = !!npcs?.talking(id)
         if (xTalking) npcs!.player(id, eng, xin, "")
         else chessPlay.player(id, eng, xin, grabLabel(controls, devs))
         matchPlay.player(id, eng, xin, grabLabel(controls, devs))
         tractorPlay.player(id, eng, xin, grabLabel(controls, devs))
         playgroundPlay.player(id, eng, xin, grabLabel(controls, devs))
+        fretboardPlay!.player(eng, xin, grabLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
         if (!xTalking) npcs?.player(id, eng, xin, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat(id) || !!tractorPlay.seat(id) || !!playgroundPlay.seat(id))
         if (xin.grab && canUseSequencer(id, eng)) sequencerPresses.add(id)
-        combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, lunge: (vx, vy) => eng.lunge(vx, vy), peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
+        combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, extraClave.get(id)?.angle ?? angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, lunge: (vx, vy) => eng.lunge(vx, vy), peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
         markHover(combat, grabLabel(controls, devs))
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
-        { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
+        { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs?.cards ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
         eng.setGame({ speedMult: chorusSpeed(id), throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && eng.canThrow() && !!combat.held && !combat.throwVoid, aimFace: xa.throw && eng.canThrow() && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight * combat.footwork, combat.effects) })
         const xsw = combat.swing
         eng.setPeck(combat.peck)
@@ -3422,6 +3476,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       resetMatrixPills()
       setTractors([])
       setFootball([], [])
+      fretboardPlay?.stop()
       setMatchBoxes({ manager: null, buttons: [], signs: [], nests: [] })
       dropScaleStage(combat.music)
       templeDraw.gongs.clear()
@@ -3448,6 +3503,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       window.removeEventListener("pointerdown", onArpDown, true)
       window.removeEventListener("pointerdown", onCloseDown, true)
       window.removeEventListener("pointerdown", onCageDown, true)
+      window.removeEventListener("pointerdown", onFretDown, true)
       window.removeEventListener("pointerdown", onDown, true)
       window.removeEventListener("pointerdown", onTouchDown, true)
       window.removeEventListener("pointerdown", onFingerDown, true)
@@ -3479,7 +3535,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // (leaving the Pátio, or going to another one, ends the Visão Matrix)
       matrixVision.off()
       if (worldRef.current) delete worldRef.current.dataset.temple
-      document.body.classList.remove("pigchicken-play", "pigchicken-bag-hover", "pigchicken-seated")
+      document.body.classList.remove("pigchicken-play", "pigchicken-bag-hover", "pigchicken-seated", "pigchicken-seated-moves")
       document.body.classList.remove('pigchicken-camera-mode', 'pigchicken-camera-dragging')
       setCameraMode(false)
       if (camX || oy !== null) engine.shift(camX, oy === null ? 0 : cameraYRange(stageHeight() - groundHRef.current).lo - oy)
@@ -3493,7 +3549,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
 
   return (
     <>
-      <style>{`body.pigchicken-play { cursor: none; } body.pigchicken-play.pigchicken-camera-mode { cursor: grab; } body.pigchicken-play.pigchicken-camera-dragging { cursor: grabbing; } body.pigchicken-play.pigchicken-bag-hover { cursor: pointer; } body.pigchicken-play :is(header, aside, [role="dialog"], button, input, select, textarea, a, label, summary, [data-chicken-ignore]) { cursor: auto; } body.pigchicken-play :is(button, a, select, summary, label) { cursor: pointer; } body.pigchicken-seated :is([data-touch-control="move"], [data-touch-control="run"], [data-touch-control="down"], [data-touch-control="jump"], [data-touch-control="aim"], [data-touch-control="melee"], [data-touch-control="throw"], [data-touch-control="itemWheel"]) { visibility: hidden; }`}</style>
+      <style>{`body.pigchicken-play { cursor: none; } body.pigchicken-play.pigchicken-camera-mode { cursor: grab; } body.pigchicken-play.pigchicken-camera-dragging { cursor: grabbing; } body.pigchicken-play.pigchicken-bag-hover { cursor: pointer; } body.pigchicken-play :is(header, aside, [role="dialog"], button, input, select, textarea, a, label, summary, [data-chicken-ignore]) { cursor: auto; } body.pigchicken-play :is(button, a, select, summary, label) { cursor: pointer; } body.pigchicken-seated:not(.pigchicken-seated-moves) :is([data-touch-control="move"], [data-touch-control="run"], [data-touch-control="down"], [data-touch-control="jump"]), body.pigchicken-seated :is([data-touch-control="aim"], [data-touch-control="melee"], [data-touch-control="throw"], [data-touch-control="itemWheel"]) { visibility: hidden; } @media (orientation: portrait) { body.pigchicken-seated-moves [data-touch-control="grab"] { translate: 116px 32px; } }`}</style>
       {cameraMode && <div role="img" aria-label={t("Modo zoom e panorama")} className="pointer-events-none fixed left-4 top-16 z-[209] text-white opacity-40"><Search className="h-8 w-8" aria-hidden="true" /></div>}
       <canvas ref={splitHudRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[205] h-full w-full" style={{ display: "none" }} width={1} height={1} />
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-[195] h-full w-full" />
@@ -3512,7 +3568,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       <MatrixVision />
       <div ref={hudRef} className="pointer-events-none absolute left-3 z-[120] font-mono text-[11px] text-[#93a79a]" style={{ bottom: groundHeight + 10 }} />
       {/* the inventory bar is drawn on the canvas; this invisible layer sits on top of it: a click or a tap equips the
-          slot under it, pressing and dragging moves the item to another place (it joins the group it is dropped in).
+          slot under it, pressing and dragging moves the item to another place (it joins the group it is dropped in);
+          let go off the bar, the item is thrown that way with the least force.
           In edit mode the Movable's drag handle covers it, so moving the bar never equips. */}
       {engine && (() => {
         const labels = barLabels(controls, devices, lifted)
@@ -3523,12 +3580,17 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const left = g.x - (moved?.x ?? 0)
         // the pointer's place along the bar (px from its left end), from any slot's button
         const slotAt = (e: ReactPointerEvent<HTMLButtonElement>) => barSlotAt(g.xs, g.size, e.clientX - (e.currentTarget.parentElement?.getBoundingClientRect().left ?? 0))
+        const isOff = (e: ReactPointerEvent<HTMLButtonElement>) => {
+          const box = e.currentTarget.parentElement?.getBoundingClientRect()
+          return !!box && offBar(g.xs, g.size, e.clientX - box.left, e.clientY - box.top)
+        }
         const end = (e: ReactPointerEvent<HTMLButtonElement>, drop: boolean) => {
           const d = barDrag.current
           if (!d || d.pointer !== e.pointerId) return
           barDrag.current = null
           if (!drop) return
           if (!d.active) { slotTap.current = d.from + 1; return }
+          if (d.out) { if (d.item) barToss.current = { item: d.item, x: d.x, y: d.y }; return }
           if (d.to !== d.from) barMove.current = { from: d.from, to: d.to, after: d.after }
         }
         return (
@@ -3538,7 +3600,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             style={lifted ? { left, top: invRowY(0), width: g.w, height: g.size } : { left, bottom: BAR.bottom + BAR.tab, width: g.w, height: g.size }}
           >
             {!editing && !invEmpty && !chessHidesBar && (
-              <div data-chicken-ignore role="toolbar" aria-label={t("Inventário: clique para equipar, arraste para mudar a ordem")} className="relative h-full w-full">
+              <div data-chicken-ignore role="toolbar" aria-label={t("Inventário: clique para equipar, arraste para mudar a ordem ou largue fora para arremessar")} className="relative h-full w-full">
                 {g.xs.map((x, i) => (
                   <button
                     key={i}
@@ -3551,18 +3613,18 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
                     onPointerDown={e => {
                       e.preventDefault(); e.stopPropagation()
                       e.currentTarget.setPointerCapture?.(e.pointerId)
-                      barDrag.current = { from: i, to: i, after: false, x: e.clientX, y: stageY(e.clientY), x0: e.clientX, y0: stageY(e.clientY), pointer: e.pointerId, active: false }
+                      barDrag.current = { from: i, to: i, after: false, out: false, item: barItems.current[i] ?? null, x: e.clientX, y: stageY(e.clientY), x0: e.clientX, y0: stageY(e.clientY), pointer: e.pointerId, active: false }
                     }}
                     onPointerMove={e => {
                       const d = barDrag.current
                       if (!d || d.pointer !== e.pointerId) return
                       d.x = e.clientX; d.y = stageY(e.clientY)
                       if (!d.active && barItems.current[d.from] && Math.hypot(d.x - d.x0, d.y - d.y0) > BAR_DRAG_START) d.active = true
-                      if (d.active) { const at = slotAt(e); d.to = at.slot; d.after = at.after }
+                      if (d.active) { const at = slotAt(e); d.to = at.slot; d.after = at.after; d.out = isOff(e) }
                     }}
                     onPointerUp={e => end(e, true)}
                     onPointerCancel={e => end(e, false)}
-                    onLostPointerCapture={e => end(e, true)}
+                    onLostPointerCapture={e => end(e, !barDrag.current?.out)}
                     onContextMenu={e => e.preventDefault()}
                   />
                 ))}

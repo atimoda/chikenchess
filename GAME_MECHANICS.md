@@ -49,10 +49,10 @@
 | Pátio: Ativador de grid de campo minado | [mine-activator.md](docs/mechanics/patio/mine-activator.md) |
 | Pátio: rodada do Campo minado (gangorra, bandeira, bombas, Filhote, online) | [mine-round.md](docs/mechanics/patio/mine-round.md) |
 | Pátio: salvar/abrir, Playgrounds, Destaques e Pátios de exemplo | [lobbies.md](docs/mechanics/patio/lobbies.md) |
-| Pátio: instrumentos fixos (Harpa de pedais, Bateria, Piano de cauda) | [fixed-instruments.md](docs/mechanics/patio/fixed-instruments.md) |
+| Pátio: instrumentos fixos (Harpa de pedais, Bateria, Piano de cauda, Clavemusicum) | [fixed-instruments.md](docs/mechanics/patio/fixed-instruments.md) |
 | Pátio: Baú (chave/merecimento, raridade) e Chave | [chests.md](docs/mechanics/patio/chests.md) |
 | Pátio: Quadro de lousa, Texto, fantasma e Training room | [training.md](docs/mechanics/patio/training.md) |
-| Pátio: Mesa de chickenchess (fila, bot/2p, online, Chave de ouro) | [chess-table.md](docs/mechanics/patio/chess-table.md) |
+| Pátio: Mesa de xadrez (fila, bot/2p, online, Chave de ouro) | [chess-table.md](docs/mechanics/patio/chess-table.md) |
 | Pátio: prêmios de uma fase da campanha (skin, acessório, ovos, kit e a cerimônia) | [campaign-rewards.md](docs/mechanics/patio/campaign-rewards.md) |
 | Pátio: playgrounds de campanha (botão no popup da cidade, Paris 1913, Dortmund 1966) | [campaign-playgrounds.md](docs/mechanics/patio/campaign-playgrounds.md) |
 | Pátio: Casa de ópera (concerto, plateia, placar) | [opera.md](docs/mechanics/patio/opera.md) |
@@ -82,12 +82,15 @@
 | Pátio: barra do inventário, munição, recarga, desgaste e trocas | [inventory-bar.md](docs/mechanics/patio/inventory-bar.md) |
 | Pátio: almas capturadas (raridade, abdução, Callback, online) | [souls.md](docs/mechanics/patio/souls.md) |
 | Pátio: Piks, saco de dinheiro, ovos de ouro, cesto e Cofre do globo | [piks.md](docs/mechanics/patio/piks.md) |
+| Partituras: peças escritas tocadas por NPCs, uma parte por instrumento (o Prelúdio de Bach no chão do globo) | [scores.md](docs/mechanics/scores.md) |
 | Pátio: Gaiolas (modelos, limites, captura, negação, espanto, online) | [cages.md](docs/mechanics/patio/cages.md) |
 | Pátio: pássaros e almas que exploram, pousos, fuga e cocô | [birds-explore.md](docs/mechanics/patio/birds-explore.md) |
 | Pátio: beija-flores e almas caçadoras | [gold-bird.md](docs/mechanics/patio/gold-bird.md) |
 | Pátio: Trator com caçamba (modos, eventos, dirigir, online) | [tractor.md](docs/mechanics/patio/tractor.md) |
 | Pátio: Parquinho (Balanço, Gangorra, Escorregador, Trepa-trepa, Star Flyer, Roda-gigante, Montanha-russa, Peso) | [playground.md](docs/mechanics/patio/playground.md) |
 | Pátio: Quadra de futebol, bola, gols e placar | [football.md](docs/mechanics/patio/football.md) |
+| Pátio: Braço do violão (achar a mesma nota, quebrar, Chave) | [fretboard.md](docs/mechanics/patio/fretboard.md) |
+| Pátio: o que acontece ao vencer um jogo (fogos, prêmio, Piks), para todo jogo e boss novo | [win-event.md](docs/mechanics/patio/win-event.md) |
 | Pátio: Galinheiro (galinhas brasileiras que seguem de longe) e peças de sítio | [farm.md](docs/mechanics/patio/farm.md) |
 | Pátio: Fogos de artifício (motor físico, estilos, gatilhos) | [fireworks.md](docs/mechanics/patio/fireworks.md) |
 | Pátio: Partida (Gerenciador, times, Ninho, placar, lobbies prontos, online) | [soul-match.md](docs/mechanics/patio/soul-match.md) |
@@ -109,6 +112,7 @@
 | Pátio: Trombone de vara e Trombone baixo (escala Vara, parciais, posições, gatilho, glissando, surdina) | [trombone.md](docs/mechanics/patio/trombone.md) |
 | Pátio: Harpejji U12 e Notas cromáticas | [harpejji.md](docs/mechanics/patio/harpejji.md) |
 | Pátio: Violão (braço, afinações, tremolo, Slide bottleneck, Dedilhado) | [guitar.md](docs/mechanics/patio/guitar.md) |
+| Pátio: Clavemusicum (cravo fixo, 31 teclas por oitava em anel, acorde por estado, registros) | [clavemusicum.md](docs/mechanics/patio/clavemusicum.md) |
 | Pátio: Violão horizontal (cordas em anéis, acorde por estado) e arrastar na Nota única | [guitar-ring.md](docs/mechanics/patio/guitar-ring.md) |
 | Pátio: Baixo elétrico e Campo de força das notas | [electric-bass.md](docs/mechanics/patio/electric-bass.md) |
 | Pátio: intervalos, afastamento e delay das notas simultâneas; munição dos instrumentos salva antes | [chord-intervals.md](docs/mechanics/patio/chord-intervals.md) |

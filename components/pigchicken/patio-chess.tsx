@@ -1,10 +1,11 @@
 "use client"
 
-// The match of a Mesa de chickenchess over the Pátio (lib/pigchicken/chess-table.ts, chess-table-store.ts): a count
-// of big numbers in the middle of the screen for its players, then the chickenchess match itself, the same board,
-// widgets and powers as the campaign, see-through over the game and under the Pátio's header, coming out of the
-// table like a window out of the Dock. Anyone near the table sees it; its players play it, each on their screen
-// (moves go through the table). Each screen can drag it by its title and minimize it back into the table (its music
+// The match of a Mesa de xadrez over the Pátio (lib/pigchicken/chess-table.ts, chess-table-store.ts): a count
+// of big numbers in the middle of the screen for its players, then the match itself, see-through over the game and
+// under the Pátio's header, coming out of the table like a window out of the Dock: plain chess (only the board and
+// the captured pieces) or ChickenChess (the same board, widgets and powers as the campaign), with the face of whoever
+// sits at each side. Anyone near the table sees it on the board over the table and opens it with Usar; its players
+// play it, each on their screen (moves go through the table). Each screen can drag it by its title and minimize it back into the table (its music
 // stops there); its players can end it. Its music is heard as loud as the table's Raio do som says where the first
 // player is (off outside it), times the Pátio's volume for these matches (lib/pigchicken/mixer.ts, which its sound
 // effects follow too). While this screen plays it with the board open it is in the "modo chickenchess"
@@ -16,8 +17,14 @@ import { isCampaignTable } from "@/lib/campaign-playgrounds"
 import { winPhaseMatch } from "@/lib/campaign-rewards"
 import { conquerCity } from "@/lib/game-progression"
 import { lobbyFromUrl } from "@/lib/pigchicken/patio-store"
-import { CHESS_COUNTDOWN_MS, chessTop, chessVolume, npcOf } from "@/lib/pigchicken/chess-table"
-import { chessMatchAct, chessMatchOf, chessMatchEggs, chessMatchQuit, chessMatchResult, chessMinimize, chessTableStore, type ChessView } from "@/lib/pigchicken/chess-table-store"
+import { CHESS_COUNTDOWN_MS, chessTop, chessVolume, chessWhoParts, isBot, npcOf, whoOf, type ChessTableState } from "@/lib/pigchicken/chess-table"
+import { getNetState } from "@/lib/chicken/online-room"
+import { readNetRoles } from "@/lib/chicken/roles"
+import { readNetBaby } from "@/lib/chicken/net-baby"
+import { readNetGroove } from "@/lib/pigchicken/groove"
+import { LOOK_ART, type ChickenLook } from "@/lib/chicken/look-art"
+import { npcNames } from "@/lib/pigchicken/npc-talk-store"
+import { chessMatchAct, chessMatchOf, chessMatchEggs, chessMatchQuit, chessMatchResult, chessMinimize, chessNpcs, chessTableStore, chessWinsPhase, type ChessView } from "@/lib/pigchicken/chess-table-store"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { mixGain, subscribeMix } from "@/lib/pigchicken/mixer"
 import { stageHeight, stageTop, stageWidth } from "@/lib/stage-size"
@@ -36,12 +43,30 @@ const GENIE_MS = 620
 // where this screen dragged the match (px from where it opens), kept in this browser only
 const OFFSET_KEY = "chickenchess:patio-chess-offset:v1"
 
-export function PatioChess() {
+type People = { names: Record<string, string>; looks: Record<string, Record<string, string> | null> }
+type Face = { look: ChickenLook | null; name?: string } | null
+
+// who sits at a side of the table, as the match shows them: their face and their name (a bot that is no NPC: its own
+// avatar, components/chess-game.tsx)
+function faceOf(seat: ChessTableState["seats"][number], people: People): Face {
+  if (!seat) return null
+  const npc = npcOf(seat), who = whoOf(seat)
+  if (npc) { const breed = chessNpcs.get(npc)?.breed; return { look: LOOK_ART.BREEDS.some(b => b.id === breed) ? LOOK_ART.breedLook(breed!) : null, name: npcNames.get(npc) } }
+  if (isBot(seat) || !who) return null
+  const mine = chessTableStore.local(who)
+  if (mine !== null) return { look: (people.looks[mine] as ChickenLook | null | undefined) ?? null, name: people.names[mine] }
+  const { pid, local } = chessWhoParts(who), p = getNetState().info?.players.find(o => o.pid === pid)
+  if (!p) return null
+  const n = Number(/^p(\d+)$/.exec(local)?.[1] ?? 1)
+  return { look: readNetBaby(readNetGroove(readNetRoles(p.looks[n - 1] ?? p.looks[0] ?? null).look).look).look as ChickenLook | null, name: p.chickens > 1 ? `${p.name} ${n}` : p.name }
+}
+
+export function PatioChess({ names, looks }: People) {
   useSyncExternalStore(chessTableStore.subscribe, chessTableStore.version, chessTableStore.version)
   const view = chessTableStore.view
   return <>
     <Dim on={chessTableStore.mode()} />
-    {!view ? null : view.phase === "countdown" ? (view.side ? <Countdown key={view.key} since={view.since} /> : null) : <Match key={view.key} view={view} />}
+    {!view ? null : view.phase === "countdown" ? (view.side ? <Countdown key={view.key} since={view.since} /> : null) : <Match key={view.key} view={view} names={names} looks={looks} />}
   </>
 }
 
@@ -106,7 +131,7 @@ function readOffset() {
   return { x: 0, y: 0 }
 }
 
-function Match({ view }: { view: ChessView }) {
+function Match({ view, names, looks }: { view: ChessView } & People) {
   const t = useT()
   const match = chessMatchOf(view.tableId)
   const params = chessTableStore.params(view.tableId)
@@ -210,6 +235,12 @@ function Match({ view }: { view: ChessView }) {
     return () => { anim.onfinish = null }
   }, [view.minimized, tablePoint])
 
+  // the faces of whoever sits down; a player who left her stool keeps hers until the match closes
+  const seats = chessTableStore.state(view.tableId).seats
+  const [kept, setKept] = useState<Record<"w" | "b", Face>>({ w: null, b: null })
+  const faces = { w: seats[0] ? faceOf(seats[0], { names, looks }) : kept.w, b: seats[1] ? faceOf(seats[1], { names, looks }) : kept.b }
+  if (JSON.stringify(faces) !== JSON.stringify(kept)) setKept(faces)
+
   if (!box || !match) return null
   const playing = view.side !== null
   // Minimizar: whoever watches, and the players of a match between two people; Encerrar: its players
@@ -229,15 +260,17 @@ function Match({ view }: { view: ChessView }) {
       <ChessGame key={`${view.key}:${round}`} city={city} panelsFollowPlayerTurn={false}
         onBack={() => chessMatchQuit(view.tableId, view.serial)}
         embed={{
+          plain: match.mode === "chess", bot: match.bot, faces,
           hotseat: view.hotseat, side: view.side, botHere: view.botHere, acts: match.acts,
-          volume: params.radius > 0 ? volume * mix : 0, audible: params.radius > 0 && audible && !view.minimized,
+          volume: params.radius > 0 ? volume * mix : 0, audible: params.radius > 0 && audible && !view.silent,
           sfxVolume: mix, headerEnd: buttons,
           onAct: (act, n, fen) => chessMatchAct(view.tableId, view.serial, n, act, fen),
           onResult: result => {
             if (!playing) return
             chessMatchResult(view.tableId, view.serial, result)
-            // in the phase's own playground, beating the bot is winning the campaign's match (its eggs go by the cesto)
-            if (result === "w" && view.botHere && isCampaignTable(lobbyFromUrl(), city.id)) { conquerCity(city.id); winPhaseMatch(city.id, npcOf(chessTableStore.state(view.tableId).seats[1]) !== null) }
+            // in the phase's own playground, beating the bot at the phase's game is winning the campaign's match (its
+            // eggs go by the cesto)
+            if (result === "w" && view.botHere && chessWinsPhase(match.mode) && isCampaignTable(lobbyFromUrl(), city.id)) { conquerCity(city.id); winPhaseMatch(city.id, npcOf(chessTableStore.state(view.tableId).seats[1]) !== null) }
           },
           onEggs: (eggs, side) => { if (playing) chessMatchEggs(view.tableId, side, eggs) },
           onDesync: () => setRound(r => r + 1),

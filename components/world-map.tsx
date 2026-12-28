@@ -29,6 +29,7 @@ import { ChickenGround, ChickenLayer, ChickenLimits, ChickenTouchToggle } from '
 import { GlobeCombat } from './chicken/globe-combat'
 import { ChickenPortal, chickenPortalAvoid } from './chicken/chicken-portal'
 import { PiksSafe, piksSafeAvoid } from './chicken/piks-safe'
+import { GlobePerformer, globePerformerAvoid } from './chicken/globe-performer'
 import type { ChickenEngine } from '@/lib/chicken/engine'
 import { ChickenControlsPanel } from './chicken/chicken-controls-panel'
 
@@ -49,8 +50,8 @@ interface WorldMapProps {
 
 
 
-// the chicken drops in away from the portal and from the Cofre
-const globeDropAvoid = (vw: number): [number, number][] => [...chickenPortalAvoid(vw), ...piksSafeAvoid(vw)]
+// the chicken drops in away from the portal, the Cofre and the NPC that plays
+const globeDropAvoid = (vw: number): [number, number][] => [...chickenPortalAvoid(vw), ...piksSafeAvoid(vw), ...globePerformerAvoid(vw)]
 
 // Toggle icons: the neon outline globe and the realistic Earth. The button shows
 // the current look and, on hover, the look a click would switch to.
@@ -1327,7 +1328,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
                 setAboutTab('about')
                 setShowAbout(true)
             }}
-            className={cn(styles.aboutButton, "cursor-pointer rounded-md border border-transparent bg-transparent px-3 py-2 text-muted-foreground transition-colors hover:border-white/10 hover:bg-black/80 hover:text-foreground")}
+            className={cn(styles.aboutButton, "cursor-pointer rounded-md border border-transparent bg-transparent px-3 py-2 text-muted-foreground transition-all hover:bg-black/80 hover:text-white hover:shadow-[0_0_10px_var(--primary)]")}
           >
             {t("About")}
           </button>
@@ -1366,8 +1367,8 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           >
             {isFullscreen ? <Minimize className="w-4 h-4 transition-transform duration-200 group-hover:scale-125" /> : <Maximize className="w-4 h-4 transition-transform duration-200 group-hover:scale-125" />}
           </Button>
-          <RecordButton className="border-white/10 bg-black/50 text-muted-foreground hover:border-primary" />
-          <GamePreferences className="border-white/10 bg-black/50 text-muted-foreground hover:border-primary" />
+          <RecordButton className="cursor-pointer border-white/10 bg-black/50 text-muted-foreground backdrop-blur-md transition-all hover:border-primary hover:bg-black/80 dark:hover:bg-black/80 hover:text-white hover:shadow-[0_0_10px_var(--primary)]" />
+          <GamePreferences className="cursor-pointer border-white/10 bg-black/50 text-muted-foreground backdrop-blur-md transition-all hover:border-primary hover:bg-black/80 dark:hover:bg-black/80 hover:text-white hover:shadow-[0_0_10px_var(--primary)]" />
           <Button
             type="button"
             variant="outline"
@@ -1417,6 +1418,8 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       {showTitle && <GlobeCombat engine={chickenEngine} />}
       {/* The Cofre (the player's Piks and eggs), on the left of the ground */}
       {showTitle && <PiksSafe engine={chickenEngine} eggs={playerProfile?.goldenEggs ?? 0} />}
+      {/* The NPC at its instrument, playing, to the right of the Cofre */}
+      {showTitle && <GlobePerformer />}
       {/* Electric portal to the Pátio, in the right corner of the ground */}
       {showTitle && <ChickenPortal engine={chickenEngine} modeSwitch characterSelect />}
 

@@ -12,7 +12,7 @@ Código: `lib/pigchicken/chests.ts` (parâmetros, limpeza, regra de abertura e s
 - **Trancado por missão** (22/12, v2.38.0): pode esperar um Botão da horda, com contador; ver [Botões encadeados](button-chain.md).
 - **Editar:**
   - **Raridade:** Simples (brilho amarelo suave) ou Lendário (brilho azul mais forte e mais largo, metal azul-claro).
-  - **Abre com:** Livre (qualquer um), Chave, Chave de ouro (03/12, v2.23.0; a da [Mesa de chickenchess](chess-table.md)) ou Merecimento (almas nas gaiolas; até 14/11, Bag of souls). Com Merecimento aparece “Almas nas gaiolas”, de 1 a 999 (padrão 5); um [Beija-flor-dourado](gold-bird.md) na gaiola conta pelo “Vale por” dele (03/12, v2.23.0).
+  - **Abre com:** Livre (qualquer um), Chave, Chave de ouro (03/12, v2.23.0; a da [Mesa de xadrez](chess-table.md)) ou Merecimento (almas nas gaiolas; até 14/11, Bag of souls). Com Merecimento aparece “Almas nas gaiolas”, de 1 a 999 (padrão 5); um [Beija-flor-dourado](gold-bird.md) na gaiola conta pelo “Vale por” dele (03/12, v2.23.0).
   - **Fecha de novo após (s):** 0 a 600. 0 (padrão): aberto, fica aberto até o Pátio ser aberto de novo. Acima de 0: esse tempo depois de aberto, a tampa fecha e ele pode ser aberto outra vez, com novo sorteio.
   - **Itens:** uma lista de até 12 linhas. Cada linha é um item específico (qualquer item de suporte, inclusive a Chave) ou um sorteio de grupo (Qualquer item, Uma arma, Um instrumento, Um esportivo, Uma habilidade especial, Um item de magia, Uma chave), com a chance de 0 a 100% (padrão 100). “+ Item” acrescenta uma linha com Qualquer item a 100%; o X a tira.
   - **Padrões:** o simples tem uma linha, Qualquer item a 100%. O lendário tem Uma arma 100%, Um instrumento 100% e Um item de magia 50%. Trocar a raridade no Editar não muda a lista. Ambos começam com Abre com Livre.
@@ -46,5 +46,5 @@ Código: `lib/pigchicken/chests.ts` (parâmetros, limpeza, regra de abertura e s
 
 - Item `key` (“Chave”), grupo Chaves: suportes da paleta (grupo Chaves), Item solto, baús e painel Itens. Tempo de reposição padrão do suporte: 0,1 s, como os consumíveis.
 - Fica em pilha, até 9, no grupo Utilitário do inventário; pegar outra soma à pilha.
-- A **Chave de ouro** (`chesskey`, prêmio da [Mesa de chickenchess](chess-table.md), 26/11) é outro item do grupo Chaves: não abre um Baú de Chave, só o Baú com “Abre com: Chave de ouro” (03/12, v2.23.0).
+- A **Chave de ouro** (`chesskey`, prêmio da [Mesa de xadrez](chess-table.md), 26/11) é outro item do grupo Chaves: não abre um Baú de Chave, só o Baú com “Abre com: Chave de ouro” (03/12, v2.23.0).
 - Atirar com a chave na mão não faz nada; Golpe e arremesso funcionam como em qualquer consumível. No painel Itens ela mostra os mesmos grupos de um consumível, menos Efeito.

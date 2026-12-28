@@ -4,7 +4,7 @@
 
 ## Configurações do Pátio → Mata (17/11, v2.13.0)
 
-- **Onde:** Configurações do Pátio, categoria **Mata**, logo depois de Montanhas; salvo em `settings.forest` (com `far` e `near`) e valendo em todos os modos do Pátio. Sem ela, as duas fileiras de sempre; **Padrão** (aparece quando há ajuste) volta a elas. Entra no “Salvar no game” como as Montanhas.
+- **Onde:** Configurações do Pátio, aba **Mata**, logo depois de Montanhas; salvo em `settings.forest` (com `far` e `near`) e valendo em todos os modos do Pátio. Sem ela, as duas fileiras de sempre; **Padrão** (aparece quando há ajuste) volta a elas. Entra no “Salvar no game” como as Montanhas.
 - **Duas fileiras:** **Mata ao longe** (profundidade 0,34, árvores baixas e juntas sobre uma faixa de chão preenchida) e **Mata perto** (0,2, árvores altas e espaçadas). Cada uma tem:
   - a caixa com o nome, que mostra ou esconde a fileira (a faixa de chão da Mata ao longe sai junto);
   - **Sortear forma**: outra semente, mesmas configurações;

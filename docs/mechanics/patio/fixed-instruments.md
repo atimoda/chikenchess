@@ -67,3 +67,7 @@ Um piano de cauda com banqueta, parado no Pátio, tocado na escala **Estrela** (
 - **Notas cromáticas (09/12, v2.26.0):** desligadas no Piano de cauda e ligadas só Chocando: sentada, as casas de fora da escala da zona tocam a nota da escala mais próxima, e com Chocar apertado tocam a própria nota ([star-scale.md](star-scale.md), [harpejji.md](harpejji.md)).
 - **Almas:** o Piano de cauda e a voz de piano contam como teclas (`souls.ts`).
 - **Pátios de exemplo:** nenhum tem o Piano de cauda ainda; ele entra pela paleta.
+
+## Clavemusicum (instrumento fixo) — 27/12, v2.41.0
+
+Um cravo de 31 teclas por oitava com banqueta (`clavemusicum`, 280 × 172, banqueta a 120 px do meio), tocado na escala própria, com um acorde por estado. Assento, câmera e levantar como o Piano de cauda. Regras em [clavemusicum.md](clavemusicum.md).
