@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import type { Square } from 'chess.js'
 import type { CreativeSession } from '@/lib/music/creative'
 import type { MusicRuntime } from '@/lib/music/runtime'
+import { holdScores } from '@/lib/score/hold'
 
 type Resources = {
   runtime: MusicRuntime
@@ -17,6 +18,9 @@ export function useLobbyKitAudition(enabled: boolean, onError: (message: string)
   const request = useRef(0)
   const owner = useRef<string | null>(null)
   const pendingHover = useRef<string | null>(null)
+
+  // the globe's music would clash with the notes heard here
+  useEffect(() => { if (enabled) return holdScores() }, [enabled])
 
   useEffect(() => {
     if (!enabled) return
