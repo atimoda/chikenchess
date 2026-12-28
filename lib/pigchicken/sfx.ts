@@ -5,7 +5,7 @@ import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
 import { MUTE_GAIN, MUTE_TAKES } from './guitar-mute'
 
-export type WeaponSound = 'ball' | 'goal' | 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'headshot' | 'headKill' | 'helmetHit' | 'hatHit' | 'hatOff' | 'gearBreak' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
+export type WeaponSound = 'ball' | 'crack' | 'neckBreak' | 'goal' | 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'headshot' | 'headKill' | 'helmetHit' | 'hatHit' | 'hatOff' | 'gearBreak' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6
@@ -231,6 +231,9 @@ export function playWeaponSound(kind: WeaponSound, item: ItemId | null) {
     case 'explode': hiss(a, { gain: 0.9, attack: 0.005, decay: 0.9 }, 'lowpass', 1400, 80); tone(a, { gain: 0.7, decay: 0.6 }, 'sine', 70, 28); break
     // a football against a foot or the floor: a dull, short thump
     case 'ball': tone(a, { gain: 0.2, attack: 0.002, decay: 0.09 }, 'sine', 210, 95); click(a, 0, 0.07, 900); break
+    // the guitar's neck gives a little: a dry snap and the wood's groan; and it comes apart: many snaps, then the thud
+    case 'crack': click(a, 0, 0.3, 1500); click(a, 0.045, 0.18, 2300); hiss(a, { gain: 0.16, attack: 0.002, decay: 0.09 }, 'bandpass', 1100, 500, 1.4); tone(a, { gain: 0.16, decay: 0.16 }, 'triangle', 150, 72); break
+    case 'neckBreak': for (const [i, at] of [0, 0.06, 0.1, 0.19, 0.27, 0.41, 0.56].entries()) { click(a, at, 0.34 - i * 0.03, 1200 + (i % 3) * 700); hiss(a, { at, gain: 0.2 - i * 0.02, attack: 0.002, decay: 0.1 }, 'bandpass', 1300, 420, 1.2) } tone(a, { gain: 0.3, decay: 0.35 }, 'triangle', 170, 45); for (const at of [0.62, 0.78, 0.95]) tone(a, { at, gain: 0.24, attack: 0.002, decay: 0.12 }, 'triangle', 190, 80); break
     // a goal: the referee's whistle, two short and a long one
     case 'goal': for (const [at, len] of [[0, 0.09], [0.15, 0.09], [0.3, 0.4]]) { tone(a, { at, gain: 0.05, attack: 0.01, decay: len }, 'square', 2350, 2300); tone(a, { at, gain: 0.05, attack: 0.01, decay: len }, 'square', 2480, 2420) } break
     case 'bounce': tone(a, { gain: 0.08, decay: 0.05 }, 'triangle', 320, 220); break

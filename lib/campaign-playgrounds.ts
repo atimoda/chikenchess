@@ -7,6 +7,7 @@ export const CAMPAIGN_PLAYGROUNDS: Readonly<Record<string, string>> = {
   'dortmund-1966': '5e7a0c11-0013-4e5a-9c0d-ec5a3b1e0013',
   dusseldorf: '5e7a0c11-0014-4e5a-9c0d-ec5a3b1e0014',
   'paris-1913': '5e7a0c11-0012-4e5a-9c0d-ec5a3b1e0012',
+  'rio-1960': '5e7a0c11-0015-4e5a-9c0d-ec5a3b1e0015',
 }
 export const cityPlayground = (cityId: string): string | null => Object.hasOwn(CAMPAIGN_PLAYGROUNDS, cityId) ? CAMPAIGN_PLAYGROUNDS[cityId] : null
 /** The city whose phase this Pátio is. */

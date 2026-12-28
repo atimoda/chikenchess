@@ -97,6 +97,8 @@ import { bindTractorPlay } from "./tractor-play"
 import { CourtFronts } from "./court-art"
 import { createCoopFlock } from "./coop-flock"
 import { bindFootballPlay } from "./football-play"
+import { bindFretboardPlay } from "./fretboard-play"
+import { fretboardsSeen } from "@/lib/pigchicken/fretboard-store"
 import { ballsSeen, courtsSeen, setFootball } from "@/lib/pigchicken/football-store"
 import { drawTractorsBack, drawTractorsFront, tractorsInFront } from "./draw/tractor"
 import { defaultTractor } from "@/lib/pigchicken/tractor"
@@ -140,7 +142,7 @@ import { setPlatformWorldOcclusion, setPlatformWorldOffset } from "@/lib/chicken
 import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type CameraPlayer, type CameraPoint } from "@/lib/pigchicken/split-camera"
 import { paneCanvas, projectPane, type SplitViews } from "./split-view"
-import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, setCameraRestY, worldTransform } from "@/lib/pigchicken/live-camera"
+import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, screenToWorld, setCameraRestY, worldToScreen, worldTransform } from "@/lib/pigchicken/live-camera"
 import { FollowLayer, LayoutColliders, LayoutLayerView, LightGlowLayer, lightOf, PatioTreeStyles, WorldLayer } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, roomWays, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
@@ -787,6 +789,13 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       e.preventDefault(); e.stopImmediatePropagation()
       closeTaps.push(key)
     }
+    // a note (or the button) of a Braço do violão: a press plays it, and neither fires nor walks
+    let fretboardPlay: ReturnType<typeof bindFretboardPlay> | null = null, fretHover = false
+    const onFretDown = (e: PointerEvent) => {
+      if (e.button !== 0 || cameraKey || overUi(e.target)) return
+      const p = screenToWorld(e.clientX, e.clientY)
+      if (fretboardPlay?.press(p.x, p.y)) { e.preventDefault(); e.stopImmediatePropagation() }
+    }
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || noMouse()) return
       mouseOverUi = overUi(e.target) || overOtherPane(e)
@@ -797,6 +806,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       closeHover = mouseOverUi || cameraKey || cageHover ? null : closeBoxAt(e.clientX, stageY(e.clientY))
       if (closeHover) document.body.classList.add("pigchicken-bag-hover")
       if (cageHover || closeHover) mouseOverUi = true
+      fretHover = !!fretboardPlay?.hover(mouseOverUi || cameraKey ? null : screenToWorld(e.clientX, e.clientY))
+      if (fretHover) { document.body.classList.add("pigchicken-bag-hover"); mouseOverUi = true }
       if (cameraKey) {
         if (e.button === 1 && (e.buttons & 4)) resetView()
         if (panPointer === e.pointerId && (e.buttons & 1) && mouse) {
@@ -912,6 +923,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     window.addEventListener("pointerdown", onArpDown, true)
     window.addEventListener("pointerdown", onCloseDown, true)
     window.addEventListener("pointerdown", onCageDown, true)
+    window.addEventListener("pointerdown", onFretDown, true)
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerdown", onDown, true)
     window.addEventListener("pointerdown", onTouchDown, true)
@@ -1184,7 +1196,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current) : null
     // the birds of the layout's Galinheiros (coop-flock.ts), beside them
     const flock = npcHostRef.current ? createCoopFlock(npcHostRef.current) : null
-    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen } })
+    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen }, __pigchickenFretboards: fretboardsSeen, __worldToScreen: worldToScreen })
     let ghostElements: LayoutElement[] = []
     // the Templo do Gongo's gong, stone, jukebox and racks are elements of the layout (layout-sync.ts)
     const place = () => { placed = true }
@@ -1257,6 +1269,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     })
     // the Bolas de futebol and the Quadras' scoreboards (football-play.ts): online, the lobby's owner decides
     const footballPlay = bindFootballPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current })
+    // the Braços do violão (fretboard-play.ts): online, the lobby's owner decides
+    fretboardPlay = bindFretboardPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current })
     // the Parquinho toys (playground-play.ts): swings, seesaws, slides and monkeybars
     const playgroundPlay = bindPlaygroundPlay({
       engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
@@ -1297,7 +1311,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const groundScreen = st.height - groundHRef.current
       const sidePad = Math.min(edgePadRef.current, viewW * 0.35)
       const topPad = Math.min(edgePadRef.current, Math.max(LIMIT_BORDER, groundScreen * 0.4))
-      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? factoryPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad)
+      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? factoryPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? fretboardPlay!.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen)
       {
         const kFlyer = 1 - Math.exp(-dt / Math.max(0.1, flyerCam?.smooth ?? 1.2))
         flyerZoom += ((flyerCam?.zoomMult ?? 1) - flyerZoom) * kFlyer
@@ -1376,6 +1390,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         for (const id of [...gongRuns.keys()]) if (!gongSet.has(id)) { gongRuns.delete(id); templeDraw.gongs.delete(`gong:${id}`) }
         const nextBoxes = layoutBoxes(shown), rooms = houseRooms(shown)
         footballPlay.set(shown, rooms)
+        fretboardPlay!.set(shown)
         shotRooms = new Map(rooms.map(room => [room.id, { id: room.id, ...roomShotWalls(room), ...roomWays(room), dome: room.dome }]))
         // (a dome's own platforms and walls stop what is fired in there)
         for (const room of shotRooms.values()) if (room.dome) room.boxes.push(...layoutBoxes(shown, room.id))
@@ -2261,6 +2276,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       chessPlay.step(now)
       matchPlay.step(dt)
       footballPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER, t: topRef.current + LIMIT_BORDER, b: G, boxes: worldBoxes })
+      fretboardPlay!.step(dt)
       tractorPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER })
       playgroundPlay.step(dt)
       const sequencerPresses = new Set<string>()
@@ -2279,6 +2295,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       matchPlay.player("p1", engine, input, grabLabel(controls, devs))
       tractorPlay.player("p1", engine, input, grabLabel(controls, devs))
       playgroundPlay.player("p1", engine, input, grabLabel(controls, devs))
+      fretboardPlay!.player(engine, input, grabLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
       // (near an NPC with something to say, Usar is its talk's)
@@ -2463,6 +2480,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         matchPlay.player(id, eng, xin, grabLabel(controls, devs))
         tractorPlay.player(id, eng, xin, grabLabel(controls, devs))
         playgroundPlay.player(id, eng, xin, grabLabel(controls, devs))
+        fretboardPlay!.player(eng, xin, grabLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
         if (!xTalking) npcs?.player(id, eng, xin, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat(id) || !!tractorPlay.seat(id) || !!playgroundPlay.seat(id))
@@ -3446,6 +3464,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       resetMatrixPills()
       setTractors([])
       setFootball([], [])
+      fretboardPlay?.stop()
       setMatchBoxes({ manager: null, buttons: [], signs: [], nests: [] })
       dropScaleStage(combat.music)
       templeDraw.gongs.clear()
@@ -3472,6 +3491,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       window.removeEventListener("pointerdown", onArpDown, true)
       window.removeEventListener("pointerdown", onCloseDown, true)
       window.removeEventListener("pointerdown", onCageDown, true)
+      window.removeEventListener("pointerdown", onFretDown, true)
       window.removeEventListener("pointerdown", onDown, true)
       window.removeEventListener("pointerdown", onTouchDown, true)
       window.removeEventListener("pointerdown", onFingerDown, true)

@@ -5,7 +5,7 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the current release lives here: edit the top entry. Older ones are rotated into changelog-archive.ts by npm run version:set.
 const RECENT = [
   {
-    version: '2.41.1',
+    version: '2.42.0',
     date: '28/12/2026',
     title: 'Clavemusicum, baixo abafado e em galope, Configurações do Pátio em abas',
     groups: [
