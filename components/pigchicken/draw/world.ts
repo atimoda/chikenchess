@@ -23,7 +23,7 @@ import { drawFeathers, drawPieces, drawSpray, drawStains } from "./enemy-effects
 import { drawHeadgear } from "./headgear"
 import { drawRemains, lookTargets, drawBird, drawUndead, drawPerson, drawButton, drawAlien, drawZombie, drawDummy, drawDummyTip } from "./creatures"
 import { drawHoldTrail, drawNote, drawPuff } from "./effects"
-import { drawForceField, fieldReach, glForceField } from "./force-field"
+import { drawForceField, fieldMiddle, fieldReach, glForceField } from "./force-field"
 import { drawItem, type Ctx } from "./shared"
 import { drawFootball, footballInView, glFootball } from "./football"
 import { glAlien, glFloor, glFlying, glPerson, glZombie } from "./gl/figures"
@@ -75,12 +75,15 @@ export const grabLabel = (c: ChickenControls, devices: readonly InputDeviceId[] 
 // the keys shown left of each inventory group on the big bar: Próximo instrumento, Próxima arma, Próximo utilitário
 export const groupBindLabels = (c: ChickenControls, devices: readonly InputDeviceId[] | null) =>
   (["nextInstrument", "nextWeapon", "nextUtility"] as const).map(a => bindLabel(c, devices, a).toUpperCase() || null)
+// whether a shot, or the Campo de força it carries, is over one of the closed domes
+const noteOverlapsDomes = (b: Combat["bullets"][number], domes: readonly DomeRect[]) =>
+  pointOverlapsDomes(b.x, b.y, domes, Math.max(48, b.size + 36)) || (!!b.field && pointOverlapsDomes(fieldMiddle(b).x, fieldMiddle(b).y, domes, fieldReach(b)))
 // glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color), from
 // its maximum with a boneco of `glowFrom` (world points) on the item to its minimum at the glow's distance
 export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = [], closedDomes?: readonly DomeRect[], direct?: DirectView, foeVisible?: (room: string | null | undefined) => boolean): Ctx {
   const domes = closedDomes?.length ? closedDomes : null
-  const bulletOverDome = (b: Combat["bullets"][number]) => !!domes && !b.room && (!!b.hold || pointOverlapsDomes(b.x, b.y, domes, Math.max(48, b.size + 36, fieldReach(b))))
-  const hasField = (b: Combat["bullets"][number]) => !!b.field && !bulletOverDome(b) && (!roomVisible || roomVisible(b.room?.id)) && visible(b.x, b.y + fieldReach(b), fieldReach(b) * 2, fieldReach(b) * 2)
+  const bulletOverDome = (b: Combat["bullets"][number]) => !!domes && !b.room && (!!b.hold || noteOverlapsDomes(b, domes))
+  const hasField = (b: Combat["bullets"][number]) => !!b.field && !bulletOverDome(b) && (!roomVisible || roomVisible(b.room?.id)) && visible(fieldMiddle(b).x, fieldMiddle(b).y + fieldReach(b), fieldReach(b) * 2, fieldReach(b) * 2)
   const thrownOverDome = (o: Combat["thrown"][number]) => !!domes && !o.room && pointOverlapsDomes(o.x, o.y, domes, 48)
   const flightOverDome = (f: Combat["flights"][number]) => !!domes && pointOverlapsDomes(f.x, f.y, domes, 64)
   const tracerOverDome = (tr: Combat["tracers"][number]) => !!domes && boxOverlapsDomes(tr.x1, tr.y1, tr.x2, tr.y2, domes, 8)
@@ -227,7 +230,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     if (football.length) glFootball(layer.open(), football, camX, layer.at)
     if (fx.drops.length || fx.feathers.length) glFlying(layer.open(), fx, camX, layer.at, visible)
     // the Campo de força of the bass's notes (the ones over a dome are drawn with it, in front)
-    for (const b of combat.bullets) if (hasField(b)) glForceField(layer.open(), b, X(b.x), layer.at, t)
+    for (const b of combat.bullets) if (hasField(b)) glForceField(layer.open(), b, X(fieldMiddle(b).x), layer.at, t)
     ctx = layer.finish()
   } else {
     drawFootball(ctx, football, camX)
@@ -235,7 +238,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     drawFeathers(ctx, fx, camX, visible)
   }
   const pulse = Math.pow(1 - combat.music.beatPhase, 3)
-  if (!layer) for (const b of combat.bullets) if (hasField(b)) drawForceField(ctx, b, X(b.x), t)
+  if (!layer) for (const b of combat.bullets) if (hasField(b)) drawForceField(ctx, b, X(fieldMiddle(b).x), t)
   combat.bullets.forEach(b => {
     if (bulletOverDome(b)) return
     if (roomVisible && !roomVisible(b.room?.id)) return
@@ -310,7 +313,7 @@ function drawBoomSprite(ctx: Ctx, b: Combat["booms"][number], x: number) {
 export function hasFrontProjectiles(combat: Combat, view: ViewRect, closedDomes: readonly DomeRect[]): boolean {
   if (!closedDomes.length) return false
   const visible = (x: number, y: number, w = 160, h = 240) => intersectsView({ x: x - w / 2, y: y - h, w, h }, view, 32)
-  if (combat.bullets.some(b => !b.room && (!!b.hold || pointOverlapsDomes(b.x, b.y, closedDomes, Math.max(48, b.size + 36, fieldReach(b)))))) return true
+  if (combat.bullets.some(b => !b.room && (!!b.hold || noteOverlapsDomes(b, closedDomes)))) return true
   if (combat.thrown.some(o => !o.room && pointOverlapsDomes(o.x, o.y, closedDomes, 48) && visible(o.x, o.y + 80))) return true
   if (combat.flights.some(f => pointOverlapsDomes(f.x, f.y, closedDomes, 64) && intersectsView({ x: f.x - 60, y: f.y - 60, w: 120, h: 120 }, view, 40))) return true
   if (combat.tracers.some(tr => boxOverlapsDomes(tr.x1, tr.y1, tr.x2, tr.y2, closedDomes, 8))) return true
@@ -343,9 +346,9 @@ export function drawFrontProjectiles(
   })
   drawFlights(ctx, combat, camX, view, f => pointOverlapsDomes(f.x, f.y, closedDomes, 64))
   combat.bullets.forEach(b => {
-    if (b.room || (!b.hold && !pointOverlapsDomes(b.x, b.y, closedDomes, Math.max(48, b.size + 36, fieldReach(b))))) return
+    if (b.room || (!b.hold && !noteOverlapsDomes(b, closedDomes))) return
     if (roomVisible && !roomVisible(undefined)) return
-    if (b.field) drawForceField(ctx, b, X(b.x), t)
+    if (b.field) drawForceField(ctx, b, X(fieldMiddle(b).x), t)
     if (b.hold) drawHoldTrail(ctx, b, X, t)
     if (!visible(b.x, b.y + 100, Math.max(200, b.size * 2 + 64))) return
     drawBulletSprite(ctx, b, X(b.x), pulse)

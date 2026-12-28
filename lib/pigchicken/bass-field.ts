@@ -6,17 +6,20 @@
 
 import { msg } from '../i18n'
 
-/** `r`: how far past the note's edge it reaches (px); `push`: the speed it gives something in its middle (px/s). */
-export type ForceField = { r: number; push: number; done: Set<object>; up?: boolean; body?: number }
+/** `r`: how far past the note's edge it reaches (px); `push`: the speed it gives something in its middle (px/s); `round`: it
+ * stays round this point (who played it) and pushes away from it. */
+export type ForceField = { r: number; push: number; done: Set<object>; up?: boolean; body?: number; round?: { x: number; y: number } }
 /**
  * Slap e pop (the item's `slapPop`): the note's voice says how it was struck, here and in the other browsers. The slap
  * (the thumb on the low strings): a wide, strong field on a note that does not go far. The pop (a high string pulled): a
- * narrow one that throws up what it passes. `body`: how much more of it an enemy takes; `range`: of the item's.
+ * narrow one that throws up what it passes. The palm mute (`palmMute`, a palm on the strings): a note that hardly leaves,
+ * whose field stays `round` who plays, pushing away. `body`: how much more of it an enemy takes; `range`: of the item's.
  */
-export type Strike = { range: number; field: number; push: number; body: number; up: boolean }
+export type Strike = { range: number; field: number; push: number; body: number; up: boolean; round?: boolean }
 export const STRIKES: Record<string, Strike | undefined> = {
   ebassSlap: { range: 0.5, field: 1.6, push: 1.5, body: 1.2, up: false },
   ebassPop: { range: 0.7, field: 0.8, push: 1, body: 2, up: true },
+  ebassMute: { range: 0.25, field: 4, push: 1, body: 1, up: false, round: true },
 }
 /** What a field pushes (O campo empurra, the item's `fieldOn`: a number of this list). */
 export const FIELD_TARGETS: readonly { label: string; notes: boolean; foes: boolean }[] = [
@@ -48,6 +51,26 @@ export function fieldMeets(b: Moving, o: Moving, field: Pick<ForceField, 'r'>): 
   const t = w2 > 0 ? Math.max(0, -(px * wx + py * wy) / w2) : 0
   const miss = Math.hypot(px + wx * t, py + wy * t)
   return { force: Math.max(0, Math.min(1, 1 - (miss - both) / field.r)), direct: miss <= both }
+}
+
+/** Where a round field has its middle: the hands of who played the note, `back` px behind where it left. */
+export function roundMiddle(b: { x: number; y: number; vx: number; vy: number; dist: number }, back: number) {
+  const v = Math.hypot(b.vx, b.vy) || 1, d = b.dist + back
+  return { x: b.x - (b.vx / v) * d, y: b.y - (b.vy / v) * d }
+}
+/** How hard (0..1) a round field pushes what is `d` px from its middle (or will pass at): full in its inner half. */
+export const roundForce = (d: number, r: number) => Math.max(0, Math.min(1, (1 - d / r) * 2))
+/** What it does to something flying now (null: out of it): as hard as how near its middle it was going to pass. */
+export function roundMeets(at: { x: number; y: number }, r: number, o: Moving): number | null {
+  const px = o.x - at.x, py = o.y - at.y
+  if (Math.hypot(px, py) >= r + o.size) return null
+  const v2 = o.vx * o.vx + o.vy * o.vy, t = v2 > 0 ? Math.max(0, -(px * o.vx + py * o.vy) / v2) : 0
+  return roundForce(Math.max(0, Math.hypot(px + o.vx * t, py + o.vy * t) - o.size), r)
+}
+/** The push of a round field on something at (x, y): away from its middle. */
+export function roundPush(at: { x: number; y: number }, x: number, y: number, push: number) {
+  const d = Math.hypot(x - at.x, y - at.y)
+  return d > 0 ? { x: ((x - at.x) / d) * push, y: ((y - at.y) / d) * push } : { x: 0, y: -push }
 }
 
 // a pop's push goes up, leaning this much toward where its note flies

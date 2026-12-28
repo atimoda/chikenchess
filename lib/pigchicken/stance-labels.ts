@@ -16,7 +16,7 @@ export const stanceParamLabel = (k: StanceParam) => STANCE_PARAM_LABELS[k] ?? (k
 export function stanceValueLabel(k: StanceParam, v: number, t: Label): string {
   if (isIntervalKey(k)) return intervalName(v, t)
   if (k === 'chromatic') return v > 0 ? t('ligadas') : t('desligadas')
-  if (k === 'slapPop') return v > 0 ? t('ligado') : t('desligado')
+  if (k === 'slapPop' || k === 'palmMute' || k === 'gallop') return v > 0 ? t('ligado') : t('desligado')
   if (k === 'chordType') return t(chordTypeAt(v).label)
   if (k === 'tuning') return tuningName(v, t)
   if (k === 'pick') return v > 0 ? pickName(v, t).toLowerCase() : t('desligado')
@@ -35,7 +35,9 @@ export function stanceValueLabel(k: StanceParam, v: number, t: Label): string {
 export function stanceModifiers(d: ItemDef, stance: Stance, now: { run: boolean; mute: number; valve: number; toot: boolean; dynamic: Dynamic | null; ring?: boolean }, t: Label): string[] {
   const rule = d.stances[stance], out = rule.set.filter(e => e.value !== d[e.key] && (now.ring ? !RING_UNUSED.includes(e.key) : e.key !== 'chordType')).map(e => `${t(stanceParamLabel(e.key))}: ${stanceValueLabel(e.key, e.value, t)}`)
   const pick = rule.set.find(e => e.key === 'pick')?.value ?? d.pick, notes = rule.set.find(e => e.key === 'pellets')?.value ?? d.pellets
-  if (now.run && (arpHolds(d) || d.strumRoll)) out.push(t('arpejo em dobro'))
+  // (the Galope keeps its rhythm whatever Correr does)
+  const gallops = (rule.set.find(e => e.key === 'gallop')?.value ?? d.gallop) > 0
+  if (now.run && !gallops && (arpHolds(d) || d.strumRoll)) out.push(t('arpejo em dobro'))
   if (now.run && pick > 0 && notes > 1 && !now.ring) out.push(t('dedilhado em dobro'))
   if (now.mute > 0.5) out.push(t('surdina fechada'))
   if (now.valve > 0) out.push(t('válvula: {n} semitons abaixo', { n: String(now.valve) }))

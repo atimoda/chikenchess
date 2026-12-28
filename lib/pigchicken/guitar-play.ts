@@ -21,16 +21,18 @@ const BASS: StringBank = { notes: BASS_NOTES, file: bassFile, level: 1.1 }
 const BANKS: Partial<Record<VoiceId, StringBank>> = {
   guitar: { notes: NYLON_NOTES, file: nylonFile, level: 0.7 },
   harpejji: { notes: TAP_NOTES, file: tapFile, level: 1.1 },
-  ebass: BASS, ebassSlap: BASS, ebassPop: BASS,
+  ebass: BASS, ebassSlap: BASS, ebassPop: BASS, ebassMute: BASS,
 }
 // how long a note takes to be muted, and how far into the recording a tied note comes in (past the pluck)
 const MUTE = 0.08, TIED_AT = 0.12
 // Slap e pop, over the same recordings: the string hitting the frets (a snap of noise round `snap` Hz, `loud`, `for` s
-// long), a brighter note (`bright` dB over 1.4 kHz) that falls fast to `left` of its loudness; the pop with less of the bottom
+// long), a brighter note (`bright` dB over 1.4 kHz) that falls fast to `left` of its loudness; the pop with less of the bottom.
+// The palm mute: the same with no snap but the palm's dull tap, a dark note (`bright` under 0) gone at once
 type Snap = { snap: number; loud: number; for: number; bright: number; left: number; low: number }
 const SNAPS: Partial<Record<VoiceId, Snap>> = {
   ebassSlap: { snap: 1900, loud: 0.5, for: 0.03, bright: 9, left: 0.4, low: 20 },
   ebassPop: { snap: 3400, loud: 0.6, for: 0.018, bright: 11, left: 0.3, low: 130 },
+  ebassMute: { snap: 320, loud: 0.35, for: 0.02, bright: -16, left: 0.03, low: 20 },
 }
 // n: the snap's noise (none on a tied note)
 function snapOn(a: AudioContext, n: AudioBufferSourceNode | null, s: Snap, from: AudioNode, to: AudioNode, t: number) {

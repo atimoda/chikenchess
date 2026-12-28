@@ -74,7 +74,8 @@ import { newStarHand, newStarRun, recordRun, stepStarHand, stepStarRun, type Sta
 import { DYNAMICS, DYNAMIC_VEL, NO_MOVES, bindStance, dynamicGain, stanceItem, stanceOf, type Dynamic, type MoveBinds, type Stance } from './stance-dynamics'
 import { drumKit, drumPiece, hatRing, newDrumState, padOf, stepDrums, type DrumHit, type DrumInput, type DrumKnock, type DrumPiece, type DrumState } from './drum-kit'
 import { droneNote, droneStrum } from './balalaika'
-import { BODY_PUSH, ballPush, carry, fieldMeets, fieldMeetsBox, fieldTargets, STRIKES, fieldPush, forceFieldOf, knockedAway, shove, type ForceField } from './bass-field'
+import { BODY_PUSH, ballPush, carry, fieldMeets, fieldMeetsBox, fieldTargets, STRIKES, fieldPush, forceFieldOf, knockedAway, roundForce, roundMeets, roundMiddle, roundPush, shove, type ForceField } from './bass-field'
+import { gallopAfter, gallopLength, nextGallop } from './gallop'
 import { acrossBend, pickGap, tuningNow } from './guitar'
 import { CHORD, ringBrush, RING_BRUSH, RING_FLASH, RING_STRUMS, ringItem, type RingFlash } from './guitar-ring'
 import { SWEEP_GAP, newStringHand, stepStringHand, stringAlong, stringSlide, type StringHand } from './strings-play'
@@ -792,10 +793,10 @@ export function createCombat() {
       if (!by) stanceDefs.set(d, by = {})
       out = by[stance] ??= stanceItem(d, stance)
     }
-    if (d.arp === 'repeat') out = repeated(out)
+    if (d.arp === 'repeat' || out.gallop > 0) out = repeated(out)
     return scaleOf(held(), d) instanceof GuitarRingScale ? ringed(out) : out
   }
-  // Repetir plays one note, the aim's, again and again: her stance's chord is for the patterns
+  // Repetir and the Galope play one note, the aim's, again and again: her stance's chord is for the patterns
   const repeatDefs = new WeakMap<ItemDef, ItemDef>()
   function repeated(d: ItemDef): ItemDef {
     let one = repeatDefs.get(d)
@@ -3131,8 +3132,9 @@ export function createCombat() {
     // the Hangdrum's aim between its notes: the hit is a percussive slap (its voice), ringing the nearest note
     const voice: VoiceId = pz ? 'pizz' : d.instrument && tones(d).slap() ? 'hangSlap' : d.voice
     // Slap e pop: the thumb on the low strings, a high one pulled; of a chord, its lowest note slapped and the others popped
-    const struck = d.slapPop > 0 && voice === 'ebass', popped = struck && tones(d).high()
-    const voiceOf = (m: number): VoiceId => !struck ? voice : popped || m > Math.min(...notes) ? 'ebassPop' : 'ebassSlap'
+    // (Abafado com a palma goes before it: every note muted)
+    const muted = d.palmMute > 0 && voice === 'ebass', struck = !muted && d.slapPop > 0 && voice === 'ebass', popped = struck && tones(d).high()
+    const voiceOf = (m: number): VoiceId => muted ? 'ebassMute' : !struck ? voice : popped || m > Math.min(...notes) ? 'ebassPop' : 'ebassSlap'
     // the Hangdrum scale's ball under the aim (none: another scale, or the gap between them), on any instrument: its
     // note may spin there (Giro na bola) and cut the one still ringing on it (Cada nota interrompe a anterior), as the
     // scale's numbers say (Escalas → Hangdrum)
@@ -3165,6 +3167,8 @@ export function createCombat() {
         if (bonusTextT <= 0 && bonus > 1) { texts.push({ x: mx, y: my - 40, text: tr('no tempo!'), life: 0.7, color: '#ffd166', size: 12 }); bonusTextT = 0.6 }
       }
       const tune = tuneOf(h, d)
+      // (the Galope's notes end before the next one)
+      const noteLen = d.gallop > 0 ? Math.min(d.noteLen, gallopLength(music.beat + at / music.secondsPerBeat()) * music.secondsPerBeat()) : d.noteLen
       const fade = sustained ? fadeNow(d, tied) : undefined
       if (sustained) notes.forEach((m, i) => {
         const v: Sustain['voices'][number] = { base: m, bend: tremBend + detuneNow() + tune, held: null }, vol = 0.75 * noteVol(d)
@@ -3174,7 +3178,7 @@ export function createCombat() {
         else hold()
       })
       else {
-        notes.forEach((m, i) => { const h = out.note(voiceOf(m), m + tremBend + detuneNow() + tune, at + i * delay, pz ? Math.min(d.noteLen, 0.15) : d.noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
+        notes.forEach((m, i) => { const h = out.note(voiceOf(m), m + tremBend + detuneNow() + tune, at + i * delay, pz ? Math.min(d.noteLen, 0.15) : noteLen, 0.75 * noteVol(d), undefined, vibOf(d)); if (h) rung.push(h) })
         pipes.forEach(m => out.note(voice, m + tremBend + detuneNow(), at, d.noteLen, 0.6 * noteVol(d), undefined, vibOf(d)))
       }
     }
@@ -4702,16 +4706,17 @@ export function createCombat() {
   function stepFields() {
     const carriers = bullets.filter(b => {
       if (b.note && b.field === undefined) b.field = b.orbit || b.float ? null : forceFieldOf(items[b.item], b.note.midi, b.note.voice)
+      if (b.field && !b.field.round && STRIKES[b.note?.voice ?? '']?.round) b.field.round = roundMiddle(b, items[b.item].muzzleX)
       return !!b.field
     })
     for (const b of carriers) {
-      const field = b.field!, on = fieldTargets(items[b.item].fieldOn)
+      const field = b.field!, on = fieldTargets(items[b.item].fieldOn), mid = field.round, reach = b.size + field.r
       if (on.notes && !b.room) for (const n of noteShots) {
         if (n.solo || n.state === 'missed' || field.done.has(n)) continue
-        const met = fieldMeets(b, n, field)
+        const near = mid ? roundMeets(mid, reach, n) : null, met = !mid ? fieldMeets(b, n, field) : near === null ? null : { force: near, direct: false }
         if (!met || (met.direct && !b.remote && isDefense(n) && (n.parts?.length ?? 1) < noteLoad)) continue
         field.done.add(n)
-        const k = n.state === 'fused' ? ballPush(n.size) : 1, p = fieldPush(b, field, met.force), vx = n.vx + p.x * k, vy = n.vy + p.y * k
+        const k = n.state === 'fused' ? ballPush(n.size) : 1, p = mid ? roundPush(mid, n.x, n.y, field.push * met.force) : fieldPush(b, field, met.force), vx = n.vx + p.x * k, vy = n.vy + p.y * k
         if (n.state === 'incoming' && knockedAway(n.vx, n.vy, vx, vy)) {
           const player = b.by ?? ''
           noteEvents.push({ kind: 'parry', shot: n, player }); countNote('cancel', n.x, n.y, player)
@@ -4720,7 +4725,8 @@ export function createCombat() {
         }
         n.vx = vx; n.vy = vy
       }
-      if (on.notes) for (const o of bullets) {
+      // (a round one guards who plays: the band's notes go through it)
+      if (on.notes && !mid) for (const o of bullets) {
         // (the other instruments' notes: not another bass's, nor one still held, spinning or floating round her)
         if (!o.note || o.field || o.orbit || o.float || o.hold?.on || o.room?.id !== b.room?.id || field.done.has(o)) continue
         const met = fieldMeets(b, o, field)
@@ -4731,10 +4737,13 @@ export function createCombat() {
       // the enemies and the training dummies on its side of the walls (another browser's are moved there)
       if (on.foes) for (const t of targets) {
         if ((t.room ?? null) !== (b.room?.id ?? null) || t.kind === 'button' || t.deadT > 0 || (t.mirror && reportHit) || field.done.has(t)) continue
-        const force = fieldMeetsBox(b, { l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y }, field)
+        const box = { l: t.x - t.w / 2, r: t.x + t.w / 2, t: t.y - t.h, b: t.y }
+        const away = mid ? Math.hypot(Math.max(box.l - mid.x, 0, mid.x - box.r), Math.max(box.t - mid.y, 0, mid.y - box.b)) : 0
+        const force = !mid ? fieldMeetsBox(b, box, field) : away < reach ? roundForce(away, reach) : null
         if (force === null) continue
         field.done.add(t)
-        const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }, p = shove(m.vx, m.vy, fieldPush(b, field, force * BODY_PUSH * (field.body ?? 1)))
+        const m = t.blast ??= { x: 0, y: 0, vx: 0, vy: 0 }, k = force * BODY_PUSH * (field.body ?? 1)
+        const p = shove(m.vx, m.vy, mid ? roundPush(mid, t.x, t.y - t.h / 2, field.push * k) : fieldPush(b, field, k))
         m.vx += p.x; m.vy += p.y
       }
     }
@@ -4832,7 +4841,7 @@ export function createCombat() {
     if (h.ammo <= 0) { stopBeam(); if (emptyReloads(d)) startReload() }
   }
   function stopBeam() { beamHeld?.stop(); beamHeld = null; beamCell = ''; beam = null; beamWall.delete(active) }
-  // the arpeggiator held (a pattern, Repetir, the Tremolo de rasgueado): the press plays at once (No ritmo as ever),
+  // the arpeggiator held (a pattern, Repetir, the Galope, the Tremolo de rasgueado): the press plays at once (No ritmo as ever),
   // then a note on each of its beats of the zone's music (arpBeat a beat, twice running) while Atirar stays held
   function stepArp(h: Owned, d: ItemDef, input: FrameInput, muzzle: { x: number; y: number }, spreadDeg: number, ctx: StepCtx) {
     if (reloadT > 0) { if (input.firePressed) reloadingDry(); arpNext = NaN; return }
@@ -4841,7 +4850,7 @@ export function createCombat() {
     const beat = music.beat, gap = arpGapBeats(d, runHeld)
     // (the next note on the grid of the pattern, at least half a step after this one: the press may be pulled to the
     // next sixteenth)
-    const after = (b: number) => Math.ceil((b + gap / 2) / gap - 1e-9) * gap
+    const gallop = d.gallop > 0, after = (b: number) => gallop ? gallopAfter(b) : Math.ceil((b + gap / 2) / gap - 1e-9) * gap
     if (Number.isNaN(arpNext)) {
       if (cooldown > 0) return
       arpStep = 0
@@ -4852,7 +4861,8 @@ export function createCombat() {
     if (beat + 1e-9 < arpNext) return
     shoot(muzzle, spreadDeg, 1, ctx, undefined, false, true)
     // (a jump of the music, a block's pass skipped: back on the grid from here)
-    arpNext = beat - arpNext >= gap ? after(beat) : arpNext + gap
+    const next = gallop ? nextGallop(arpNext) : arpNext + gap
+    arpNext = beat >= next ? after(beat) : next
   }
 
   // ---------- what the souls flying free do for and against their owners (lib/pigchicken/soul-acts.ts) ----------
@@ -6720,6 +6730,8 @@ export function createCombat() {
         // the other browsers' violins: a beam they stopped saying stops here too
         remoteBeams.forEach((r, key) => { r.left -= dt; if (r.left <= 0) stopRemoteBeam(key) })
         stepRemoteBlows(dt, ctx)
+        // (before the notes move: one that ends right where it left still pushes)
+        stepFields()
         for (let i = bullets.length - 1; i >= 0; i--) {
           const b = bullets[i]
           if (!stepBullet(b, dt * (b.remote ? zoneTimeAt(b.x, b.y) : timeAt(b.x, b.y)), ctx)) continue
@@ -6728,7 +6740,6 @@ export function createCombat() {
           if (b.orbit && !b.remote && netOn) netShots.push({ k: 'ox', i: b.item, c: b.orbit.id })
         }
       }
-      if (world) stepFields()
       if (world) stepNoteShots(dt, ctx)
       if (world) for (let i = booms.length - 1; i >= 0; i--) { booms[i].life -= dt; if (booms[i].life <= 0) booms.splice(i, 1) }
       if (world) for (let i = tracers.length - 1; i >= 0; i--) { tracers[i].life -= dt; if (tracers[i].life <= 0) tracers.splice(i, 1) }
