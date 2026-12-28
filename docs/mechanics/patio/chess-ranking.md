@@ -2,7 +2,7 @@
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). A mesa, os Piks e a Chave de ouro ficam em [chess-table.md](chess-table.md).
 
-Código: `lib/chess-prizes.ts` (as peças), `lib/pigchicken/chess-table-store.ts` (`takeChessRewards`, `takeChessDuels`), `lib/online/chess-ranking.ts` (envio e leitura), `components/chicken/ranking-board.tsx` (o quadro) e a migração `202612280003_chess_ranking.sql`. Testes: `tests/campaign-rewards.cases.cjs`, `tests/pigchicken-chess-table.cases.cjs`, `supabase/tests/chess-ranking.test.cjs`.
+Código: `lib/chess-prizes.ts` (as peças), `lib/pigchicken/chess-table-store.ts` (`takeChessRewards`, `takeChessDuels`), `lib/online/chess-ranking.ts` (envio e leitura), `components/chicken/ranking-board.tsx` (o quadro) e a migração `202612280004_chess_ranking.sql`. Testes: `tests/campaign-rewards.cases.cjs`, `tests/pigchicken-chess-table.cases.cjs`, `supabase/tests/chess-ranking.test.cjs`.
 
 ## Itens estéticos (28/12, v2.42.0)
 

@@ -1,4 +1,4 @@
-/** The week's ranking of the chess tables (202612280003_chess_ranking.sql) on real PostgreSQL through PGlite, isolated from production.
+/** The week's ranking of the chess tables (202612280004_chess_ranking.sql) on real PostgreSQL through PGlite, isolated from production.
  * Supply ONLINE_TEST_MODULES=/tmp/chicken-online-db-test when PGlite is installed there (docs/ONLINE_SETUP.md).
  * Kept apart from database.test.cjs: the same stubs, only what these cases need. */
 /* global process, __dirname */
