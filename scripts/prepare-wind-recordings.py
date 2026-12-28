@@ -196,6 +196,20 @@ INSTRUMENTS = {
             "mf": {"note": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_{name}_rr1.wav", "shift": -12, "sharps": True},
         },
     },
+    # the same stop above the drone's range, for the organ that plays scores (lib/score/instruments.ts); a bank of its
+    # own, so the drone keeps its notes and does not fetch these
+    "organhigh": {
+        "bank": "chicken-organ-high-v1", "prefix": "organ",
+        "site": "https://raw.githubusercontent.com/sgossner/VCSL/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/",
+        "source": "Versilian Community Sample Library (VCSL), Pipe Organ (quiet stop, sampled by Simon Dalzell, Ivy Audio)",
+        "terms": "CC0 1.0 (public domain)",
+        "pages": ["https://versilian-studios.com/vcsl/", "https://github.com/sgossner/VCSL"],
+        "notes": [75, 78, 81, 84],
+        "loop": {"lengths": (1.5, 2.0, 2.5), "reach": 5.0},
+        "layers": {
+            "mf": {"note": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_{name}_rr1.wav", "shift": -12, "sharps": True},
+        },
+    },
     # the Harmônio drone of the zones (lib/pigchicken/drone-play.ts): a harmonium recorded at Yale's Euterpea Studio,
     # every key from C3 to D6 one after the other with a breath of silence between them (one file: `take`, cut at its
     # silences, the stretches named in order from `lo`; the stops' own drones at the end of the file are left out by

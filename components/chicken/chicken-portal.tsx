@@ -233,12 +233,17 @@ function portalLayout(vw: number) {
   return vw < 768 ? { d: 135, right: 6 } : { d: 177, right: 58 }
 }
 
+/** The portal's left edge on the globe, for a window this wide. */
+export function chickenPortalLeft(vw: number) {
+  const { d, right } = portalLayout(vw)
+  return vw - right - d
+}
+
 // The horizontal span the chicken's entrance must avoid: the portal plus a margin around it, so she
 // never drops straight into it and leaves the globe right away.
 export function chickenPortalAvoid(vw: number): [number, number][] {
-  const { d, right } = portalLayout(vw)
   const margin = 70
-  return [[vw - right - d - margin, vw]]
+  return [[chickenPortalLeft(vw) - margin, vw]]
 }
 
 // a portal standing in a moving world (the Pátio): its centre x and the ground's y in the world element's units; z:

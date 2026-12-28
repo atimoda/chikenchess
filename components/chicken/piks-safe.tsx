@@ -21,7 +21,7 @@ import { CHICKEN_GROUND_H } from "./chicken-layer"
 
 // its width and its distance from the left edge for a window this wide (the height follows the art): on a wide
 // screen it stands clear of the city list (components/campaign-city-list.tsx); on a narrow one that list is folded
-const safeLayout = (vw: number) => (vw < 768 ? { w: 70, left: 18 } : { w: 92, left: 325 })
+export const safeLayout = (vw: number) => (vw < 768 ? { w: 70, left: 18 } : { w: 92, left: 325 })
 const RATIO = 132 / 100
 const BILL_HTML = `<svg viewBox="-21 -11 42 22" width="34" height="18" style="display:block;overflow:visible">${pikBillSvg()}</svg>`
 const EGG_HTML = `<svg viewBox="-9 -11 18 22" width="18" height="22" style="display:block;overflow:visible">${goldEggSvg("safe-egg")}</svg>`

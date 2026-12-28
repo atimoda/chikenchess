@@ -47,12 +47,12 @@ const gameVoices: Live[] = []
 // the main mixer, but stopping the preview also silences scheduled hits and long releases.
 type PreviewOutput = { notes: GainNode; backing: GainNode; live: Live[] }
 let preview: PreviewOutput | null = null
-export function createPreviewOutput() {
+export function createPreviewOutput(to?: AudioNode) {
   const a = ctx()
   if (!a || !bus || !amb) return null
   const out: PreviewOutput = { notes: a.createGain(), backing: a.createGain(), live: [] }
-  out.notes.connect(bus)
-  out.backing.connect(amb)
+  out.notes.connect(to ?? bus)
+  out.backing.connect(to ?? amb)
   return {
     clock: a,
     schedule(play: () => void) {

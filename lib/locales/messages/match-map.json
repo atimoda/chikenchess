@@ -1,4 +1,6 @@
 {
+ "Parar a música": {"pt":"Parar a música","en":"Stop the music","es":"Parar la música","zh":"停止音乐","hi":"संगीत रोकें","ja":"音楽を止める","ru":"Остановить музыку","fr":"Arrêter la musique"},
+ "Tocar a música": {"pt":"Tocar a música","en":"Play the music","es":"Tocar la música","zh":"播放音乐","hi":"संगीत चलाएँ","ja":"音楽を流す","ru":"Включить музыку","fr":"Jouer la musique"},
  "About": {"pt":"Sobre","en":"About","es":"Acerca de","zh":"关于","hi":"परिचय","ja":"概要","ru":"О игре","fr":"À propos"},
  "Release notes": {"pt":"Notas da versão","en":"Release notes","es":"Notas de la versión","zh":"版本说明","hi":"रिलीज़ नोट्स","ja":"リリースノート","ru":"Список изменений","fr":"Notes de version"},
  "Credits": {"pt":"Créditos","en":"Credits","es":"Créditos","zh":"制作名单","hi":"क्रेडिट","ja":"クレジット","ru":"Авторы","fr":"Crédits"},
