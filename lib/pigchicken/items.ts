@@ -28,7 +28,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
   { value: 'off', label: msg("Escondido") }, { value: 'hold', label: msg("Com o tiro segurado") }, { value: 'holdAim', label: msg("Tiro segurado ou mira travada") }, { value: 'always', label: msg("Sempre") },
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'zombieBite' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
-  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'ebass' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'trombone' | 'basstrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano'
+  | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'ebass' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'trombone' | 'basstrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano' | 'clavemusicum'
   | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'epee' | 'baton' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey' | 'piks' | 'goldegg'
@@ -1231,6 +1231,23 @@ const GRANDPIANO: ItemDef = {
   scales: ['star'], handOn: false, backOn: false,
   chromatic: 0, stances: defaultStances({ brood: { chromatic: 1 } }),
 }
+// Clavemusicum (Teclas, instrumento fixo): a harpsichord with 31 keys an octave standing in the Pátio (after Vito
+// Trasuntino's Clavemusicum Omnitonum, Venice, 1606), played sitting on its own scale (lib/pigchicken/clave.ts).
+// The movement binds say her stance and the stance the chord on the key aimed at. To change a chord, change it here
+// (CHORD of lib/pigchicken/guitar-ring.ts) or in Itens → Dinâmica pelo estado. A quill plucks the string: every stance
+// is as loud. It fires like the Violão (a note a press, the aim dragged into another key plays it), with no magazine
+const CLAVEMUSICUM: ItemDef = {
+  ...PISTOL, ...MUSIC_MELEE, id: 'clavemusicum', name: 'Clavemusicum', family: msg("Teclas"), reticle: 'dot',
+  rate: 17, mag: 1, infiniteAmmo: true, speed: 700, damage: 12, size: 11, range: 900, spreadBase: 0, spreadMax: 0, recoilKick: 0, recoilPush: 0, muzzleX: 0, muzzleY: 0, length: 0,
+  instrument: true, voice: 'harpsichord', pitchSet: 'scale', octave: 0, span: 2, noteLen: 1.2, wave: 3, volMin: 1, volMax: 1, quantize: false, tremolo: 0,
+  arp: 'off', chordType: CHORD.one,
+  stances: defaultStances({
+    jump: { chordType: CHORD.major }, run: { chordType: CHORD.sevenH },
+    crouch: { chordType: CHORD.minor }, crouchRun: { chordType: CHORD.subminor }, crouchWalk: { chordType: CHORD.subminorSeven },
+    fly: { chordType: CHORD.neutralSeven }, glide: { chordType: CHORD.majorSeven }, brood: { chordType: CHORD.nineH }, slide: { chordType: CHORD.dim31 },
+  }),
+  scales: ['clave'], handOn: false, backOn: false,
+}
 
 // ---------- consumables (special abilities): Fire uses a dose and puts an effect on her for a while ----------
 const CONSUMABLE = {
@@ -1282,7 +1299,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
   wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, zombieBite: ZOMBIE_BITE, bat: BAT, lightstaff: LIGHTSTAFF, epee: EPEE, baton: BATON, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
-  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, ebass: EBASS, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, trombone: TROMBONE, basstrombone: BASSTROMBONE, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO,
+  flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, ebass: EBASS, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, trombone: TROMBONE, basstrombone: BASSTROMBONE, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO, clavemusicum: CLAVEMUSICUM,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
   goldkey: GOLD_KEY, minebomb: MINE_BOMB, hook: HOOK, chesskey: CHESS_KEY, piks: PIKS, goldegg: GOLD_EGG,
@@ -1291,7 +1308,7 @@ const CODE_ITEMS: Record<ItemId, ItemDef> = {
 const FLICK_WEIGHT: Partial<Record<ItemId, number>> = {
   smg: 1.1, rifle: 1.2, pump: 1.2, sniper: 1.3, launcher: 1.4, mjolnir: 1.35, odinstaff: 1.15, hook: 1.15, minebomb: 1.15,
   sax: 1.15, trumpet: 1.05, guitar: 1.1, ebass: 1.25, balalaika: 1.05, keys: 1.3, harp: 1.1, hangdrum: 1.15, marimbula: 1.2, horn: 1.15, iberian: 1.4, elgar: 1.4, cimbasso: 1.35,
-  trombone: 1.1, basstrombone: 1.2, bassoon: 1.15, didgeridoo: 1.15, harpejji: 1.2, pedalharp: 1.45, drumkit: 1.45, grandpiano: 1.5,
+  trombone: 1.1, basstrombone: 1.2, bassoon: 1.15, didgeridoo: 1.15, harpejji: 1.2, pedalharp: 1.45, drumkit: 1.45, grandpiano: 1.5, clavemusicum: 1.5,
   cageConcorde: 1.1, cageWood: 1.15, cageArch: 1.2, cageFlight: 1.3,
 }
 Object.values(CODE_ITEMS).forEach(d => { d.drawnWeight = FLICK_WEIGHT[d.id] ?? 1 })
@@ -1337,7 +1354,7 @@ export const isGoldEgg = (id: ItemId) => id === 'goldegg'
 export const isMoney = (id: ItemId) => MONEY_IDS.includes(id)
 export const MELEE_IDS: ItemId[] = [...SPORTS_IDS, ...MAGIC_IDS]
 // the instruments that stand in the Pátio and are never carried (lib/pigchicken/fixed-instruments.ts)
-export const FIXED_IDS: ItemId[] = ['pedalharp', 'drumkit', 'grandpiano']
+export const FIXED_IDS: ItemId[] = ['pedalharp', 'drumkit', 'grandpiano', 'clavemusicum']
 // the items a rack can hold
 export const RACK_ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_IDS, ...CONSUMABLE_IDS, ...MAGIC_IDS, ...KEY_IDS, ...MINE_ITEM_IDS, ...CAGE_IDS]
 // what a suporte or an Item solto of the layout can be: those and the money
@@ -1347,7 +1364,7 @@ export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_I
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)
-const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, ebass: true, ebassSlap: true, ebassPop: true, ebassMute: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, tubaC: true, tubaEb: true, cimbasso: true, trombone: true, bassTrombone: true, vuvuzela: true, bassoon: true, oboe: true, clarinet: true, harmonica: true, didgeridoo: true, didgeToot: true, harpejji: true, handSynth: true, pedalHarp: true, kit: true, grandPiano: true }
+const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, ebass: true, ebassSlap: true, ebassPop: true, ebassMute: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, tubaC: true, tubaEb: true, cimbasso: true, trombone: true, bassTrombone: true, vuvuzela: true, bassoon: true, oboe: true, clarinet: true, harmonica: true, didgeridoo: true, didgeToot: true, harpejji: true, handSynth: true, pedalHarp: true, kit: true, grandPiano: true, harpsichord: true }
 // the Slide (the arpeggiator's straight line): the note is held in a beam of light that follows the aim with no frets
 export const bowed = (d: ItemDef) => d.instrument && d.arp === 'slide'
 // the violin's bow in the wing: only while it plays the Slide
@@ -1574,7 +1591,7 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'noteFan', label: msg("Afastamento entre as notas"), min: 0, max: 60, step: 1, unit: '°', group: msg("Música"), hint: msg("Com mais de uma nota simultânea, o ângulo entre uma nota e a seguinte ao sair do boneco, com o leque centrado na mira; 0 = o Espalhamento do item. Pode mudar por estado em Dinâmica pelo estado") },
   { key: 'strum', label: msg("Delay entre as notas"), min: 0, max: 0.5, step: 0.002, unit: 's', group: msg("Música"), hint: msg("Com mais de uma nota simultânea, quanto cada nota soa e sai depois da anterior; 0 = todas juntas. O Dedilhado, quando ligado, vale no lugar dele") },
   { key: 'pick', label: msg("Dedilhado"), min: 0, max: 1, step: 0.125, unit: msg("tempos"), group: msg("Música"), hint: msg("Com mais de uma nota simultânea, elas saem uma depois da outra com este intervalo, no andamento da música da zona, em vez de rasgueadas; segurar Correr deixa o intervalo pela metade. Pode mudar por estado em Dinâmica pelo estado") },
-  { key: 'chordType', label: msg("Acorde"), min: 0, max: CHORD_TYPES.length - 1, step: 1, group: msg("Música"), hint: msg("Escala Violão horizontal: o acorde que sai com a nota da mira como base, uma nota por semínima ou todas juntas correndo. Pode mudar por estado em Dinâmica pelo estado") },
+  { key: 'chordType', label: msg("Acorde"), min: 0, max: CHORD_TYPES.length - 1, step: 1, group: msg("Música"), hint: msg("Violão horizontal, Baixo horizontal e Clavemusicum: o acorde que sai com a nota da mira como base, uma nota por semínima ou todas juntas correndo. Pode mudar por estado em Dinâmica pelo estado") },
   { key: 'tuning', label: msg("Afinação"), min: 0, max: GUITAR_TUNINGS.length - 1, step: 1, group: msg("Música"), hint: msg("Escala Violão: a distância entre as notas de uma corda e as da seguinte, contada em graus da escala da zona, como nas cordas de um violão nesta afinação. Pode mudar por estado em Dinâmica pelo estado") },
   { key: 'tremolo', label: msg("Tremolo"), min: 0, max: 1, step: 0.05, unit: '×', group: msg("Música"), hint: msg("Tremer a mira dentro da mesma faixa do leque entorta a nota; 0 = desligado") },
   { key: 'vibratoDepth', label: msg("Vibrato natural: profundidade"), min: 0, max: 100, step: 1, unit: 'cents', group: msg("Música"), hint: msg("Quanto a afinação ondula para cada lado sozinha, mesmo com a mira parada (100 cents = 1 semitom); 0 = nota reta") },

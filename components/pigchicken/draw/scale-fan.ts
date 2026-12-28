@@ -28,6 +28,9 @@ import { GuitarRingScale, GuitarScale, type GuitarLayout } from "@/lib/pigchicke
 import { sideAngle, stringSpan, tuningNow } from "@/lib/pigchicken/guitar"
 import { RING_FLASH, RING_HOLE, type RingFlash } from "@/lib/pigchicken/guitar-ring"
 import { drawStar, starSeatFrame } from "./star-grid"
+import { ClaveScale } from "@/lib/pigchicken/instrument-scales"
+import { claveSeatFrame, drawClave } from "./clave-ring"
+import { t as tr } from "@/lib/i18n"
 
 
 const noteName = (m: number) => `${NOTE_NAMES[((m % 12) + 12) % 12]}${Math.floor(m / 12) - 1}`
@@ -83,12 +86,14 @@ export function drawScaleFan(ctx: CanvasRenderingContext2D, combat: Combat, cx: 
     drawStar(ctx, chart.layout(combat.music, { octave: pitchOctave(d) }), chart.grid, { hands: combat.starHands, age: i => combat.starAge(i), run: combat.starRun, dyn: dynamicsVary(d.stances) ? combat.starDynamic : null, opacity: chart.shape.starOpacity / 100, offScale: starOff(chart.shape, snap, marks) }, at.x, at.y, at.r, alpha, lines, alphaOn)
     return
   }
+  // (sitting at the Clavemusicum its keyboard fits the screen too)
+  const r = SCALE_FAN_R * size * scale, seat = chart instanceof ClaveScale && combat.seated ? claveSeatFrame(cx, cy, r) : { x: cx, y: cy, r }
   drawScaleShape(ctx, chart, combat.music, {
-    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), chordType: d.chordType, flashes: combat.ringFlashes, aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, ints: intervalsOf(d), snap, marks, fade, unit: scale, rungs: d.instrument && d.gliss,
+    ...src, descending: d.spiralDescending, hang: hangOf(d), registers: registersOf(d), tuning: tuningNow(d.id, d.tuning), chordType: d.chordType, flashes: combat.ringFlashes, said: combat.registerSaid, aim, reach: combat.aimReach, free: combat.aimFree, chord: d.pellets, ints: intervalsOf(d), snap, marks, fade, unit: scale, rungs: d.instrument && d.gliss,
     slide: combat.slide ? { ...SLIDE_SHAPE, x: combat.slide.x, valve: combat.slide.valve, snap: d.slideSnap / 100, fixed: d.slideBb } : undefined,
     hands: chart instanceof StringsScale ? combat.stringHands.flatMap(h => h ? [chart.touch(h.angle, h.r)] : []) : undefined,
     stringAge: i => combat.stringAge(i),
-  }, cx, cy, SCALE_FAN_R * size * scale, alpha, lines, alphaOn)
+  }, seat.x, seat.y, seat.r, alpha, lines, alphaOn)
 }
 
 /**
@@ -109,8 +114,9 @@ export type ScaleDraw = {
   chord?: number // Notas simultâneas: the Harpejji and the Violão light the cells of the chord's shape
   ints?: Intervals // the interval of each of those notes (lib/pigchicken/chord-intervals.ts)
   tuning?: number // the Violão's Afinação (lib/pigchicken/guitar.ts)
-  chordType?: number // the Violão horizontal's Acorde (lib/pigchicken/guitar-ring.ts)
+  chordType?: number // the Violão horizontal's or the Clavemusicum's Acorde (lib/pigchicken/guitar-ring.ts)
   flashes?: readonly RingFlash[] // its cells whose note just sounded
+  said?: { name: string; left: number } | null // the Clavemusicum's register just chosen
   snap?: boolean // Notas cromáticas off: the cells outside the zone's scale play the nearest note in it (they step back)
   marks?: boolean // Notas da escala ressaltadas (with Notas cromáticas on): false draws the zone's notes like the others
   slide?: SlideShape // the Vara's slide now (where it is, the valves held, the Encaixe, Si♭ fixo: lib/pigchicken/trombone.ts)
@@ -168,6 +174,11 @@ export function drawScaleShape(ctx: CanvasRenderingContext2D, chart: InstrumentS
   if (chart instanceof GuitarRingScale) {
     const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, tuning: q.tuning, chordType: q.chordType, free: q.free, snap: q.snap }
     drawGuitarRing(ctx, chart, chart.layout(music, { octave: q.octave, tuning: q.tuning, snap: q.snap }), aim === null ? [] : chart.shapeCells(music, tq), aim === null ? "" : chart.chordName(music, tq), q.flashes ?? [], q.marks !== false, cx, cy, rOut, alpha, lines, alphaOn)
+    return
+  }
+  if (chart instanceof ClaveScale) {
+    const tq = { angle: aim ?? 0, reach: q.reach, set: q.set, octave: q.octave, span: q.span, chordType: q.chordType, free: q.free, snap: q.snap }
+    drawClave(ctx, chart.layout(music, { octave: q.octave }), { lit: aim === null ? [] : chart.shapeCells(music, tq), name: aim === null ? "" : chart.chordName(music, tq), flashes: q.flashes ?? [], said: q.said ? { text: tr(q.said.name), left: q.said.left } : null, marks: q.marks !== false, dim: !!q.snap }, cx, cy, rOut, alpha, lines, alphaOn)
     return
   }
   if (chart instanceof GuitarScale) {

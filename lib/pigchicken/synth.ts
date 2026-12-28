@@ -10,6 +10,7 @@ import { playKit } from './drum-synth'
 import { playWindSample, playWindShot, windBankOf } from './wind-play'
 import { NOTE_AIR } from './wind-air'
 import { playStringSample } from './guitar-play'
+import { nylonRing } from './guitar-samples'
 import { mouthChain } from './drone-mouth'
 import type { Mouth } from './didgeridoo'
 import { LEGATO_FADE } from './sustain-note'
@@ -18,13 +19,13 @@ import { buildHandSynth } from './hand-synth-voice'
 import { msg } from '../i18n'
 
 export type VoiceId = 'flute' | 'sax' | 'trumpet' | 'guitar' | 'violin' | 'keys' | 'harp' | 'bells' | 'chip' | 'hum' | 'bird' | 'guzheng' | 'bass' | 'ebass' | 'ebassSlap' | 'ebassPop' | 'ebassMute' | 'pizz'
-  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'trombone' | 'bassTrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'didgeToot' | 'didgeBark' | 'harpejji' | 'handSynth' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano'
+  | 'hang' | 'handpan' | 'hangSteel' | 'hangSlap' | 'nativeFlute' | 'marimbula' | 'horn' | 'balalaika' | 'tubaC' | 'tubaEb' | 'cimbasso' | 'trombone' | 'bassTrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'didgeToot' | 'didgeBark' | 'harpejji' | 'handSynth' | 'pedalHarp' | 'harpHarmonic' | 'kit' | 'grandPiano' | 'harpsichord'
 export const VOICE_LABELS: Record<VoiceId, string> = {
   flute: msg('Flauta'), sax: msg('Sax'), trumpet: msg('Trompete'), guitar: msg('Violão'), violin: msg('Violino'), keys: msg('Teclado'), harp: msg('Harpa de Lira'), bells: msg('Sinos'), chip: msg('Chip (alien)'), hum: msg('Coro (zumbi)'), bird: msg('Passarinho'), guzheng: msg('Guzheng'), bass: msg('Baixo'), ebass: msg('Baixo elétrico'), ebassSlap: msg('Slap de baixo'), ebassPop: msg('Pop de baixo'), ebassMute: msg('Baixo abafado'), pizz: msg('Violino pizzicato'),
   hang: msg('Hang clássico'), handpan: msg('Handpan nitretado'), hangSteel: msg('Handpan inox'), hangSlap: msg('Hang (batida entre notas)'), nativeFlute: msg('Flauta nativa'), marimbula: msg('Marimbula (madeira)'), horn: msg('Trompa'), balalaika: msg('Balalaika'),
   tubaC: msg('Tuba em Dó'), tubaEb: msg('Tuba em Mi♭'), cimbasso: msg('Cimbasso'), trombone: msg('Trombone'), bassTrombone: msg('Trombone baixo'), vuvuzela: msg('Vuvuzela'), bassoon: msg('Fagote'), oboe: msg('Oboé'), clarinet: msg('Clarinete'), harmonica: msg('Harmônica'), harpejji: msg('Harpejji'),
   didgeridoo: msg('Didgeridoo'), didgeToot: msg('Didgeridoo (toot)'), didgeBark: msg('Didgeridoo (latido)'), handSynth: msg('Synth'),
-  pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'),
+  pedalHarp: msg('Harpa'), harpHarmonic: msg('Harpa (harmônico)'), kit: msg('Bateria acústica'), grandPiano: msg('Piano de cauda'), harpsichord: msg('Cravo'),
 }
 // the hangdrum's kinds of sound (its "Tipo de som"): each one a voice below
 export const HANG_VOICES: VoiceId[] = ['hang', 'handpan', 'hangSteel']
@@ -227,8 +228,8 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
   // below until then
   const bank = windBankOf(voice)
   if (bank) { const h = playWindSample(bank, midi, opts); if (h) return h }
-  // the Violão, the Harpejji and the Baixo elétrico: their recordings, once the files are ready (lib/pigchicken/guitar-play.ts)
-  if (voice === 'guitar' || voice === 'harpejji' || voice === 'ebass' || voice === 'ebassSlap' || voice === 'ebassPop' || voice === 'ebassMute') { const h = playStringSample(voice, midi, opts); if (h) return h }
+  // the Violão, the Harpejji, the Baixo elétrico and the Clavemusicum's harpsichord: their recordings, once the files are ready (lib/pigchicken/guitar-play.ts)
+  if (voice === 'guitar' || voice === 'harpejji' || voice === 'ebass' || voice === 'ebassSlap' || voice === 'ebassPop' || voice === 'ebassMute' || voice === 'harpsichord') { const h = playStringSample(voice, midi, opts); if (h) return h }
   // the Didgeridoo's bark: its recording, once the files are ready
   if (voice === 'didgeBark') { const h = playWindShot('didgeridoo', 'bark', midi, opts); if (h) return h }
   ownVibrato = !opts.vib
@@ -605,6 +606,22 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
     // the overtones a little sharp (a stiff string's inharmonicity) and shorter, a hard hit opens the tone (more
     // overtones, a brighter filter) and the hammer's felt thumps at the start. The sound has two parts: a quick drop
     // right after the hit, then the long, darkening ring
+    // a harpsichord's string plucked by its quill (the partials of the recorded one, until its files are ready)
+    case 'harpsichord': {
+      const ring = Math.min(6, nylonRing(dur)) * Math.min(1.4, Math.max(0.35, (220 / f) ** 0.4))
+      for (const [r, peak] of [[1, 0.16], [2, 0.2], [3, 0.17], [4, 0.12], [5, 0.1], [6, 0.07], [7, 0.05], [9, 0.035]] as const) {
+        if (f * r > 14000) continue
+        const o = osc(a, 'sine', f * r, t), g = a.createGain()
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak * vel, t + 0.002)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.002 + ring / (1 + 0.18 * (r - 1)))
+        o.connect(g); g.connect(out); track(o.frequency, r); sources.push(o)
+      }
+      const th = noise(a), tf = a.createBiquadFilter(); tf.type = 'highpass'; tf.frequency.value = 2500
+      const tg = a.createGain(); env(a, tg, t, 0.1 * vel, 0.001, 0, 0.012); th.connect(tf); tf.connect(tg); tg.connect(out)
+      sources.push(th)
+      end = t + ring + 0.05
+      break
+    }
     case 'grandPiano': {
       const ring = pianoRing(f, dur), bright = 0.35 + 0.65 * vel
       const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5

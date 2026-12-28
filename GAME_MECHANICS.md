@@ -49,7 +49,7 @@
 | Pátio: Ativador de grid de campo minado | [mine-activator.md](docs/mechanics/patio/mine-activator.md) |
 | Pátio: rodada do Campo minado (gangorra, bandeira, bombas, Filhote, online) | [mine-round.md](docs/mechanics/patio/mine-round.md) |
 | Pátio: salvar/abrir, Playgrounds, Destaques e Pátios de exemplo | [lobbies.md](docs/mechanics/patio/lobbies.md) |
-| Pátio: instrumentos fixos (Harpa de pedais, Bateria, Piano de cauda) | [fixed-instruments.md](docs/mechanics/patio/fixed-instruments.md) |
+| Pátio: instrumentos fixos (Harpa de pedais, Bateria, Piano de cauda, Clavemusicum) | [fixed-instruments.md](docs/mechanics/patio/fixed-instruments.md) |
 | Pátio: Baú (chave/merecimento, raridade) e Chave | [chests.md](docs/mechanics/patio/chests.md) |
 | Pátio: Quadro de lousa, Texto, fantasma e Training room | [training.md](docs/mechanics/patio/training.md) |
 | Pátio: Mesa de chickenchess (fila, bot/2p, online, Chave de ouro) | [chess-table.md](docs/mechanics/patio/chess-table.md) |
@@ -109,6 +109,7 @@
 | Pátio: Trombone de vara e Trombone baixo (escala Vara, parciais, posições, gatilho, glissando, surdina) | [trombone.md](docs/mechanics/patio/trombone.md) |
 | Pátio: Harpejji U12 e Notas cromáticas | [harpejji.md](docs/mechanics/patio/harpejji.md) |
 | Pátio: Violão (braço, afinações, tremolo, Slide bottleneck, Dedilhado) | [guitar.md](docs/mechanics/patio/guitar.md) |
+| Pátio: Clavemusicum (cravo fixo, 31 teclas por oitava em anel, acorde por estado, registros) | [clavemusicum.md](docs/mechanics/patio/clavemusicum.md) |
 | Pátio: Violão horizontal (cordas em anéis, acorde por estado) e arrastar na Nota única | [guitar-ring.md](docs/mechanics/patio/guitar-ring.md) |
 | Pátio: Baixo elétrico e Campo de força das notas | [electric-bass.md](docs/mechanics/patio/electric-bass.md) |
 | Pátio: intervalos, afastamento e delay das notas simultâneas; munição dos instrumentos salva antes | [chord-intervals.md](docs/mechanics/patio/chord-intervals.md) |

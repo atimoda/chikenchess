@@ -1,5 +1,6 @@
 // As cordas gravadas: the voices of the Violão (`guitar`, lib/pigchicken/guitar-samples.ts), the Harpejji (`harpejji`,
-// lib/pigchicken/harpejji-samples.ts) and the Baixo elétrico (`ebass`, lib/pigchicken/bass-samples.ts) from their
+// lib/pigchicken/harpejji-samples.ts), the Baixo elétrico (`ebass`, lib/pigchicken/bass-samples.ts) and the
+// Clavemusicum (`harpsichord`, lib/pigchicken/harpsichord-samples.ts) from their
 // recordings, on the notes' bus of PigChicKen's synth (lib/pigchicken/synth.ts). A bank's files are fetched the first time one of its notes is played or its instrument is
 // in the hand (preloadStrings); until they are ready (or where they cannot be loaded) playNote plays the synthesized voice.
 // A note: the nearest recording, tuned to it, plucked and left to ring as recorded (its natural decay): a note that is
@@ -12,6 +13,7 @@ import { sampleUrl } from '@/lib/music/sample-format'
 import { NYLON_NOTES, nylonFile, nylonPick, nylonRing, type NylonNote } from './guitar-samples'
 import { BASS_NOTES, bassFile } from './bass-samples'
 import { TAP_NOTES, tapFile } from './harpejji-samples'
+import { HARPSICHORD_NOTES, harpsichordFile } from './harpsichord-samples'
 import { HELD_VOLUME_MAX, noteBus, type Held, type Vibrato, type VoiceId } from './synth'
 import { LEGATO_FADE } from './sustain-note'
 
@@ -22,6 +24,7 @@ const BANKS: Partial<Record<VoiceId, StringBank>> = {
   guitar: { notes: NYLON_NOTES, file: nylonFile, level: 0.7 },
   harpejji: { notes: TAP_NOTES, file: tapFile, level: 1.1 },
   ebass: BASS, ebassSlap: BASS, ebassPop: BASS, ebassMute: BASS,
+  harpsichord: { notes: HARPSICHORD_NOTES, file: harpsichordFile, level: 0.8 },
 }
 // how long a note takes to be muted, and how far into the recording a tied note comes in (past the pluck)
 const MUTE = 0.08, TIED_AT = 0.12

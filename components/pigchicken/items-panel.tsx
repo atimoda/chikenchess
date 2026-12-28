@@ -36,7 +36,7 @@ import { STANCES } from "@/lib/pigchicken/stance-dynamics"
 import { INTERVAL_KEYS, INTERVALS, intervalName, intervalNotes, isIntervalKey, type IntervalKey } from "@/lib/pigchicken/chord-intervals"
 import { FIELD_TARGETS } from "@/lib/pigchicken/bass-field"
 import { BASS_STRINGS, BASS_TUNINGS, GUITAR_TUNINGS, PICKS, pickName, tuningName } from "@/lib/pigchicken/guitar"
-import { CHORD_TYPES } from "@/lib/pigchicken/guitar-ring"
+import { chordChoices } from "@/lib/pigchicken/guitar-ring"
 
 const FIRE_MODES: { value: FireMode; label: string }[] = [
   { value: "semi", label: msg("Semi (um por toque)") },
@@ -49,7 +49,7 @@ const FIRE_MODES: { value: FireMode; label: string }[] = [
 // what each item uses; the wing has no ammo, projectile or throw; a consumable has its effect (and its doses), a slap and a
 // throw; the taco has no shots, but its blows are its ammo (Munição)
 // Dinâmica pelo estado do boneco (lib/pigchicken/stance-dynamics.ts): its own section, right after Música, for the
-// instruments she carries and the Piano de cauda (sitting at the Harpa or the Bateria her binds are theirs: no stance)
+// instruments she carries and the Piano de cauda and the Clavemusicum (sitting at the Harpa or the Bateria her binds are theirs: no stance)
 const STANCE_GROUP = msg("Dinâmica pelo estado")
 const GROUPS = ITEM_PARAM_GROUPS.flatMap(g => (g === "Música" ? [g, STANCE_GROUP] : [g]))
 const CONSUMABLE_HIDES = ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Desenho", "Pontos", "Explosão", "Música", "Rebate"]
@@ -58,6 +58,7 @@ const HIDDEN: Partial<Record<ItemId, string[]>> = {
   pedalharp: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate", STANCE_GROUP],
   drumkit: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate", STANCE_GROUP],
   grandpiano: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate"],
+  clavemusicum: ["Disparo", "Munição", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate"],
   peck: ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Pontos", "Explosão", "Efeito", "Combo", "Rebate"],
   bat: ["Disparo", "Projétil", "Espalhamento", "Explosão", "Efeito"],
   lightstaff: ["Disparo", "Projétil", "Espalhamento", "Explosão", "Efeito"],
@@ -95,7 +96,7 @@ const BARE_BLOWS: ItemId[] = ["chainBlow", "tailBlow", "punchBlow"]
 // what the Filhote's piu note has of a projectile
 const PIU_KEYS: (keyof ItemDef)[] = ["speed", "drop", "damage", "range", "size", "headStop", "hitStop"]
 // the scales whose drawing can make the zone's notes stand out (Notas da escala ressaltadas)
-const MARKED_SCALES: InstrumentScaleId[] = ["guitar", "guitarRing", "bass", "bassRing", "harpejji", "star", "strings"]
+const MARKED_SCALES: InstrumentScaleId[] = ["guitar", "guitarRing", "bass", "bassRing", "harpejji", "star", "clave", "strings"]
 // the scales on a neck with an Afinação, and the ones of a bass's (fewer strings: the tunings that differ on them)
 const NECK_SCALES: InstrumentScaleId[] = ["guitar", "guitarRing", "bass", "bassRing"], BASS_SCALES: InstrumentScaleId[] = ["bass", "bassRing"]
 const CLASS_LABEL: Record<PointClass, string> = { chi: "Chi", pig: "Pig", fox: "Ken", hum: "Hum" }
@@ -276,11 +277,11 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
                       </label>
                     ) : null}
                   </div>
-                  {(it.scales.includes("guitarRing") || it.scales.includes("bassRing")) && (
-                    <label className="flex items-center justify-between gap-3" title={t("Escala Violão horizontal: o acorde que sai com a nota da mira como base, uma nota por semínima ou todas juntas correndo. Pode mudar por estado em Dinâmica pelo estado")}>
+                  {it.scales.some(s => INSTRUMENT_SCALES[s].stanceChords) && (
+                    <label className="flex items-center justify-between gap-3" title={t("Violão horizontal, Baixo horizontal e Clavemusicum: o acorde que sai com a nota da mira como base, uma nota por semínima ou todas juntas correndo. Pode mudar por estado em Dinâmica pelo estado")}>
                       <Named label={t("Acorde")} changed={it.chordType !== base.chordType} onReset={() => update(d => { d.chordType = base.chordType })} />
                       <StepSelect value={it.chordType} onChange={e => { const v = Number(e.target.value); update(d => { d.chordType = v }) }} className="h-8 w-56 rounded-md border border-white/15 bg-[#0b110e] px-2">
-                        {CHORD_TYPES.map((c, i) => <option key={c.label} value={i}>{t(c.label)}</option>)}
+                        {chordChoices(it.scales.includes("clave"), it.chordType).map(c => <option key={c.value} value={c.value}>{t(c.label)}</option>)}
                       </StepSelect>
                     </label>
                   )}

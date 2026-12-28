@@ -13,7 +13,8 @@ import { ResetArrow } from "@/components/ui/reset-arrow"
 import { stanceParamMeta, type ItemDef } from "@/lib/pigchicken/items"
 import { SYNTH_VOICE, isSynthKey } from "@/lib/pigchicken/hand-synth"
 import { INTERVALS, intervalName, intervalNotes, isIntervalKey } from "@/lib/pigchicken/chord-intervals"
-import { CHORD_TYPES } from "@/lib/pigchicken/guitar-ring"
+import { chordChoices } from "@/lib/pigchicken/guitar-ring"
+import { INSTRUMENT_SCALES } from "@/lib/pigchicken/instrument-scales"
 import { stanceParamLabel, stanceValueLabel } from "@/lib/pigchicken/stance-labels"
 import { DYNAMICS, DYNAMIC_NAMES, STANCES, STANCE_LABELS, STANCE_PARAMS, type Dynamic, type Stance, type StanceParam, type StanceTable, withStanceSet } from "@/lib/pigchicken/stance-dynamics"
 
@@ -24,8 +25,10 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
   const t = useT()
   // the Synth's numbers are offered only on an instrument that plays through it
   const synth = item.voice === SYNTH_VOICE
-  // the Afinação only on an instrument that can play one of the Violão's scales, the Acorde only on the horizontal one
-  const ring = item.scales.includes("guitarRing") || item.scales.includes("bassRing"), guitar = ring || item.scales.includes("guitar") || item.scales.includes("bass")
+  // the Afinação only on an instrument that can play one of the Violão's scales, the Acorde only where the stance says
+  // the chord (the horizontal ones and the Clavemusicum, which has its own kinds: `fine`)
+  const ring = item.scales.some(s => INSTRUMENT_SCALES[s].stanceChords), fine = item.scales.includes("clave")
+  const guitar = item.scales.some(s => s === "guitar" || s === "guitarRing" || s === "bass" || s === "bassRing")
   const same = (s: Stance) => JSON.stringify(item.stances[s]) === JSON.stringify(base[s])
   return (
     <>
@@ -61,7 +64,7 @@ export function StanceEditor({ item, base, onChange }: { item: ItemDef; base: St
                       <div className="flex items-center justify-between gap-2">
                         <span>{t(stanceParamLabel(k))}</span>
                         <StepSelect aria-label={t(stanceParamLabel(k))} value={v} onChange={e => { const n = Number(e.target.value); onChange(table => { table[s].set = withStanceSet(table[s].set, k, n) }) }} className={cn(BOX, "w-44 px-2")}>
-                          {k === "chordType" ? CHORD_TYPES.map((c, n) => <option key={c.label} value={n}>{t(c.label)}</option>) : INTERVALS.map(n => <option key={n} value={n}>{intervalName(n, t)}</option>)}
+                          {k === "chordType" ? chordChoices(fine, v).map(c => <option key={c.value} value={c.value}>{t(c.label)}</option>) : INTERVALS.map(n => <option key={n} value={n}>{intervalName(n, t)}</option>)}
                         </StepSelect>
                       </div>
                     ) : <PatioRange label={t(stanceParamLabel(k))} min={m.min} max={m.max} step={m.step} value={v} display={stanceValueLabel(k, v, t)}

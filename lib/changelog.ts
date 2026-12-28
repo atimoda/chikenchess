@@ -7,7 +7,7 @@ const RECENT = [
   {
     version: '2.41.0',
     date: '27/12/2026',
-    title: 'Düsseldorf 1970, sítio e quadra de futebol na Praça dos Portais, almas de beija-flor, Violão horizontal, Baixo elétrico e Galo dos ventos',
+    title: 'Düsseldorf 1970, sítio e quadra de futebol na Praça dos Portais, almas de beija-flor, Clavemusicum, Violão horizontal, Baixo elétrico e Galo dos ventos',
     groups: [
       { title: 'Pátio · Praça dos Portais', items: [
         'O Pátio agora começa num sítio brasileiro, à esquerda, com casa, milharal, horta, bananeiras e ipês. Você nasce no galinheiro, e a pracinha dos portais fica depois de uma caminhada para a direita.',
@@ -36,6 +36,15 @@ const RECENT = [
         'As sete ajudam em tudo, o mais urgente primeiro: seguram a sua queda, avisam do inimigo pelas costas, buscam itens e cantam para os inimigos. O Beija-flor-dourado continua sendo o único que caça almas.',
         'No Modo editor, a flor do beija-flor tem o campo Espécie: a flor ganha as cores do beija-flor que nasce nela, e ele pode ser capturado ali com o Passaguá. O padrão é o dourado.',
         'Sete beija-flores do Brasil no Guia de pássaros, com 28 gravações.',
+      ] },
+      { title: 'Pátio · Clavemusicum', items: [
+        'Instrumento fixo novo: um cravo italiano com banqueta e 31 teclas por oitava, em vez de 12. Fica no Modo editor, em Elementos → Música.',
+        'As teclas dão a volta no boneco: brancas inteiras perto dele e as pretas divididas em fileiras, com C♯ e D♭ em teclas separadas. As da escala da zona têm borda dourada.',
+        'Cada posição toca um acorde a partir da tecla clicada: maior pulando, sétima harmônica correndo, menor agachado, neutro voando, nona harmônica chocando e outros. Parado e andando sai uma nota só.',
+        'Arrastar com Atirar segurado toca cada tecla por onde passa. Correndo, o acorde sai junto, no sentido do arraste.',
+        'Olhar pra cima troca o registro: médio, agudo e grave. Golpe ou Usar levanta; Pular não.',
+        'O acorde de cada posição muda em Itens → Dinâmica pelo estado → Acorde, com 25 opções.',
+        'Som novo, Cravo, gravado de um cravo de verdade. Dá para escolher em qualquer instrumento.',
       ] },
       { title: 'Pátio · Violão', items: [
         'O Violão tem uma segunda escala, a Violão horizontal: as 6 cordas dão a volta no boneco, a mais grave por fora e a mais aguda perto dele. A de antes continua, agora com o nome Violão vertical. Troque com Próxima variação.',
