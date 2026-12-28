@@ -1357,12 +1357,7 @@ export function OnlineHub({ playerProfile, onMatch, inviteCode, open, onOpenChan
         })}
       </section>}
       {runningGames.error && <div className="space-y-1 text-xs"><p role="alert" className="text-rose-200">{t('Não foi possível carregar suas partidas.')}</p><p className="break-words text-white/50">{runningGames.error}</p><button type="button" data-chicken-platform data-chicken-id="map:retry" className={styles.mapButton} aria-busy={runningGames.retrying} disabled={runningGames.retrying} onClick={() => void runningGames.refresh()}>{runningGames.retrying ? <Loader2 aria-hidden="true" className="size-3.5 animate-spin" /> : <RefreshCw aria-hidden="true" className="size-3.5" />}{runningGames.retrying ? t('Atualizando…') : t('Tentar novamente')}</button></div>}
-      <section aria-labelledby="public-rooms-heading" className={styles.mapRoomList}>
-        <h2 id="public-rooms-heading" className={styles.mapRoomHeading}>
-          <button type="button" data-chicken-platform data-chicken-id="map:public-heading" className={styles.mapRoomHeadingButton} onClick={() => launch('rooms')}>
-              {t('Public lobbies')}
-          </button>
-        </h2>
+      <section aria-label={t('Public lobbies')} className={styles.mapRoomList}>
         {mapLobbies.entries.length > 0 && <div className={styles.mapRoomList}>{mapLobbies.entries.slice(0, 5).map(entry => <button key={entry.code} type="button" data-chicken-platform data-chicken-id={`map:room:${entry.code}`} aria-label={entry.code === mapLobbies.ownCode ? t('Abrir seu lobby') : t('Entrar na sala de {name}', { name: entry.creator_name })} className={cn(styles.mapButton, styles.mapRoom, styles.mapPublicRoom, entry.code === mapLobbies.ownCode && styles.mapOwnRoom)} disabled={entry.code !== mapLobbies.ownCode && Boolean(busy)} onClick={() => { if (entry.code === mapLobbies.ownCode) { setOpen(false); setLobbyOpen(true) } else { setTab('rooms'); setOpen(true); setShowDirectory(false); void roomAction('join', entry.code) } }}>
           <span className="flex min-w-0 items-center justify-between gap-2"><span className="min-w-0 flex-1"><span className="block break-words">{entry.creator_name}</span><span className={entry.code === mapLobbies.ownCode ? 'block opacity-70' : 'block text-white/50'}>{t('1v1 casual')} · {entry.players}/2</span></span><LogIn aria-hidden="true" className="size-4 shrink-0" /></span>
         </button>)}</div>}
