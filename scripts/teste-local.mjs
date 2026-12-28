@@ -335,7 +335,7 @@ async function ownServer() {
   const server = await serverOn(port)
   if (!server) return null
   let dir = server.dir
-  try { dir = fs.realpathSync(dir) } catch { /* unknown: treated as someone else's */ }
+  if (dir) try { dir = fs.realpathSync(dir) } catch { /* unknown: treated as someone else's */ }
   if (server.pid && dir === ROOT) return server
   throw new Stop(`A porta ${port} está sendo usada por outro programa${dir ? ` (${dir})` : ''}, e não mexi nele.\nUse outra porta: npm run teste-local -- --porta ${port + 5}`)
 }

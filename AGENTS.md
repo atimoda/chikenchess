@@ -22,6 +22,11 @@
 - `match-command` e `piece-params` levam tabelas e regras calculadas no build. Rode `npm run build:online` e publique as duas quando mudar: cidades (criar, remover), Tom/Escala ou seções do arquivo de um kit (salvar pelo Save DB do Criativo não exige: as Functions leem do banco), ou algo de `lib/online/` e dos schemas musicais que elas importam. Outras Functions: publique a que mudou. Cidade nova também exige migração em `online_private.kit_catalog`.
 - Passos e projeto em `docs/ONLINE_SETUP.md`.
 
+# Teste local com todos os PRs
+
+- Quando um PR ficar pronto e o usuário estiver no Mac, rode lá `npm run teste-local` e mande o link local: ele junta a main e todos os PRs em aberto, só para teste. Se o usuário estiver no celular, mande a prévia da Vercel.
+- Se o comando parar num conflito ou erro de código, resolva como explica `docs/codebase/teste-local.md` e rode de novo. Isso não é pedido de merge na main.
+
 # Versão e changelog
 
 - Agrupe todas as alterações feitas no mesmo dia em uma única entrada do topo de `lib/changelog.ts` e sob um único número de versão; nunca crie mais de uma versão ou entrada por data. Mudanças adicionais no mesmo dia são acrescentadas à entrada diária e não incrementam novamente a versão. Cada nova data recebe um número inédito. O nível da versão considera o conjunto das mudanças daquele dia: ajuste simples, correção pequena ou refinamento visual incrementa o sub-subnível; funcionalidade nova simples incrementa o subnível e zera o sub-subnível; funcionalidade grande incrementa o nível principal e zera os seguintes. Se o alcance acumulado do dia mudar, recalcule o número dessa mesma versão diária. Em geral, prefira o sub-subnível quando for suficiente; não eleve ajustes simples a funcionalidade.
