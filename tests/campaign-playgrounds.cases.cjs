@@ -80,3 +80,16 @@ test('a phase\'s cutscene plays every time its playground opens', async () => {
     assert.equal(phaseOpening.playing(), null); assert.equal(phaseOpening.before(id), null)
   }
 })
+
+test('Düsseldorf 1970: the drummer waits by the table and asks for the Chave the factory gives', () => {
+  const l = EXAMPLE_PATIOS.find(e => e.id === pg.cityPlayground('dusseldorf')).layout(), npcs = l.elements.filter(e => e.kind === 'npc')
+  assert.equal(npcs.length, 1)
+  const { npc } = npcs[0].params, N = loadTs('lib/pigchicken/npc.ts'), table = l.elements.find(e => e.kind === 'chesstable')
+  assert.deepEqual([npc.breed, npc.routine, npc.chess.game, npc.chess.bot], ['humano-baterista', 'chess', 'key', 'medium'])
+  assert.ok(Math.abs(npcs[0].x + npcs[0].w / 2 - (table.x + table.w / 2)) < npc.radius, 'the table is in sight of him')
+  assert.ok(npcs[0].x + npcs[0].w < table.x)
+  // who comes to talk hears of the factory first; then the Chave decides
+  assert.equal(N.npcTalkNext(npc, 'l2'), 'ask')
+  assert.equal(N.npcTalkNext(npc, 'ask', 0, false), 'nokey'); assert.equal(N.npcTalkNext(npc, 'ask', 0, true), 'know')
+  assert.equal(N.npcTalkWay(npc, 'nokey', 0), 'chess'); assert.equal(N.npcTalkWay(npc, 'hand', 0), 'play')
+})

@@ -23,6 +23,10 @@ const RECENT = [
         'No computador, o ChickenChess abre com o tabuleiro acima dos bonecos, o Mixer à esquerda, a Partitura à direita e as cartas do lado em que você está sentado. Os dois contadores de ovos ficam embaixo, com o rosto de quem está em cada banquinho.',
         'No Modo editor, cada mesa escolhe se o ChickenChess começa trancado e a dificuldade do bot.',
       ] },
+      { title: 'Campanha · Düsseldorf 1970', items: [
+        'O Baterista espera na mesa da fase e pede a Chave para jogar ChickenChess, dificuldade média. Quem salva Pig na fábrica ganha uma. Sem a Chave, ele aceita um xadrez normal.',
+        'Só a vitória no ChickenChess conquista Düsseldorf.',
+      ] },
       { title: 'Campanha', items: [
         'O Zelador de Dortmund convida para um xadrez normal, fácil, valendo a boina dele. Vencer essa partida conquista a cidade.',
         'Vencer o desafio de uma fase solta uma Chave.',
