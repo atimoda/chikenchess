@@ -67,6 +67,7 @@ export type FireworkTrigger =
   | 'matchWin'
   | 'mineWin'
   | 'chessWin'
+  | 'gameWin'
 
 export const FIREWORK_TRIGGERS: readonly { value: FireworkTrigger; label: string }[] = [
   { value: 'hit', label: msg('Ao acertar') },
@@ -78,6 +79,7 @@ export const FIREWORK_TRIGGERS: readonly { value: FireworkTrigger; label: string
   { value: 'matchWin', label: msg('Ao vencer a partida') },
   { value: 'mineWin', label: msg('Ao vencer o Campo minado') },
   { value: 'chessWin', label: msg('Ao vencer no chickenchess') },
+  { value: 'gameWin', label: msg('Ao vencer um jogo') },
 ]
 
 export type FireworkConfig = {

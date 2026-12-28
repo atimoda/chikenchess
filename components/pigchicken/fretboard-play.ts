@@ -1,22 +1,23 @@
 // The Braços do violão in the Parquinho's frame (lib/pigchicken/fretboard.ts has the rules, fretboard-store.ts who
 // decides): the notes played with the mouse, a finger or Usar, what it all sounds like, the frets she climbs, the view
-// that shows the whole neck and the Chave that comes out of the sound hole.
+// that shows the whole neck and what a win gives, out of the sound hole.
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import type { Combat } from "@/lib/pigchicken/combat"
 import {
-  BOARD_NOTES, FRETBOARD_SIZE, HOLE, NECK, buttonShown, canPlay, crackOpen, CRACKS, defaultFretboard, neckStands, noteAt, onButton, stringX,
+  FRETBOARD_SIZE, HOLE, NECK, boardOf, buttonShown, canPlay, crackOpen, CRACKS, defaultFretboard, neckStands, noteAt, onButton, stringX, winChord,
 } from "@/lib/pigchicken/fretboard"
 import {
-  fretboardsSeen, playFretboard, pushFretboardButton, setFretboards, stepFretboards, takeFretboardNews, type FretboardSeen,
+  fretboardGives, fretboardsSeen, playFretboard, pushFretboardButton, setFretboards, stepFretboards, takeFretboardNews, type FretboardSeen,
 } from "@/lib/pigchicken/fretboard-store"
 import { preloadStrings } from "@/lib/pigchicken/guitar-play"
 import type { LayoutElement } from "@/lib/pigchicken/layout"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { playNote } from "@/lib/pigchicken/synth"
+import { announceWin, fireWinEvent, type WinSpot } from "@/lib/pigchicken/win-event"
 import { fretboardHover, fretboardMarks } from "./draw/fretboard"
 
 type Input = { grab?: boolean; grabHeld?: boolean; grabReleased?: boolean }
-const WOOD = "#c08a55", AWAY_Y = -90000
+const WOOD = "#c08a55", GOLD = "#ffd24a", AWAY_Y = -90000
 /** How near the sound hole she has to be for Usar to press the button. */
 const BUTTON_REACH = 190
 // how far from the neck's middle the view still opens to show all of it, and what it leaves over and beside it
@@ -24,14 +25,19 @@ const VIEW = { reach: 470, over: 90, side: 70 }
 
 const bodyOf = (e: ChickenEngine) => { const st = e.getMotionState(); return { x: st.x + liveCamera.x, y: st.y - liveCamera.y, scale: st.scale, busy: !!st.held || st.state.startsWith("portal") } }
 
-export function bindFretboardPlay(combat: Combat, o: { engines: () => [string, ChickenEngine][]; editing: () => boolean }) {
+/** Where a win's fireworks leave from: the ground, on both sides of the neck. */
+export const fretboardFireworks = (b: { x: number; y: number }) => ({ x: b.x + HOLE.x, ground: b.y + FRETBOARD_SIZE.h, spread: 420 })
+
+export function bindFretboardPlay(combat: Combat, o: { engines: () => [string, ChickenEngine][]; editing: () => boolean; width: () => number }) {
   const ledges = new Map<string, HTMLElement>()
   const at = (b: FretboardSeen, x: number, y: number) => ({ x: b.x + x, y: b.y + y })
+  /** the prize goes to the guitar's right, clear of the neck (to its left by the Pátio's end) */
+  const spotOf = (b: FretboardSeen): WinSpot => ({ ...fretboardFireworks(b), top: b.y + HOLE.y - HOLE.r, side: b.x + HOLE.x > o.width() - 560 ? -1 : 1 })
   /** what happened, heard and seen */
   const flush = () => {
     for (const { at: b, event: e } of takeFretboardNews()) {
       const mid = at(b, HOLE.x, HOLE.y)
-      if (e.kind === "note") playNote("guitar", BOARD_NOTES[e.i].midi, { dur: 1.8, vel: e.vel })
+      if (e.kind === "note") playNote("guitar", boardOf(b.params).notes[e.i].midi, { dur: 1.8, vel: e.vel })
       else if (e.kind === "miss") {
         combat.hear("crack")
         // (the splinters jump off the crack that has just opened)
@@ -41,10 +47,11 @@ export function bindFretboardPlay(combat: Combat, o: { engines: () => [string, C
         combat.hear("neckBreak")
         for (const line of CRACKS) { const p = at(b, NECK.mid, line[4][1]); combat.burst(p.x, p.y, 9, WOOD, 360, 4) }
       } else if (e.kind === "mend") combat.hear("reload")
-      else if (e.kind === "clear") combat.burst(mid.x, mid.y - HOLE.r, 14, "#ffd24a", 230, 3)
-      // F major up the neck, from the lowest F to the highest one, over the open chord
-      else if (e.kind === "win") [41, 48, 53, 57, 60, 65, 69, 72, 77].forEach((midi, i) => playNote("guitar", midi, { at: 0.12 + i * 0.09, dur: 2.4 - i * 0.12, vel: 0.75 }))
-      else if (e.kind === "key") combat.popPrize(mid.x, mid.y - HOLE.r, ["key"])
+      else if (e.kind === "clear") {
+        combat.burst(mid.x, mid.y - HOLE.r, 14, "#ffd24a", 230, 3)
+        fireWinEvent(combat, b.params.clear, spotOf(b), fretboardGives(), GOLD)
+      } else if (e.kind === "win") winChord(b.params).forEach((midi, i) => playNote("guitar", midi, { at: 0.12 + i * 0.09, dur: 2.4 - i * 0.12, vel: 0.75 }))
+      else if (e.kind === "prize") { fireWinEvent(combat, b.params.win, spotOf(b), fretboardGives(), GOLD); announceWin(GOLD) }
     }
   }
   const spot = (x: number, y: number): { b: FretboardSeen; note: number } | "neck" | null => {
@@ -52,7 +59,7 @@ export function bindFretboardPlay(combat: Combat, o: { engines: () => [string, C
     for (const b of fretboardsSeen()) {
       const px = x - b.x, py = y - b.y
       if (onButton(b.state, px, py)) return { b, note: -1 }
-      const note = canPlay(b.state) ? noteAt(px, py) : -1
+      const note = canPlay(b.state) ? noteAt(b.params, px, py) : -1
       if (note >= 0) return { b, note }
       if (canPlay(b.state) && px > NECK.l - 10 && px < NECK.r + 10 && py > NECK.nut - 50 && py < NECK.end) return "neck"
     }
@@ -102,7 +109,7 @@ export function bindFretboardPlay(combat: Combat, o: { engines: () => [string, C
       for (const b of fretboardsSeen()) {
         const x = me.x - b.x, y = me.y - b.y
         // (the note at her chest)
-        const note = canPlay(b.state) && x > NECK.l - 30 && x < NECK.r + 30 ? noteAt(Math.max(stringX(0), Math.min(stringX(5), x)), y - 62 * me.scale, 46) : -1
+        const note = canPlay(b.state) && x > NECK.l - 30 && x < NECK.r + 30 ? noteAt(b.params, Math.max(stringX(0), Math.min(stringX(5), x)), y - 62 * me.scale, 46) : -1
         if (note < 0 && !(buttonShown(b.state) && Math.abs(x - HOLE.x) < BUTTON_REACH && y > NECK.end - 40 && y < FRETBOARD_SIZE.h + 60)) continue
         const list = fretboardMarks.get(b.id) ?? []
         list.push({ note, key }); fretboardMarks.set(b.id, list)

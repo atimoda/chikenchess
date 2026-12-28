@@ -40,5 +40,6 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 - Layout em `lib/pigchicken/playground-rio.ts`, 1 cena: o calçadão no fim da tarde, com palmeiras, morros e prédios baixos ao fundo e gaivotas. Da esquerda para a direita: portal de volta, entrada, o Violonista (NPC, três falas que dão a pista), o Braço do violão ([fretboard.md](fretboard.md)), a mesa da fase e outro portal de volta.
 - **Aprendizado:** achar a mesma nota em vários lugares do braço. O violão está em Fá maior, o tom da cidade, e a zona toca bateria e baixo de bossa nova a 116 BPM num acorde só, então cada grau é ouvido sobre a mesma fundamental.
-- **Chave:** vencer o jogo solta uma Chave comum ([chests.md](chests.md)) da boca do violão. A fase não tem Baú.
+- **Chave:** vencer o jogo solta fogos e uma Chave comum ([chests.md](chests.md)), que pula da boca do violão para o lado ([win-event.md](win-event.md)). A fase não tem Baú.
+- O Brilho dos itens está ligado, de 33% a 100%.
 - Sem cutscene nem prêmios próprios ainda. Migração `202612280001_example_patios.sql`.

@@ -64,6 +64,9 @@ test('Brilho dos itens: from the maximum on the item to the minimum at the dista
   // with no boneco in the Pátio, the maximum
   assert.equal(G.itemGlowAt(glow, null), 80)
   // off with the default distance and colors: out of the Pátio's settings
+  // a new Pátio and the Rio phase come with it on
+  assert.deepEqual(PS.DEFAULT_PATIO_SETTINGS.itemGlow, G.ITEM_GLOW_STANDARD); assert.deepEqual([G.ITEM_GLOW_STANDARD.min, G.ITEM_GLOW_STANDARD.amount], [33, 100])
+  assert.deepEqual(loadTs('lib/pigchicken/playground-rio.ts').rioLayout().settings.itemGlow, G.ITEM_GLOW_STANDARD)
   assert.ok(G.itemGlowUnset(G.ITEM_GLOW_OFF))
   assert.ok(!G.itemGlowUnset({ ...G.ITEM_GLOW_OFF, distance: 900 }))
   assert.ok(!G.itemGlowUnset({ ...G.ITEM_GLOW_OFF, amount: 10 }))

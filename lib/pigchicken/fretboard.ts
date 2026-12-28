@@ -1,11 +1,16 @@
-// The Braço do violão (the Pátio's element `fretboard`): a guitar's neck standing up, with every note of F major from
-// the open strings to the 13th fret, and a game to learn where the same note is on it. First the notes are shown, one
+// The Braço do violão (the Pátio's element `fretboard`): a guitar's neck standing up, with every note of a key (F major,
+// as it comes) from the open strings to the 13th fret, and a game to learn where the same note is on it. First the notes are shown, one
 // block of the neck at a time (each block a colour), plucked from the sixth string to the first. Then a note is
 // played, a glint runs round the others of the same degree, and the player plays them all. A wrong note sounds too,
 // but the neck shakes and cracks a little more; at the last one it falls to pieces, and "Tentar de novo" puts them
-// back. All the rounds done, a Chave comes out of the sound hole.
+// back. Each round done plays its notes in a row; all of them done, the game is won. What a win gives is a WinEvent
+// (win-event.ts): as it comes, a Chave out of the sound hole and fireworks.
+// All of it is set in the Modo editor (FretboardParams).
 // Pure: the notes, the measures, the state and its clock, the cracks and where each piece of the neck is. Who decides
 // and what goes over the network: fretboard-store.ts. Rules: docs/mechanics/patio/fretboard.md.
+
+import { SCALES, type ScaleId } from './music'
+import { noWinEvent, normalizeWinEvent, winEventWith, type WinEvent } from './win-event'
 
 // ---------- the neck, in px of the element (its top left corner is 0, 0) ----------
 export const FRETBOARD_SIZE = { w: 520, h: 1096 }
@@ -20,33 +25,76 @@ export const stringX = (s: number) => NECK.l + 25 + s * 50
 export const fretY = (f: number) => NECK.nut - ROW / 2 + f * ROW
 export const fretWire = (f: number) => NECK.nut + f * ROW
 
+// ---------- what the Modo editor sets ----------
+/** What is written on each note: its degree in the key, its name or nothing. */
+export type FretboardLabel = 'degree' | 'name' | 'none'
+export type FretboardParams = {
+  rounds: number // how many degrees have to be found (never more than the scale has)
+  misses: number // wrong notes the neck takes; 0: it never breaks
+  missesIn: 'game' | 'round' // whether they add up through the game or start again each round
+  // the notes: the key (0: C), its scale and the last fret with notes
+  tonic: number; scale: ScaleId; frets: number; label: FretboardLabel
+  // the presentation, and the seconds from one note to the next
+  intro: boolean; introGap: number
+  // the glint round the notes to find, and the seconds without a press before the round's note comes again (0: never)
+  glint: boolean; again: number
+  // a round done: its notes played in a row, from the lowest to the highest, and the seconds from one to the next
+  replay: boolean; replayGap: number
+  clear: WinEvent // what else a round done does
+  win: WinEvent // what winning does
+}
+export const FRETBOARD_LIMITS = { rounds: [1, 7], misses: [0, 30], tonic: [0, 11], frets: [5, 13], introGap: [0.05, 0.6], again: [0, 30], replayGap: [0.1, 1] } as const
+export const FRETBOARD_LABELS: readonly FretboardLabel[] = ['degree', 'name', 'none']
+export const defaultFretboard = (): FretboardParams => ({
+  rounds: 7, misses: 10, missesIn: 'game', tonic: 5, scale: 'major', frets: 13, label: 'degree', intro: true, introGap: 0.13,
+  glint: true, again: 7, replay: true, replayGap: 0.28, clear: noWinEvent(), win: winEventWith(['key'], { height: 700 }),
+})
+export function normalizeFretboard(raw: unknown): FretboardParams {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, d = defaultFretboard()
+  const n = (k: keyof typeof FRETBOARD_LIMITS, per = 1) => typeof o[k] === 'number' && Number.isFinite(o[k]) ? Math.round(Math.max(FRETBOARD_LIMITS[k][0], Math.min(FRETBOARD_LIMITS[k][1], o[k] as number)) * per) / per : d[k]
+  const on = (k: 'intro' | 'glint' | 'replay') => typeof o[k] === 'boolean' ? o[k] as boolean : d[k]
+  return {
+    rounds: n('rounds'), misses: n('misses'), missesIn: o.missesIn === 'round' ? 'round' : 'game',
+    tonic: n('tonic'), scale: typeof o.scale === 'string' && Object.hasOwn(SCALES, o.scale) ? o.scale as ScaleId : d.scale, frets: n('frets'),
+    label: FRETBOARD_LABELS.includes(o.label as FretboardLabel) ? o.label as FretboardLabel : d.label,
+    intro: on('intro'), introGap: n('introGap', 100), glint: on('glint'), again: n('again'), replay: on('replay'), replayGap: n('replayGap', 100),
+    clear: normalizeWinEvent(o.clear, d.clear), win: normalizeWinEvent(o.win, d.win),
+  }
+}
+
 // ---------- the notes ----------
 export type BoardNote = { string: number; fret: number; midi: number; degree: number; group: number }
+/** The notes of a neck, in the order they are shown (block by block, and in each from the sixth string to the first),
+ *  and the places in it of each degree's (`same[degree]`). */
+export type Board = { notes: readonly BoardNote[]; same: Readonly<Record<number, readonly number[]>>; degrees: number }
 const OPEN = [40, 45, 50, 55, 59, 64] // E A D G B E, the sixth string first
-const TONIC = 5, MAJOR = [0, 2, 4, 5, 7, 9, 11], LAST = 13
 // the last fret of each block, and its colour (as in the reference: white, blue, green, orange, red, purple)
 const BLOCKS = [1, 3, 6, 8, 11, 13]
 export const BLOCK_COLORS = ['#fdf6e0', '#1d5bc4', '#248a3a', '#f28c1f', '#dc2430', '#64359f'] as const
-/** All of them in the order they are shown: block by block, and in each from the sixth string to the first. */
-export const BOARD_NOTES: readonly BoardNote[] = BLOCKS.flatMap((to, group) => OPEN.flatMap((open, string) => {
-  const out: BoardNote[] = []
-  for (let fret = group ? BLOCKS[group - 1] + 1 : 0; fret <= Math.min(to, LAST); fret++) {
-    const degree = MAJOR.indexOf((open + fret - TONIC) % 12)
-    if (degree >= 0) out.push({ string, fret, midi: open + fret, degree: degree + 1, group })
-  }
-  return out
-}))
-const ofDegree = (d: number) => BOARD_NOTES.flatMap((n, i) => n.degree === d ? [i] : [])
-export const SAME: Readonly<Record<number, readonly number[]>> = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map(d => [d, ofDegree(d)]))
-
-// ---------- what the Modo editor sets ----------
-export type FretboardParams = { rounds: number; misses: number }
-export const FRETBOARD_LIMITS = { rounds: [1, 7], misses: [1, 30] } as const
-export const defaultFretboard = (): FretboardParams => ({ rounds: 7, misses: 10 })
-export function normalizeFretboard(raw: unknown): FretboardParams {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, d = defaultFretboard()
-  const int = (k: keyof FretboardParams) => typeof o[k] === 'number' && Number.isFinite(o[k]) ? Math.round(Math.max(FRETBOARD_LIMITS[k][0], Math.min(FRETBOARD_LIMITS[k][1], o[k] as number))) : d[k]
-  return { rounds: int('rounds'), misses: int('misses') }
+const boards = new Map<string, Board>()
+export function boardOf(p: Pick<FretboardParams, 'tonic' | 'scale' | 'frets'>): Board {
+  const key = `${p.tonic}:${p.scale}:${p.frets}`, kept = boards.get(key)
+  if (kept) return kept
+  const { steps } = SCALES[p.scale]
+  const notes = BLOCKS.flatMap((to, group) => OPEN.flatMap((open, string) => {
+    const out: BoardNote[] = []
+    for (let fret = group ? BLOCKS[group - 1] + 1 : 0; fret <= Math.min(to, p.frets); fret++) {
+      const degree = steps.indexOf((open + fret - p.tonic + 12) % 12) + 1
+      if (degree) out.push({ string, fret, midi: open + fret, degree, group })
+    }
+    return out
+  }))
+  const same = Object.fromEntries(steps.map((_, d) => [d + 1, notes.flatMap((n, i) => n.degree === d + 1 ? [i] : [])]))
+  const board: Board = { notes, same, degrees: steps.length }
+  boards.set(key, board)
+  return board
+}
+export const roundsOf = (p: FretboardParams) => Math.min(p.rounds, boardOf(p).degrees)
+/** What a win plays: the key's chord up the neck, from the lowest tonic. */
+export function winChord(p: FretboardParams): number[] {
+  const { steps } = SCALES[p.scale], low = OPEN[0] + (p.tonic - OPEN[0] % 12 + 12) % 12
+  const chord = [0, steps.find(s => s === 3 || s === 4) ?? 4, steps.includes(7) ? 7 : 6]
+  return [0, 7, ...[12, 24].flatMap(o => chord.map(c => o + c)), 36].map(n => low + n).filter(n => n <= 79)
 }
 
 // ---------- the game ----------
@@ -63,6 +111,7 @@ export type FretboardState = {
   lit: Set<number>
   misses: number
   shown: number // notes that have appeared
+  replayed: number // notes of a round done that have been played in a row
   // looks: s since each note last sounded, since the last wrong one and since the glint began
   rang: Map<number, number>; missT: number; hintT: number
   quiet: number // s without a press in this round
@@ -70,90 +119,103 @@ export type FretboardState = {
 }
 export type FretboardEvent =
   | { kind: 'note'; i: number; vel: number } // a note sounds
-  | { kind: 'miss' } | { kind: 'clear' } | { kind: 'break' } | { kind: 'mend' } | { kind: 'win' } | { kind: 'key' }
+  | { kind: 'miss' } | { kind: 'clear' } | { kind: 'break' } | { kind: 'mend' } | { kind: 'win' } | { kind: 'prize' } // the game is won; what it gives comes out
 
 const LONG_AGO = 99
-export const newFretboard = (): FretboardState => ({ phase: 'idle', t: 0, order: [], round: 0, start: -1, lit: new Set(), misses: 0, shown: 0, rang: new Map(), missT: LONG_AGO, hintT: LONG_AGO, quiet: 0, away: 0 })
+export const newFretboard = (): FretboardState => ({ phase: 'idle', t: 0, order: [], round: 0, start: -1, lit: new Set(), misses: 0, shown: 0, replayed: 0, rang: new Map(), missT: LONG_AGO, hintT: LONG_AGO, quiet: 0, away: 0 })
 
-// the presentation: a note each STEP, a rest between two blocks
-const STEP = 0.13, REST = 0.6, SHOW_WAIT = 0.5
-export const showAt = (i: number) => SHOW_WAIT + i * STEP + BOARD_NOTES[i].group * REST
-const SHOW_END = showAt(BOARD_NOTES.length - 1) + 1.3
-export const CLEAR = { lit: 1, end: 1.6 }
+// the presentation: a note each introGap, a rest between two blocks
+const REST = 0.6, SHOW_WAIT = 0.5
+export const showAt = (p: FretboardParams, i: number) => SHOW_WAIT + i * p.introGap + boardOf(p).notes[i].group * REST
+// a round done: its notes all lit, then in a row, and then out
+const CLEAR = { lit: 1, wait: 0.7, rest: 0.8, off: 0.6 }
+/** The notes of the round, in the order a round done plays them (none: it does not). */
+export const replayOf = (s: FretboardState, p: FretboardParams): readonly number[] => {
+  const { notes, same } = boardOf(p)
+  return p.replay ? [...(same[degreeNow(s)] ?? [])].sort((a, b) => notes[a].midi - notes[b].midi || notes[a].string - notes[b].string) : []
+}
+export const replayAt = (p: FretboardParams, k: number) => CLEAR.wait + k * p.replayGap
+/** When the notes of a round done go off. */
+export const clearLit = (s: FretboardState, p: FretboardParams) => p.replay ? replayAt(p, Math.max(0, (boardOf(p).same[degreeNow(s)]?.length ?? 1) - 1)) + CLEAR.rest : CLEAR.lit
 export const MEND_TIME = 1.3
-/** How long the glint runs, and how long nobody plays before the note and its glint come again. */
-export const HINT_TIME = 1.9, HINT_AGAIN = 7
-const AWAY_TIME = 6, KEY_AT = 1.5
+/** How long the glint runs. */
+export const HINT_TIME = 1.9
+const AWAY_TIME = 6, PRIZE_AT = 1.5
 /** When the button shows, after the neck broke or the game was won. */
 const BUTTON_AT = { broken: 1.5, won: 3.2 }
 export const BUTTON = { w: 210, h: 52 }
 
 export const degreeNow = (s: FretboardState) => s.order[s.round] ?? 0
-export function shuffledDegrees(rand: () => number): number[] {
-  const d = [1, 2, 3, 4, 5, 6, 7]
+export function shuffledDegrees(count: number, rand: () => number): number[] {
+  const d = Array.from({ length: count }, (_, i) => i + 1)
   for (let i = d.length - 1; i > 0; i--) { const j = Math.min(i, Math.floor(rand() * (i + 1))); [d[i], d[j]] = [d[j], d[i]] }
   return d
 }
 export const enter = (s: FretboardState, phase: FretboardPhase) => { s.phase = phase; s.t = 0 }
 function ring(s: FretboardState, i: number, vel: number, out: FretboardEvent[]) { s.rang.set(i, 0); out.push({ kind: 'note', i, vel }) }
-function startRound(s: FretboardState, round: number, rand: () => number, out: FretboardEvent[]) {
+function startRound(s: FretboardState, p: FretboardParams, round: number, rand: () => number, out: FretboardEvent[]) {
   s.round = round; enter(s, 'play')
-  const same = SAME[degreeNow(s)]
+  if (p.missesIn === 'round' && s.misses) { s.misses = 0; s.missT = LONG_AGO; out.push({ kind: 'mend' }) }
+  const same = boardOf(p).same[degreeNow(s)]
   s.start = same[Math.min(same.length - 1, Math.floor(rand() * same.length))]
   s.lit = new Set([s.start]); s.hintT = 0; s.quiet = 0
   ring(s, s.start, 0.95, out)
 }
-function startGame(s: FretboardState, rand: () => number, out: FretboardEvent[]) {
-  s.order = shuffledDegrees(rand); s.misses = 0; s.missT = LONG_AGO; s.shown = BOARD_NOTES.length
-  startRound(s, 0, rand, out)
+function startGame(s: FretboardState, p: FretboardParams, rand: () => number, out: FretboardEvent[]) {
+  const board = boardOf(p)
+  s.order = shuffledDegrees(board.degrees, rand); s.misses = 0; s.missT = LONG_AGO; s.shown = board.notes.length
+  startRound(s, p, 0, rand, out)
 }
 
 /** One frame. near: somebody is by the guitar; decides: this browser says when a phase ends (not the one that follows
  *  the lobby's owner: it only runs the clock and shows the notes). */
 export function stepFretboard(s: FretboardState, p: FretboardParams, dt: number, near: boolean, decides: boolean, rand: () => number = Math.random): FretboardEvent[] {
-  const out: FretboardEvent[] = [], before = s.t
+  const out: FretboardEvent[] = [], before = s.t, { notes } = boardOf(p)
   s.t += dt; s.missT += dt; s.hintT += dt; s.quiet += dt
   s.rang.forEach((v, i) => { if (v > 4) s.rang.delete(i); else s.rang.set(i, v + dt) })
   s.away = near ? 0 : s.away + dt
   if (decides && s.away > AWAY_TIME && s.phase !== 'idle' && s.phase !== 'won') { Object.assign(s, newFretboard()); return out }
-  if (s.phase === 'idle') { if (near && decides) { enter(s, 'show'); s.shown = 0 } }
+  if (s.phase === 'idle') { if (near && decides) { if (p.intro) { enter(s, 'show'); s.shown = 0 } else startGame(s, p, rand, out) } }
   else if (s.phase === 'show') {
     // (a slow frame shows all that were due, and plays only the last)
     let last = -1
-    while (s.shown < BOARD_NOTES.length && s.t >= showAt(s.shown)) last = s.shown++
+    while (s.shown < notes.length && s.t >= showAt(p, s.shown)) last = s.shown++
     if (last >= 0) ring(s, last, 0.6, out)
-    if (decides && s.t >= SHOW_END) startGame(s, rand, out)
+    if (decides && s.t >= showAt(p, notes.length - 1) + 1.3) startGame(s, p, rand, out)
   } else if (s.phase === 'play') {
-    if (decides && s.quiet >= HINT_AGAIN) { s.quiet = 0; s.hintT = 0; ring(s, s.start, 0.8, out) }
+    if (decides && p.again && s.quiet >= p.again) { s.quiet = 0; s.hintT = 0; ring(s, s.start, 0.8, out) }
   } else if (s.phase === 'clear') {
-    if (decides && s.t >= CLEAR.end) {
-      if (s.round + 1 >= Math.min(p.rounds, s.order.length)) { enter(s, 'won'); s.round++; s.lit = new Set(); out.push({ kind: 'win' }) } else startRound(s, s.round + 1, rand, out)
+    // (played by itself in every browser, like the presentation)
+    const row = replayOf(s, p)
+    while (s.replayed < row.length && s.t >= replayAt(p, s.replayed)) ring(s, row[s.replayed++], 0.8, out)
+    if (decides && s.t >= clearLit(s, p) + CLEAR.off) {
+      if (s.round + 1 >= roundsOf(p)) { enter(s, 'won'); s.round++; s.lit = new Set(); out.push({ kind: 'win' }) } else startRound(s, p, s.round + 1, rand, out)
     }
-  } else if (s.phase === 'mend') { if (decides && s.t >= MEND_TIME) startGame(s, rand, out) }
-  else if (s.phase === 'won' && decides && before < KEY_AT && s.t >= KEY_AT) out.push({ kind: 'key' })
+  } else if (s.phase === 'mend') { if (decides && s.t >= MEND_TIME) startGame(s, p, rand, out) }
+  else if (s.phase === 'won' && decides && before < PRIZE_AT && s.t >= PRIZE_AT) out.push({ kind: 'prize' })
   return out
 }
 /** Somebody plays a note. */
 export function pressNote(s: FretboardState, p: FretboardParams, i: number): FretboardEvent[] {
-  const out: FretboardEvent[] = [], n = BOARD_NOTES[i]
+  const out: FretboardEvent[] = [], board = boardOf(p), n = board.notes[i]
   if (!n || !canPlay(s)) return out
   ring(s, i, 0.9, out)
   if (s.phase !== 'play') return out
   s.quiet = 0
   if (n.degree === degreeNow(s)) {
     s.lit.add(i)
-    if (s.lit.size === SAME[n.degree].length) { enter(s, 'clear'); out.push({ kind: 'clear' }) }
+    if (s.lit.size === board.same[n.degree].length) { enter(s, 'clear'); s.replayed = 0; out.push({ kind: 'clear' }) }
     return out
   }
-  s.misses++; s.missT = 0; s.hintT = 0
-  if (s.misses >= p.misses) { enter(s, 'broken'); s.lit = new Set(); out.push({ kind: 'break' }) } else out.push({ kind: 'miss' })
+  s.misses = Math.min(99, s.misses + 1); s.missT = 0; s.hintT = 0
+  if (p.misses && s.misses >= p.misses) { enter(s, 'broken'); s.lit = new Set(); out.push({ kind: 'break' }) } else out.push({ kind: 'miss' })
   return out
 }
 /** The button: the pieces go back, or, after a win, a new game. */
-export function pressButton(s: FretboardState, rand: () => number = Math.random): FretboardEvent[] {
+export function pressButton(s: FretboardState, p: FretboardParams, rand: () => number = Math.random): FretboardEvent[] {
   if (!buttonShown(s)) return []
   const out: FretboardEvent[] = []
-  if (s.phase === 'broken') { enter(s, 'mend'); out.push({ kind: 'mend' }) } else startGame(s, rand, out)
+  if (s.phase === 'broken') { enter(s, 'mend'); out.push({ kind: 'mend' }) } else startGame(s, p, rand, out)
   return out
 }
 export const canPlay = (s: FretboardState) => s.phase === 'play' || s.phase === 'clear' || s.phase === 'won'
@@ -162,11 +224,11 @@ export const buttonShown = (s: FretboardState) => (s.phase === 'broken' && s.t >
 export const buttonAt = (s: FretboardState) => ({ x: NECK.mid, y: s.phase === 'broken' ? 868 : HOLE.y })
 export const onButton = (s: FretboardState, x: number, y: number) => { const b = buttonAt(s); return buttonShown(s) && Math.abs(x - b.x) <= BUTTON.w / 2 && Math.abs(y - b.y) <= BUTTON.h / 2 }
 /** Whether a note shows as lit now. */
-export const isLit = (s: FretboardState, i: number) => s.lit.has(i) && (s.phase === 'play' || (s.phase === 'clear' && s.t < CLEAR.lit))
+export const isLit = (s: FretboardState, p: FretboardParams, i: number) => s.lit.has(i) && (s.phase === 'play' || (s.phase === 'clear' && s.t < clearLit(s, p)))
 /** The note nearest to a point, up to `reach` from it; -1: none. */
-export function noteAt(x: number, y: number, reach = 27): number {
+export function noteAt(p: FretboardParams, x: number, y: number, reach = 27): number {
   let best = -1, far = reach
-  BOARD_NOTES.forEach((n, i) => { const d = Math.hypot(x - stringX(n.string), y - fretY(n.fret)); if (d <= far) { far = d; best = i } })
+  boardOf(p).notes.forEach((n, i) => { const d = Math.hypot(x - stringX(n.string), y - fretY(n.fret)); if (d <= far) { far = d; best = i } })
   return best
 }
 

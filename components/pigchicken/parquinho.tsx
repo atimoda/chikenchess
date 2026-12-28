@@ -1266,7 +1266,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     // the Bolas de futebol and the Quadras' scoreboards (football-play.ts): online, the lobby's owner decides
     const footballPlay = bindFootballPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current })
     // the Braços do violão (fretboard-play.ts): online, the lobby's owner decides
-    fretboardPlay = bindFretboardPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current })
+    fretboardPlay = bindFretboardPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current, width: () => SCENE_W * worldScenes(settingsRef.current.screens) })
     // the Parquinho toys (playground-play.ts): swings, seesaws, slides and monkeybars
     const playgroundPlay = bindPlaygroundPlay({
       engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],

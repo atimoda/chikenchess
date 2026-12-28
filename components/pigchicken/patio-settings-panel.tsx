@@ -73,7 +73,7 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
   const height = patioHeight(layout.settings)
   const ground = patioGround(layout.settings)
   // each field's own reset: what a new empty Pátio gets (the game's defaults file, the code's values where it has none)
-  const base = { screens: DEFAULT_PATIO_SETTINGS.screens ?? DEFAULT_PARQUINHO.screens, height: patioHeight(DEFAULT_PATIO_SETTINGS), ground: patioGround(DEFAULT_PATIO_SETTINGS), inventory: patioInventoryLimit(DEFAULT_PATIO_SETTINGS), forces: patioNoteForces(DEFAULT_PATIO_SETTINGS), noteLoad: patioNoteLoad(DEFAULT_PATIO_SETTINGS), zoom: DEFAULT_PATIO_SETTINGS.zoom, fireflies: patioFireflies(DEFAULT_PATIO_SETTINGS) }
+  const base = { screens: DEFAULT_PATIO_SETTINGS.screens ?? DEFAULT_PARQUINHO.screens, height: patioHeight(DEFAULT_PATIO_SETTINGS), ground: patioGround(DEFAULT_PATIO_SETTINGS), inventory: patioInventoryLimit(DEFAULT_PATIO_SETTINGS), forces: patioNoteForces(DEFAULT_PATIO_SETTINGS), noteLoad: patioNoteLoad(DEFAULT_PATIO_SETTINGS), glow: patioItemGlow(DEFAULT_PATIO_SETTINGS), zoom: DEFAULT_PATIO_SETTINGS.zoom, fireflies: patioFireflies(DEFAULT_PATIO_SETTINGS) }
   // Reverter para o padrão: every field of this panel as a new empty Pátio gets it (the game's defaults file, the
   // code's values where it has none), so a Salvar no game right after it has nothing to write
   const revert = () => onChange({ ...layout, settings: patioSettingsAtDefault(layout.settings, base.screens) })
@@ -169,7 +169,7 @@ export function PatioSettingsPanel({ layout, screens, canEdit, onChange, onClose
             hint={t("Até onde a câmera afasta (ponto da esquerda) e aproxima (ponto da direita). Na ponta esquerda, Full Size: afasta até o Pátio todo caber na tela.")} />
           <div className="space-y-1.5">
             <PatioDualRange label={t("Brilho dos itens")} min={ITEM_GLOW.min} max={ITEM_GLOW.max} step={ITEM_GLOW.step} lo={glow.min} hi={glow.amount}
-              display={glowLabel} onChange={(min, amount) => setGlow({ min, amount })} onReset={() => setGlow({ min: 0, amount: 0 })}
+              display={glowLabel} onChange={(min, amount) => setGlow({ min, amount })} onReset={() => setGlow({ min: base.glow.min, amount: base.glow.amount })}
               hint={t("Uma coluna de luz sobre cada item caído no chão e um contorno aceso em volta dele, na cor do grupo do item. Ponto da direita: o brilho com o boneco em cima do item; ponto da esquerda: na distância do brilho e além. Valores baixos ficam bem suaves.")} />
             {glow.min < glow.amount && (
               <PatioRange label={t("Distância do brilho")} min={ITEM_GLOW_DISTANCE.min} max={ITEM_GLOW_DISTANCE.max} step={ITEM_GLOW_DISTANCE.step} value={glow.distance}

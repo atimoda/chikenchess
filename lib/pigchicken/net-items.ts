@@ -12,12 +12,12 @@ import { soulFromWho, soulWho, type NetSoulWho } from './net-souls'
 export type NetOwned = { i: ItemId; a: number; d: number; s?: number; c?: [number, NetSoulWho[]]; t?: number }
 // one item on the ground: [owner's id, what it is, x, y, 1 resting, s it cannot be taken yet, how fast it falls, the
 // house it lies in ('' outside; lib/pigchicken/house-rooms.ts), a bill of Piks in the air: its flutter (sideways
-// speed, s since it left, seed; lib/pigchicken/piks.ts)]
+// speed, s since it left, seed; lib/pigchicken/piks.ts), or how fast an item thrown aside goes sideways]
 export type NetFly = [number, number, number]
-export type NetItem = [number, NetOwned, number, number, number, number, number, string?, NetFly?]
+export type NetItem = [number, NetOwned, number, number, number, number, number, string?, (NetFly | number)?]
 // a drop handed to the owner: what, where, how fast it falls, s it cannot be taken, the house it falls in ('' outside),
-// a bill of Piks leaving a torn bag: its flutter
-export type NetDrop = [NetOwned, number, number, number, number, string?, NetFly?]
+// a bill of Piks leaving a torn bag: its flutter (an item thrown aside: its sideways speed)
+export type NetDrop = [NetOwned, number, number, number, number, string?, (NetFly | number)?]
 // the message: l (the owner's whole list), t (takes asked of the owner: the items' ids), g (the owner gives them: id
 // and what it is), n (the owner says no: they are gone), d (drops handed to the owner)
 export type NetItemsMsg = { l?: NetItem[]; t?: number[]; g?: [number, NetOwned][]; n?: number[]; d?: NetDrop[] }
@@ -32,6 +32,8 @@ const r1 = (v: number) => Math.round(v * 10) / 10
 const room = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.length <= 80 ? v : undefined)
 const flyOut = (f: BillFly): NetFly => [Math.round(f.vx), Math.round(f.t * 100) / 100, Math.round(f.seed * 100) / 100]
 const flyIn = (v: unknown): BillFly | undefined => (Array.isArray(v) && v.length === 3 && v.every(num) ? { vx: cap(v[0], -2000, 2000), t: cap(v[1], 0, 600), seed: cap(v[2], -100, 100) } : undefined)
+// the same place says how fast an item thrown aside goes
+const sideIn = (v: unknown): { vx?: number } => (num(v) && v ? { vx: cap(v, -2000, 2000) } : {})
 
 export function ownedOut(o: Owned): NetOwned {
   const out: NetOwned = { i: o.item, a: r1(o.ammo), d: r1(o.durability) }
@@ -60,8 +62,8 @@ export function ownedIn(v: unknown, items: Record<string, unknown>, nextId: () =
 export function exportItems(pickups: readonly Pickup[]): NetItem[] {
   return pickups.slice(0, NET_ITEMS_MAX).map(p => {
     const e: NetItem = [p.id, ownedOut(p.owned), Math.round(p.x), Math.round(p.y), p.resting ? 1 : 0, r1(p.noPick), p.resting ? 0 : Math.round(p.vy)]
-    if (p.room || p.fly) e.push(p.room ?? '')
-    if (p.fly) e.push(flyOut(p.fly))
+    if (p.room || p.fly || p.vx) e.push(p.room ?? '')
+    if (p.fly) e.push(flyOut(p.fly)); else if (p.vx) e.push(Math.round(p.vx))
     return e
   })
 }
@@ -69,15 +71,15 @@ export function exportItems(pickups: readonly Pickup[]): NetItem[] {
 /** a drop as it goes to the owner */
 export function dropOut(p: Pickup): NetDrop {
   const d: NetDrop = [ownedOut(p.owned), Math.round(p.x), Math.round(p.y), Math.round(p.vy), r1(p.noPick)]
-  if (p.room || p.fly) d.push(p.room ?? '')
-  if (p.fly) d.push(flyOut(p.fly))
+  if (p.room || p.fly || p.vx) d.push(p.room ?? '')
+  if (p.fly) d.push(flyOut(p.fly)); else if (p.vx) d.push(Math.round(p.vx))
   return d
 }
 
 /** a key that changes when anything the others see changes */
 export const itemsKey = (l: readonly NetItem[]) => JSON.stringify(l)
 
-export type NetItemIn = { id: number; raw: NetOwned; key: string; x: number; y: number; vy: number; resting: boolean; noPick: number; room?: string; fly?: BillFly }
+export type NetItemIn = { id: number; raw: NetOwned; key: string; x: number; y: number; vy: number; resting: boolean; noPick: number; room?: string; fly?: BillFly; vx?: number }
 /** the owner's list as it arrived: the items whose shape is right (what each one is is read only when it changes) */
 export function cleanItems(v: unknown, items: Record<string, unknown>): NetItemIn[] {
   if (!Array.isArray(v)) return []
@@ -86,12 +88,12 @@ export function cleanItems(v: unknown, items: Record<string, unknown>): NetItemI
     if (!Array.isArray(e) || e.length < 6 || !num(e[0]) || !num(e[2]) || !num(e[3]) || Math.abs(e[2]) > LIMIT || Math.abs(e[3]) > LIMIT) continue
     const o = e[1] as NetOwned | null
     if (!o || typeof o !== 'object' || typeof o.i !== 'string' || !(o.i in items)) continue
-    out.push({ id: e[0], raw: o, key: JSON.stringify(o), x: e[2], y: e[3], vy: num(e[6]) ? cap(e[6], -3000, 3000) : 0, resting: !!e[4], noPick: num(e[5]) ? cap(e[5], 0, 5) : 0, room: room(e[7]), ...(!e[4] && isPiks(o.i) && flyIn(e[8]) ? { fly: flyIn(e[8]) } : {}) })
+    out.push({ id: e[0], raw: o, key: JSON.stringify(o), x: e[2], y: e[3], vy: num(e[6]) ? cap(e[6], -3000, 3000) : 0, resting: !!e[4], noPick: num(e[5]) ? cap(e[5], 0, 5) : 0, room: room(e[7]), ...(!e[4] && isPiks(o.i) && flyIn(e[8]) ? { fly: flyIn(e[8]) } : !e[4] ? sideIn(e[8]) : {}) })
   }
   return out
 }
 
-export type NetDropIn = { owned: Owned; x: number; y: number; vy: number; noPick: number; room?: string; fly?: BillFly }
+export type NetDropIn = { owned: Owned; x: number; y: number; vy: number; noPick: number; room?: string; fly?: BillFly; vx?: number }
 export function cleanDrops(v: unknown, items: Record<string, unknown>, nextId: () => number): NetDropIn[] {
   if (!Array.isArray(v)) return []
   const out: NetDropIn[] = []
@@ -99,7 +101,7 @@ export function cleanDrops(v: unknown, items: Record<string, unknown>, nextId: (
     if (!Array.isArray(e) || e.length < 5 || ![e[1], e[2], e[3], e[4]].every(num) || Math.abs(e[1]) > LIMIT || Math.abs(e[2]) > LIMIT) continue
     const owned = ownedIn(e[0], items, nextId)
     const fly = isPiks(owned?.item as ItemId) ? flyIn(e[6]) : undefined
-    if (owned) out.push({ owned, x: e[1], y: e[2], vy: cap(e[3], -3000, 3000), noPick: cap(e[4], 0, 5), room: room(e[5]), ...(fly ? { fly } : {}) })
+    if (owned) out.push({ owned, x: e[1], y: e[2], vy: cap(e[3], -3000, 3000), noPick: cap(e[4], 0, 5), room: room(e[5]), ...(fly ? { fly } : sideIn(e[6])) })
   }
   return out
 }
@@ -129,6 +131,7 @@ export function importItems(pickups: Pickup[], list: readonly NetItemIn[], hidde
     if (e.room) p.room = e.room; else delete p.room
     // a bill in the air flutters here as it does there
     if (e.fly) p.fly = e.fly; else delete p.fly
+    if (e.vx) p.vx = e.vx; else delete p.vx
     next.push(p)
   }
   pickups.splice(0, pickups.length, ...next)

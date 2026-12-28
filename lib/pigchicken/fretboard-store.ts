@@ -5,7 +5,7 @@
 // about once a second (the game server's "share" message, lib/pigchicken/net-world-sync.ts, key `gt`), with the notes
 // that sounded since. The other browsers tell the owner what their players play; a note of theirs sounds there at once.
 import {
-  BOARD_NOTES, FRETBOARD_PHASES, FRETBOARD_SIZE, canPlay, newFretboard, pressButton, pressNote, showAt, stepFretboard,
+  FRETBOARD_PHASES, FRETBOARD_SIZE, boardOf, canPlay, newFretboard, pressButton, pressNote, replayAt, replayOf, showAt, stepFretboard,
   type FretboardEvent, type FretboardParams, type FretboardState,
 } from './fretboard'
 
@@ -33,12 +33,15 @@ export function setFretboardRole(next: FretboardRole) { if (next !== role) { rol
 export const fretboardsSeen = (): readonly FretboardSeen[] => boards
 /** In the Modo editor the neck waits, with its notes to be seen. */
 export const fretboardsEdited = () => editing
+/** Whether this browser hands out what a win gives (one of them does). */
+export const fretboardGives = () => role !== 'follower'
 export const takeFretboardNews = () => { const n = news; news = []; return n }
 
-// an event as a number: a note's place in BOARD_NOTES, or one of these
-const CODES: Partial<Record<FretboardEvent['kind'], number>> = { miss: -1, clear: -2, break: -3, mend: -4, win: -5 }
-const eventOf = (code: number): FretboardEvent | null => {
-  if (code >= 0) return BOARD_NOTES[code] ? { kind: 'note', i: code, vel: 0.9 } : null
+// an event as a number: a note's place in its board, or one of these
+const CODES: Partial<Record<FretboardEvent['kind'], number>> = { miss: -1, clear: -2, break: -3, mend: -4, win: -5, prize: -6 }
+const LAST_CODE = -6
+const eventOf = (b: FretboardSeen, code: number): FretboardEvent | null => {
+  if (code >= 0) return boardOf(b.params).notes[code] ? { kind: 'note', i: code, vel: 0.9 } : null
   const kind = (Object.keys(CODES) as (keyof typeof CODES)[]).find(k => CODES[k] === code)
   return kind ? { kind } as FretboardEvent : null
 }
@@ -53,10 +56,10 @@ function tell(b: FretboardSeen, events: readonly FretboardEvent[], net = true) {
   }
 }
 
-/** A player of this browser plays a note (its place in BOARD_NOTES). */
+/** A player of this browser plays a note (its place in the board). */
 export function playFretboard(id: string, i: number) {
   const b = boards.find(o => o.id === id)
-  if (!b || !canPlay(b.state) || !BOARD_NOTES[i]) return
+  if (!b || !canPlay(b.state) || !boardOf(b.params).notes[i]) return
   if (role !== 'follower') { tell(b, pressNote(b.state, b.params, i)); return }
   b.state.rang.set(i, 0); news.push({ at: b, event: { kind: 'note', i, vel: 0.9 } })
   played.push([id, i]); sounded.push(`${id}:${i}`)
@@ -66,7 +69,7 @@ export function playFretboard(id: string, i: number) {
 export function pushFretboardButton(id: string) {
   const b = boards.find(o => o.id === id)
   if (!b) return
-  if (role === 'follower') played.push([id, -1]); else tell(b, pressButton(b.state))
+  if (role === 'follower') played.push([id, -1]); else tell(b, pressButton(b.state, b.params))
 }
 
 /** How far from the guitar a player still counts as by it. */
@@ -80,8 +83,8 @@ export function stepFretboards(dt: number, bodies: readonly { x: number; y: numb
     if (inEditor) { if (b.state.phase !== 'idle') { b.state = newFretboard(); dirty = true } continue }
     const phase = b.state.phase
     const events = stepFretboard(b.state, b.params, dt, bodies.some(p => nearFretboard(b, p)), role !== 'follower')
-    // (the presentation runs by itself in every browser)
-    tell(b, events, b.state.phase !== 'show')
+    // (the presentation and the notes of a round done run by themselves in every browser)
+    tell(b, events, b.state.phase !== 'show' && b.state.phase !== 'clear')
     if (b.state.phase !== phase) dirty = true
   }
 }
@@ -114,32 +117,35 @@ export function receiveFretboardNet(raw: unknown, fromOwner: boolean) {
   if (role === 'local' || !m || typeof m !== 'object' || (role === 'follower' && !fromOwner)) return
   if (role === 'owner') {
     if (Array.isArray(m.p)) for (const e of m.p.slice(0, NET_PLAYED)) {
-      if (!Array.isArray(e) || typeof e[0] !== 'string' || !whole(e[1], BOARD_NOTES.length - 1, -1)) continue
+      if (!Array.isArray(e) || typeof e[0] !== 'string' || !whole(e[1], 99, -1)) continue
       if (e[1] < 0) pushFretboardButton(e[0]); else playFretboard(e[0], e[1])
     }
     return
   }
   if (Array.isArray(m.b)) for (const e of m.b.slice(0, NET_BOARDS)) {
     if (!Array.isArray(e)) continue
-    const [id, phase, t, round, start, misses, order, lit, events] = e, b = boards.find(o => o.id === id), last = BOARD_NOTES.length - 1
-    if (!b || !whole(phase, FRETBOARD_PHASES.length - 1) || typeof t !== 'number' || !Number.isFinite(t) || !whole(round, 7) || !whole(start, last, -1)
-      || !whole(misses, 99) || !list(order, 7, 7, 1) || !list(lit, last + 1, last) || !list(events, NET_EVENTS, last, -5)) continue
+    const [id, phase, t, round, start, misses, order, lit, events] = e, b = boards.find(o => o.id === id)
+    if (!b) continue
+    const { notes } = boardOf(b.params), last = notes.length - 1
+    if (!whole(phase, FRETBOARD_PHASES.length - 1) || typeof t !== 'number' || !Number.isFinite(t) || !whole(round, 7) || !whole(start, last, -1)
+      || !whole(misses, 99) || !list(order, 7, 7, 1) || !list(lit, last + 1, last) || !list(events, NET_EVENTS, last, LAST_CODE)) continue
     const s = b.state, next = FRETBOARD_PHASES[phase], fresh = next !== s.phase || round !== s.round
     if (fresh) {
       if (next === 'idle') Object.assign(s, newFretboard())
       // (who arrives in the middle does not hear again what was already shown)
-      if (next === 'show') s.shown = s.phase === 'idle' && t < 1 ? 0 : BOARD_NOTES.findIndex((_, i) => showAt(i) > t)
-      if (next === 'show' && s.shown < 0) s.shown = BOARD_NOTES.length
+      if (next === 'show') s.shown = s.phase === 'idle' && t < 1 ? 0 : notes.findIndex((_, i) => showAt(b.params, i) > t)
+      if (next === 'show' && s.shown < 0) s.shown = notes.length
       s.phase = next
     }
     if (fresh || Math.abs(s.t - t) > 0.4) s.t = Math.max(0, t)
-    if (next !== 'idle' && next !== 'show') s.shown = BOARD_NOTES.length
+    if (next !== 'idle' && next !== 'show') s.shown = notes.length
     if (misses > s.misses) s.missT = 0
     if ((fresh && next === 'play') || misses > s.misses) s.hintT = 0
     s.round = round; s.start = start; s.misses = misses; s.order = order.slice()
     s.lit = new Set(lit)
+    if (fresh && next === 'clear') s.replayed = t < 1 ? 0 : replayOf(s, b.params).filter((_, k) => replayAt(b.params, k) <= t).length
     for (const code of events) {
-      const event = eventOf(code)
+      const event = eventOf(b, code)
       if (!event) continue
       if (event.kind === 'note') {
         const mine = sounded.indexOf(`${b.id}:${event.i}`)
