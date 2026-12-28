@@ -89,7 +89,7 @@ export function bindStance(b: MoveBinds, jumpFor: number, all = false): Stance {
 // (pick: the Dedilhado; tuning: the Afinação of an instrument on the Violão scale, lib/pigchicken/guitar.ts)
 // (the last ones are the Synth's: lib/pigchicken/hand-synth.ts; only an instrument with that voice lists them)
 // (int2 … int4: the interval of each note over the aim's, noteFan: the angle between them, lib/pigchicken/chord-intervals.ts)
-export const STANCE_PARAMS = ['pellets', 'int2', 'int3', 'int4', 'noteFan', 'strum', 'pick', 'chordType', 'tuning', 'rate', 'noteLen', 'octave', 'arpBeat', 'ringNotes', 'vibratoDepth', 'vibratoRate', 'tremolo', 'speed', 'damage', 'stun', 'recoilPush', 'chromatic', ...SYNTH_KEYS] as const
+export const STANCE_PARAMS = ['pellets', 'int2', 'int3', 'int4', 'noteFan', 'strum', 'pick', 'chordType', 'slapPop', 'tuning', 'rate', 'noteLen', 'octave', 'arpBeat', 'ringNotes', 'vibratoDepth', 'vibratoRate', 'tremolo', 'speed', 'damage', 'stun', 'recoilPush', 'chromatic', ...SYNTH_KEYS] as const
 export type StanceParam = (typeof STANCE_PARAMS)[number]
 export const isStanceParam = (v: unknown): v is StanceParam => typeof v === 'string' && (STANCE_PARAMS as readonly string[]).includes(v)
 // the names that differ from the Itens panel's when the item is an instrument

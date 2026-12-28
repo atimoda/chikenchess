@@ -272,6 +272,8 @@ export type ItemDef = {
   // Acorde (lib/pigchicken/guitar-ring.ts, CHORD_TYPES): the chord the Violão horizontal plays on the fret aimed at; a
   // stance may change it
   chordType: number
+  // Slap e pop (0 or 1, so a stance can change it), on the voice of the Baixo elétrico: lib/pigchicken/bass-field.ts STRIKES
+  slapPop: number
   // Dedilhado (beats of the song; 0 = off): with more than one note at once, they are picked one after the other
   // this far apart instead of strummed (the item's Rasgueado), each one leaving the instrument as it sounds; Correr
   // held picks them twice as fast
@@ -487,7 +489,7 @@ export const TRAIL_CREAM = '#fff4dc'
 // defaults that keep weapons out of the music block
 const NO_MUSIC = {
   peckPull: 38, instrument: false, voice: 'flute' as VoiceId, pitchSet: 'chord' as PitchSet, octave: 0, span: 2, arp: 'off' as Arp, arpBeat: 4, noteLen: 0.25, wave: 6,
-  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, chordType: CHORD.key, strum: 0.018, noteFan: 0, fieldSize: 0, fieldPush: 900, fieldOn: 0, int2: 0, int3: 0, int4: 0, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, softStart: true, softTime: 0.6, beamTime: 0.6, breath: 0, airVol: NOTE_AIR, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, slideSnap: 60, tongue: 12, valve1: 0, valve2: 0, slideBb: false, plunger: false, chromatic: 1, scaleMarks: true, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
+  aimAssist: 0, quantize: true, quantWindow: 60, beatBonus: 1.5, beam: false, stun: 0, chordType: CHORD.key, strum: 0.018, noteFan: 0, fieldSize: 0, fieldPush: 900, fieldOn: 0, slapPop: 0, int2: 0, int3: 0, int4: 0, drone: false, strumRoll: false, ringNotes: 0, gliss: false, sustain: false, legato: false, softStart: true, softTime: 0.6, beamTime: 0.6, breath: 0, airVol: NOTE_AIR, slideMax: SUSTAIN_BEND, circular: false, toot: 0, transpose: 0, tonicOnly: false, outTune: 0, slideSnap: 60, tongue: 12, valve1: 0, valve2: 0, slideBb: false, plunger: false, chromatic: 1, scaleMarks: true, tuning: 0, pick: 0, ...SYNTH_DEFAULT, tremolo: 0, tremoloRange: 0.5, tremoloAxis: 'turn' as TremoloAxis, handDelay: 0.125, vibratoDepth: 0, vibratoRate: 5.5, vibratoDelay: 0.15, volMin: 1, volMax: 1, stances: defaultStances(), fretless: false, scales: ['primary'] as InstrumentScaleId[], spiralDescending: false,
   hangRows: 1, hangNotes: 8, hangNotes2: 7, registerBands: 2, registerJump: 12, registerJump2: 12,
   consumable: false, cageSouls: 0, consumeKind: 'food' as const, effectTime: 0, effectSpeed: 1, effectAccel: 1, effectCurve: 'linear' as AccelCurve, effectRamp: 0.5, effectLook: 'none' as EffectLook,
   pivotAt: 'shoulder' as PivotPart, pivotX: 0, pivotY: 0, handOn: false, handX: 0, handY: 0, backOn: false, backX: 0, backY: 0, swapHands: false, grip2On: false, grip2X: 0, grip2Y: 0, classPoints: {}, wingFlip: false, archery: false, drawLen: 30,
@@ -860,8 +862,8 @@ const GUITAR: ItemDef = {
 const GUITAR_NECK_KEYS = ['scales', 'stances', 'pellets', 'arp', 'pitchSet', 'volMin', 'volMax'] as const
 // Cordas graves → pump: the electric bass on the Violão's two necks, with four strings an octave down (E1 A1 D2 G2).
 // Each note is a big slow one with a Campo de força (lib/pigchicken/bass-field.ts): it pushes the notes it passes near
-// the way it flies. Jumping and flying it plays octaves, gliding a wide vibrato; on the horizontal neck the stance's
-// chord comes one note a crotchet, a walking bass
+// the way it flies. Jumping and flying it plays octaves, gliding a wide vibrato, crouched slap and pop (`slapPop`);
+// on the horizontal neck the stance's chord comes one note a crotchet, a walking bass
 const EBASS_OCTAVES = { pellets: 2, int2: 7, noteFan: 14, strum: 0 }
 const EBASS: ItemDef = {
   ...GUITAR, id: 'ebass', name: msg("Baixo elétrico"), family: msg("Cordas graves"),
@@ -870,7 +872,7 @@ const EBASS: ItemDef = {
   fieldSize: 40,
   stances: defaultStances({
     run: { chordType: CHORD.seven }, brood: { chordType: CHORD.majorSeven },
-    crouch: { chordType: CHORD.minor }, crouchWalk: { chordType: CHORD.minorSeven }, crouchRun: { chordType: CHORD.minor },
+    crouch: { slapPop: 1, chordType: CHORD.minor }, crouchWalk: { slapPop: 1, chordType: CHORD.minorSeven }, crouchRun: { slapPop: 1, chordType: CHORD.minor },
     glide: { ...WIDE_SWAY, chordType: CHORD.majorSeven }, jump: { ...EBASS_OCTAVES, chordType: CHORD.major }, fly: { ...EBASS_OCTAVES, chordType: CHORD.minorSeven },
     slide: { chordType: CHORD.dim },
   }),
@@ -1357,7 +1359,7 @@ export const ITEM_IDS: ItemId[] = [...SPORTS_IDS, ...WEAPON_IDS, ...INSTRUMENT_I
 // the multiplier of the effect's speed-up curve (1 = linear)
 export const curvePower = (c: AccelCurve) => ACCEL_CURVES.find(o => o.value === c)?.power ?? 1
 // the voices an instrument can use (checked when loading)
-const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, ebass: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, tubaC: true, tubaEb: true, cimbasso: true, trombone: true, bassTrombone: true, vuvuzela: true, bassoon: true, oboe: true, clarinet: true, harmonica: true, didgeridoo: true, didgeToot: true, harpejji: true, handSynth: true, pedalHarp: true, kit: true, grandPiano: true, harpsichord: true }
+const VOICE_IDS: Record<string, true> = { flute: true, sax: true, trumpet: true, guitar: true, ebass: true, ebassSlap: true, ebassPop: true, violin: true, keys: true, harp: true, bells: true, chip: true, hum: true, bird: true, hang: true, handpan: true, hangSteel: true, nativeFlute: true, marimbula: true, horn: true, balalaika: true, tubaC: true, tubaEb: true, cimbasso: true, trombone: true, bassTrombone: true, vuvuzela: true, bassoon: true, oboe: true, clarinet: true, harmonica: true, didgeridoo: true, didgeToot: true, harpejji: true, handSynth: true, pedalHarp: true, kit: true, grandPiano: true, harpsichord: true }
 // the Slide (the arpeggiator's straight line): the note is held in a beam of light that follows the aim with no frets
 export const bowed = (d: ItemDef) => d.instrument && d.arp === 'slide'
 // the violin's bow in the wing: only while it plays the Slide
@@ -1593,6 +1595,7 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'slideMax', label: msg("Slide máximo"), min: 0, max: 3, step: 0.25, unit: msg("semitons"), group: msg("Música"), hint: msg("Nota sustentada no clique: levar a mira para fora ou para dentro da célula sobe ou desce a nota até isto; 0 = sem slide") },
   { key: 'softTime', label: msg("Início suave: duração"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Música"), hint: msg("Quanto a nota leva para entrar com a mira junto do boneco; diminui conforme a mira começa mais longe, até entrar com força total no fim da célula") },
   { key: 'beamTime', label: msg("Saída do feixe"), min: 0, max: 2, step: 0.05, unit: 's', group: msg("Música"), hint: msg("Quanto o feixe do Slide leva para ir do boneco até o fim com o início mais suave; com o início mais brusco, um quarto disso. 0 = instantâneo") },
+  { key: 'slapPop', label: msg("Slap e pop"), min: 0, max: 1, step: 1, group: msg("Música"), hint: msg("Som do Baixo elétrico: as cordas graves são batidas com o polegar (slap), num campo curto, largo e forte; as duas mais agudas são puxadas (pop), uma oitava acima, num campo que joga para cima. Num acorde, a nota mais grave é slap e as outras, pop") },
   { key: 'chromatic', label: msg("Notas cromáticas"), min: 0, max: 1, step: 1, group: msg("Música"), hint: msg("Ligado: o instrumento toca todas as notas que a escala dele tem. Desligado: uma nota fora da escala da zona toca a nota da escala mais próxima. Pode mudar por estado em Dinâmica pelo estado") },
   { key: 'outTune', label: msg("Desafinação de fábrica"), min: 0, max: 100, step: 1, unit: 'cents', group: msg("Música"), hint: msg("Cada um deste item nasce desafinado até isto, para cima ou para baixo, e fica assim; vários juntos batem como num estádio. 0 = afinado") },
   { key: 'breath', label: msg("Fôlego"), min: 0, max: 40, step: 0.5, unit: 's', group: msg("Música"), hint: msg("Nota sustentada no clique: o pente vira segundos de sopro, e Fortississimo gasta o dobro de Mezzo-piano. Sem ar a nota morre e ela respira; 0 = desligado") },
@@ -1810,6 +1813,11 @@ function applySavedItem(out: Record<ItemId, ItemDef>, id: ItemId, s: any, v: num
       const own = CODE_ITEMS.guitar.stances[st].set.find(e => e.key === 'chordType'), rule = out.guitar.stances[st]
       if (own && !rule.set.some(e => e.key === 'chordType')) rule.set = withStanceSet(rule.set, 'chordType', own.value)
     }
+  }
+  // saved before the Slap e pop: the stances that play it in the code do
+  if (id === 'ebass' && typeof s.slapPop !== 'number') for (const st of STANCES) {
+    const own = CODE_ITEMS.ebass.stances[st].set.find(e => e.key === 'slapPop'), rule = out.ebass.stances[st]
+    if (own && !rule.set.some(e => e.key === 'slapPop')) rule.set = withStanceSet(rule.set, 'slapPop', own.value)
   }
   // saved with the chords the stances first had (27/12), none of them changed: they take today's
   if (id === 'guitar' || id === 'ebass') {

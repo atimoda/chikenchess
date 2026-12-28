@@ -16,6 +16,7 @@ export const stanceParamLabel = (k: StanceParam) => STANCE_PARAM_LABELS[k] ?? (k
 export function stanceValueLabel(k: StanceParam, v: number, t: Label): string {
   if (isIntervalKey(k)) return intervalName(v, t)
   if (k === 'chromatic') return v > 0 ? t('ligadas') : t('desligadas')
+  if (k === 'slapPop') return v > 0 ? t('ligado') : t('desligado')
   if (k === 'chordType') return t(chordTypeAt(v).label)
   if (k === 'tuning') return tuningName(v, t)
   if (k === 'pick') return v > 0 ? pickName(v, t).toLowerCase() : t('desligado')

@@ -19,14 +19,34 @@ import { LEGATO_FADE } from './sustain-note'
 
 // each voice's recordings and their level on the bus
 type StringBank = { notes: readonly NylonNote[]; file: (n: NylonNote) => string; level: number }
+const BASS: StringBank = { notes: BASS_NOTES, file: bassFile, level: 1.1 }
 const BANKS: Partial<Record<VoiceId, StringBank>> = {
   guitar: { notes: NYLON_NOTES, file: nylonFile, level: 0.7 },
   harpejji: { notes: TAP_NOTES, file: tapFile, level: 1.1 },
-  ebass: { notes: BASS_NOTES, file: bassFile, level: 1.1 },
+  ebass: BASS, ebassSlap: BASS, ebassPop: BASS,
   harpsichord: { notes: HARPSICHORD_NOTES, file: harpsichordFile, level: 0.8 },
 }
 // how long a note takes to be muted, and how far into the recording a tied note comes in (past the pluck)
 const MUTE = 0.08, TIED_AT = 0.12
+// Slap e pop, over the same recordings: the string hitting the frets (a snap of noise round `snap` Hz, `loud`, `for` s
+// long), a brighter note (`bright` dB over 1.4 kHz) that falls fast to `left` of its loudness; the pop with less of the bottom
+type Snap = { snap: number; loud: number; for: number; bright: number; left: number; low: number }
+const SNAPS: Partial<Record<VoiceId, Snap>> = {
+  ebassSlap: { snap: 1900, loud: 0.5, for: 0.03, bright: 9, left: 0.4, low: 20 },
+  ebassPop: { snap: 3400, loud: 0.6, for: 0.018, bright: 11, left: 0.3, low: 130 },
+}
+// n: the snap's noise (none on a tied note)
+function snapOn(a: AudioContext, n: AudioBufferSourceNode | null, s: Snap, from: AudioNode, to: AudioNode, t: number) {
+  const shelf = a.createBiquadFilter(); shelf.type = 'highshelf'; shelf.frequency.value = 1400; shelf.gain.value = s.bright
+  const hp = a.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = s.low
+  const body = a.createGain(); body.gain.setValueAtTime(1, t); body.gain.setTargetAtTime(s.left, t + 0.04, 0.1)
+  from.connect(shelf); shelf.connect(hp); hp.connect(body); body.connect(to)
+  if (!n) return
+  const bp = a.createBiquadFilter(), g = a.createGain()
+  bp.type = 'bandpass'; bp.frequency.value = s.snap; bp.Q.value = 0.9
+  g.gain.setValueAtTime(s.loud, t); g.gain.exponentialRampToValueAtTime(0.0001, t + s.for * 2.5)
+  n.connect(bp); bp.connect(g); g.connect(to); n.start(t); n.stop(t + s.for * 3)
+}
 type Loaded = { buffer: AudioBuffer; shift: number }
 const buffers = new Map<string, Loaded | 'loading' | 'failed'>()
 const asked = new Set<StringBank>()
@@ -78,7 +98,10 @@ export function playStringSample(voice: VoiceId, midi: number, opts: { at?: numb
   const g = a.createGain(), level = a.createGain(), peak = bank.level * (0.3 + 0.7 * vel)
   const fade = opts.legato ? Math.max(LEGATO_FADE, opts.fade ?? 0) : opts.fade ?? 0
   if (fade > 0) { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + fade) } else g.gain.setValueAtTime(peak, t)
-  src.connect(lp); lp.connect(g); g.connect(level); level.connect(bus)
+  const snap = SNAPS[voice]
+  src.connect(lp)
+  if (snap) snapOn(a, opts.legato ? null : b.noise(), snap, lp, g, t); else lp.connect(g)
+  g.connect(level); level.connect(bus)
   const held = !!opts.sustain && opts.dur === undefined
   // (the recording's own length at this pitch: it rings out by itself)
   const offset = opts.legato ? got.shift + TIED_AT : 0

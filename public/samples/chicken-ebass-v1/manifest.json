@@ -1,5 +1,5 @@
 {
-  "source": "Finger Bass YR, FreePats (E1 to D♯2); Big Little Bass, Karoryfer (C3 to G3)",
+  "source": "Finger Bass YR, FreePats (E1 to D♯2); Big Little Bass, Karoryfer (C3 to F♯4)",
   "repositories": [
     [
       "freepats/electric-bass-YR",
@@ -250,6 +250,138 @@
       "source": "Samples/big_little_pluck_g4_f_rr1.wav",
       "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_g4_f_rr1.wav",
       "source_sha256": "ac57427a1b5f4aba9c781a503633cae14e8b88fe0d978355fe26b13c9af42721",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-56",
+      "midi": 56,
+      "cents": 4.0,
+      "seconds": 2.29,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_ab4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_ab4_f_rr1.wav",
+      "source_sha256": "d8caea9f366a34fbdaa85bbdd38b8348b70117c1caed2e911d9a318158e719cc",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-57",
+      "midi": 57,
+      "cents": 6.9,
+      "seconds": 4.11,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_a4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_a4_f_rr1.wav",
+      "source_sha256": "4f16e1617b8c2a0061a4f798f3c5c89a9e196dfd37a769c418bd45d395251e2d",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-58",
+      "midi": 58,
+      "cents": 8.1,
+      "seconds": 3.67,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_bb4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_bb4_f_rr1.wav",
+      "source_sha256": "c330bae586a42582204bc2e5db09c9a6ba8b93c724667c2e1074be4ab93a43b7",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-59",
+      "midi": 59,
+      "cents": 8.4,
+      "seconds": 3.31,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_b4_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_b4_f_rr1.wav",
+      "source_sha256": "c486541faeada3246955800609b51af5c0e4f736ef90c2d70ae302a59baf6237",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-60",
+      "midi": 60,
+      "cents": 3.5,
+      "seconds": 3.52,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_c5_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_c5_f_rr1.wav",
+      "source_sha256": "8bd7d9dc2ccd780cc26d5930472fcfa867b628117649ca03fb9e2e85e3292401",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-61",
+      "midi": 61,
+      "cents": 2.0,
+      "seconds": 3.58,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_db5_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_db5_f_rr1.wav",
+      "source_sha256": "1f7acc77004b8356903192794a9652acb133d2a66c88daf3276074fd135b14e6",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-62",
+      "midi": 62,
+      "cents": 4.1,
+      "seconds": 2.94,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_d5_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_d5_f_rr1.wav",
+      "source_sha256": "7a5320654481a4a874c8505943b0e1b137a99464ef6d5979dd98e309fe9ba6a1",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-63",
+      "midi": 63,
+      "cents": 1.8,
+      "seconds": 2.8,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_eb5_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_eb5_f_rr1.wav",
+      "source_sha256": "a4ef5d932cf9cbf5b2b30557a8fb492aa1520c2ed69bd30795c248ae941d6147",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-64",
+      "midi": 64,
+      "cents": -0.1,
+      "seconds": 2.53,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_e5_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_e5_f_rr1.wav",
+      "source_sha256": "2ff5edc0ffd7ae6971274d0c91936cfb905d175497d411b05e575fc0a3fbf5c3",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-65",
+      "midi": 65,
+      "cents": 2.0,
+      "seconds": 2.43,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_f5_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_f5_f_rr1.wav",
+      "source_sha256": "772c24cb326ceb835ada6d9bc00379dd9f6492bc920eaf2858f35e0766d7a510",
+      "license": "CC0-1.0"
+    },
+    {
+      "file": "ebass-66",
+      "midi": 66,
+      "cents": -0.7,
+      "seconds": 2.27,
+      "level": 0.2,
+      "onset": 0.003,
+      "source": "Samples/big_little_pluck_gb5_f_rr1.wav",
+      "url": "https://raw.githubusercontent.com/sfzinstruments/karoryfer.big-little-bass/4e92bdf54dcd2d6cfad968cc90542d5461c9b9fc/Samples/big_little_pluck_gb5_f_rr1.wav",
+      "source_sha256": "b40b41b9be6a8dd0979b29d578f2cf14bb8afe3c53774b9af74b4e9117f989d3",
       "license": "CC0-1.0"
     }
   ]
