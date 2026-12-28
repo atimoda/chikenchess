@@ -11,7 +11,7 @@ import { MENU_NAME, patioPortal } from './example-menu'
 import { MOUNTAINS_DEFAULT } from './mountains'
 import { FOREST_DEFAULT } from './forest'
 import { housePreset, type HouseParams } from './houses'
-import { defaultNpc, npcChallenge, type NpcLine } from './npc'
+import { defaultNpc, npcChessChallenge, type NpcLine } from './npc'
 import { OPERA_BOOTH, OPERA_PODIUM, OPERA_SIZE, OPERA_STAGE, defaultOpera } from './opera'
 import { SKY_DEFAULT, type SkyParams } from './sky'
 import { defaultSoundZone } from './sound-zones'
@@ -38,6 +38,12 @@ export const DORTMUND_SKY: SkyParams = {
 }
 
 const say = (id: string, text: string, to = 'next'): NpcLine => ({ id, who: 'npc', text, to, choices: [] })
+
+/** The caretaker's talk: an easy match of plain chess, his cap on the table. (Its migration reads it from here.) */
+export const DORTMUND_CARETAKER = npcChessChallenge([
+  say('l1', 'Eu jogava com o maestro toda quinta. Ele me deve uma revanche.'),
+  say('l2', 'Aqui já teve outra música. Tiraram antes de tirar a nossa.'),
+], { yes: 'Valendo minha boina.', no: 'Te dou minha boina se você ganhar.' })
 
 const FLAT: SurfacePoint[] = [[0, 0], [100, 0], [100, 100], [0, 100]]
 
@@ -102,10 +108,7 @@ export function dortmundLayout(): PatioLayout {
   ;[3170, 3480, 4330, 4590].forEach((x, i) => tree('plane', x, 0.98 + (i % 2) * 0.14, 66 + i, i < 2 ? 0.12 : 0))
   add('chesstable', { x: DORTMUND_TABLE_X - CHESS_TABLE_BOX.w / 2, y: S - CHESS_TABLE_BOX.h, params: { chessTable: campaignChessTable(DORTMUND_CITY) } })
   const light = lamp(DORTMUND_TABLE_X - 190, 100); light.y = S - light.h
-  stand('npc', DORTMUND_TABLE_X + 300, S, { npc: { ...defaultNpc(), name: 'Zelador', breed: 'humano-zelador', face: -1, routine: 'chess', level: 3, ...npcChallenge([
-    say('l1', 'Eu jogava com o maestro toda quinta. Ele me deve uma revanche.'),
-    say('l2', 'Aqui já teve outra música. Tiraram antes de tirar a nossa.'),
-  ], 'Eu estou disposto a dar meu quepe pra quem conseguir me vencer nesse jogo de xadrez musical.'), barks: ['Hoje eles não vão embora.'] } })
+  stand('npc', DORTMUND_TABLE_X + 300, S, { npc: { ...defaultNpc(), name: 'Zelador', breed: 'humano-zelador', face: -1, routine: 'chess', level: 3, ...DORTMUND_CARETAKER, barks: ['Hoje eles não vão embora.'] } })
 
   // ---------- the foyer ----------
   // (behind the window of the box office, under its sign)

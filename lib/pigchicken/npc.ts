@@ -6,35 +6,45 @@
 // - wander (Passear): it strolls around home like a bot round its owner (its own steps and hops).
 // - follow (Seguir quem chega perto): the nearest player within `radius` of home is the one it trails; with no one
 //   that near it strolls back round home.
-// - chess (Desafiar no chickenchess): it stands at home until a player gets ready, alone, at a Mesa de chickenchess
+// - chess (Desafiar no xadrez): it stands at home until a player gets ready, alone, at a Mesa de xadrez
 //   within `radius` of home; after a while (`chess.wait`) it goes over and opens its talk at `chess.approach`.
 //
 // Its conversation (`lines`): short lines in order, each said by the NPC or by the player, going on to the next one,
-// to another, to the end, to a match against this NPC ('play'), or to the player's answers (each with a way of its own). With Usar near it the talk
-// opens at its first line, or at `first` the first time (in this page). `barks`: loose phrases it says by itself now
-// and then while someone is near. The runtime and its balloons are in components/pigchicken/patio-npcs.ts.
+// to another, to the end, to a match against this NPC ('play': the one it is set to play, 'chess': plain chess), to
+// 'key' (the next line for who brought a Chave, `chess.nokey` for who did not), or to the player's answers (each with
+// a way of its own). With Usar near it the talk opens at its first line, or at `first` the first time (in this page).
+// `barks`: loose phrases it says by itself now and then while someone is near. The runtime and its balloons are in components/pigchicken/patio-npcs.ts.
 //
 // Its AI is the bots' numbers in use for its level (lib/chicken/bot-params.ts) with its own changes over them
 // (`ai`: only the fields edited on this NPC). The runtime is components/pigchicken/patio-npcs.ts.
 import { LOOK_ART } from '../chicken/look-art'
 import { BOT_FOLLOW, BOT_FOLLOW_META, BOT_LEVELS, BOT_LEVEL_FIELDS, BOT_LEVEL_KEYS, botFieldsDiff, botParamsOver, type BotBody, type BotLevelKey, type BotParams } from '../chicken/bot-brain'
+import type { BotLevel } from '../chess-bots'
+import { cleanBotLevel } from './chess-table'
 import { msg } from '../i18n'
 
 export const NPC_ROUTINES = ['stay', 'wander', 'follow', 'chess'] as const
 export type NpcRoutine = (typeof NPC_ROUTINES)[number]
-export const NPC_ROUTINE_LABELS: Record<NpcRoutine, string> = { stay: msg('Parado'), wander: msg('Passear por perto'), follow: msg('Seguir quem chega perto'), chess: msg('Desafiar no chickenchess') }
+export const NPC_ROUTINE_LABELS: Record<NpcRoutine, string> = { stay: msg('Parado'), wander: msg('Passear por perto'), follow: msg('Seguir quem chega perto'), chess: msg('Desafiar no xadrez') }
 
 type Num = number | [number, number]
 // its AI: the fields changed on it, over the bots' numbers of its level and the following shared by every level
 export type NpcAi = { level?: Record<string, Num>; follow?: Record<string, Num> }
-// where a line goes after it: the next line of the list ('next'), the end ('end'), a match of chickenchess against
-// this NPC ('play') or a line by its id
+// what a challenger plays: plain chess; ChickenChess for who hands it a Chave (it opens the table's ChickenChess;
+// without one, plain chess); or ChickenChess with no Chave
+export const NPC_GAMES = ['chess', 'key', 'chicken'] as const
+export type NpcGame = (typeof NPC_GAMES)[number]
+export const NPC_GAME_LABELS: Record<NpcGame, string> = { chess: msg('Xadrez normal'), key: msg('ChickenChess com a Chave'), chicken: msg('ChickenChess') }
+// where a line goes after it: the next line of the list ('next'), the end ('end'), a match against this NPC ('play',
+// or 'chess' for a plain one whatever it plays), 'key' (the next line with a Chave, `chess.nokey` without) or a line
+// by its id
 export type NpcChoice = { text: string; to: string }
 export type NpcLine = { id: string; who: 'npc' | 'player'; text: string; to: string; choices: NpcChoice[] }
 // the challenger's: how long it takes to come (s, drawn between the two), the line it opens with when it comes ('':
 // the first), and the lines for an invitation accepted when someone else is already waiting at the table (`other`: once
-// said, the player joins them) or with no table free (`full`); '': nothing said
-export type NpcChess = { wait: [number, number]; approach: string; other: string; full: string }
+// said, the player joins them), with no table free (`full`) or for who brought no Chave (`nokey`); '': nothing said.
+// game and bot: what it plays, and how hard
+export type NpcChess = { game: NpcGame; bot: BotLevel; wait: [number, number]; approach: string; other: string; full: string; nokey: string }
 export type NpcParams = {
   name: string
   breed: string
@@ -67,8 +77,9 @@ export const NPC_BARK_MAX = 80
 export const NPC_TALK_NEAR = 160
 export const NPC_TALK_FAR = 280
 
-export const defaultNpc = (): NpcParams => ({ name: '', breed: DEFAULT_NPC_BREED, face: 1, routine: 'wander', radius: NPC_RADIUS.value, level: 3, ai: {}, lines: [], first: '', barks: [], chess: { wait: [...NPC_WAIT.value], approach: '', other: '', full: '' } })
+export const defaultNpc = (): NpcParams => ({ name: '', breed: DEFAULT_NPC_BREED, face: 1, routine: 'wander', radius: NPC_RADIUS.value, level: 3, ai: {}, lines: [], first: '', barks: [], chess: { game: 'chess', bot: 'easy', wait: [...NPC_WAIT.value], approach: '', other: '', full: '', nokey: '' } })
 
+const WAYS: readonly string[] = ['next', 'end', 'play', 'chess', 'key']
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 /** A line id not yet in the list. */
 export const newNpcLineId = (lines: readonly Pick<NpcLine, 'id'>[]) => {
@@ -86,7 +97,7 @@ export function normalizeNpcLines(raw: unknown): NpcLine[] {
     return { id, who: r.who === 'player' ? 'player' as const : 'npc' as const, text: text(r.text, NPC_LINE_MAX), to: typeof r.to === 'string' ? r.to : 'next', choices }
   })
   // (a way to a line that is not there any more goes on to the next one)
-  const way = (to: string) => (to === 'next' || to === 'end' || to === 'play' || ids.has(to) ? to : 'next')
+  const way = (to: string) => (WAYS.includes(to) || ids.has(to) ? to : 'next')
   return lines.map(l => ({ ...l, to: way(l.to), choices: l.choices.map(c => ({ ...c, to: way(c.to) })) }))
 }
 
@@ -96,13 +107,15 @@ export function npcTalkStart(npc: Pick<NpcParams, 'lines' | 'first'>, talkedBefo
   if (!talkedBefore && npc.first && npc.lines.some(l => l.id === npc.first)) return npc.first
   return npc.lines[0].id
 }
-/** The line after this one (with answers, after the answer chosen); null: the talk is over. */
-export function npcTalkNext(npc: Pick<NpcParams, 'lines'>, id: string, choice = 0): string | null {
+/** The line after this one (with answers, after the answer chosen); null: the talk is over. hasKey: the player has a
+ * Chave, or the table's ChickenChess is already open. */
+export function npcTalkNext(npc: Pick<NpcParams, 'lines' | 'chess'>, id: string, choice = 0, hasKey = false): string | null {
   const i = npc.lines.findIndex(l => l.id === id), to = npcTalkWay(npc, id, choice)
-  if (to === 'next') return npc.lines[i + 1]?.id ?? null
+  if (to === 'key' && !hasKey) return npc.lines.some(l => l.id === npc.chess.nokey) ? npc.chess.nokey : null
+  if (to === 'next' || to === 'key') return npc.lines[i + 1]?.id ?? null
   return npc.lines.some(l => l.id === to) ? to : null
 }
-/** Where a line (with answers, the answer chosen) goes, as it is written: 'next', 'end', 'play' or a line's id. */
+/** Where a line (with answers, the answer chosen) goes, as it is written: 'next', 'end', 'play', 'chess', 'key' or a line's id. */
 export function npcTalkWay(npc: Pick<NpcParams, 'lines'>, id: string, choice = 0): string {
   const i = npc.lines.findIndex(l => l.id === id)
   if (i < 0) return 'end'
@@ -110,37 +123,85 @@ export function npcTalkWay(npc: Pick<NpcParams, 'lines'>, id: string, choice = 0
   return line.choices.length ? line.choices[Math.max(0, Math.min(line.choices.length - 1, choice))].to : line.to
 }
 
-/** The invitation to a match, as a talk: the challenge, whether the player knows chickenchess (the rules for who does
- * not), the match, and the lines for a table that is taken. `before`: lines of its own said when it is the player who
- * comes to talk, before the question. offer: what it says when it is the one who comes. */
-export function npcChallenge(before: NpcLine[] = [], offer = 'Duvido alguém me vencer nesse jogo de xadrez musical.'): Pick<NpcParams, 'lines' | 'chess'> {
-  const say = (id: string, text: string, to = 'next', choices: NpcChoice[] = []): NpcLine => ({ id, who: 'npc', text, to, choices })
-  const deal = (no: string): NpcChoice[] => [{ text: 'Sim', to: 'play' }, { text: 'Não', to: no }]
+const say = (id: string, text: string, to = 'next', choices: NpcChoice[] = []): NpcLine => ({ id, who: 'npc', text, to, choices })
+// the lines said before the invitation, by the NPC the player comes to talk with
+const leadTo = (before: NpcLine[], to: string) => before.map((l, i) => (i === before.length - 1 ? { ...l, to } : l))
+const taken = (): NpcLine[] => [
+  say('other', 'Ah, já tem alguém pra jogar com você.'),
+  say('go', 'Vai lá jogar com ele, eu espero.', 'end'),
+  say('full', 'Parece que a mesa tá ocupada.'),
+  say('wait', 'Vamo esperar...', 'end'),
+]
+const chessTalk = (game: NpcGame, approach: string, nokey = ''): NpcChess => ({ game, bot: 'easy', wait: [...NPC_WAIT.value], approach, other: 'other', full: 'full', nokey })
+// what ChickenChess is, for who never played it; it goes on to the line after it
+const chickenRules = (): NpcLine[] => [
+  say('cards', 'A diferença é que tem umas cartinhas especiais.'),
+  say('freeze', 'Você pode congelar uma peça do adversário por uma rodada.'),
+  say('shield', 'Ou proteger uma peça sua por uma rodada.'),
+  say('plan', 'Isso deixa mais estratégico.'),
+  say('ah', 'Ah.'),
+  say('charm', 'As peças são encantadas, também.'),
+  say('notes', 'Tocam notas musicais sequenciadas.'),
+  say('wild', 'Maior doidera.'),
+]
+type NpcInvitation = Pick<NpcParams, 'lines' | 'chess'>
+
+/** The invitation to a match of ChickenChess, as a talk: the challenge, whether the player knows it (the rules for who
+ * does not), the match, and the lines for a table that is taken. `before`: lines of its own said when it is the player
+ * who comes to talk, before the question. offer: what it says when it is the one who comes. */
+export function npcChallenge(before: NpcLine[] = [], offer = 'Duvido alguém me vencer nesse jogo de xadrez musical.'): NpcInvitation {
+  const deal = (): NpcChoice[] => [{ text: 'Sim', to: 'play' }, { text: 'Não', to: 'bye' }]
   return {
     lines: [
-      ...before.map((l, i) => (i === before.length - 1 ? { ...l, to: 'ask' } : l)),
+      ...leadTo(before, 'ask'),
       say('offer', offer),
       say('ask', 'Já jogou chickenchess?', 'next', [{ text: 'Sim', to: 'luck' }, { text: 'Não', to: 'next' }]),
-      say('cards', 'A diferença é que tem umas cartinhas especiais.'),
-      say('freeze', 'Você pode congelar uma peça do adversário por uma rodada.'),
-      say('shield', 'Ou proteger uma peça sua por uma rodada.'),
-      say('plan', 'Isso deixa mais estratégico.'),
-      say('ah', 'Ah.'),
-      say('charm', 'As peças são encantadas, também.'),
-      say('notes', 'Tocam notas musicais sequenciadas.'),
-      say('wild', 'Maior doidera.'),
-      say('match', 'Quer jogar uma partidinha?', 'next', deal('bye')),
-      say('luck', 'Quer tentar a sorte?', 'next', deal('bye')),
+      ...chickenRules(),
+      say('match', 'Quer jogar uma partidinha?', 'next', deal()),
+      say('luck', 'Quer tentar a sorte?', 'next', deal()),
       say('bye', 'Tá bom, valeu.'),
       say('call', 'Me chama se quiser levar uma surra.', 'end'),
-      say('other', 'Ah, já tem alguém pra jogar com você.'),
-      say('go', 'Vai lá jogar com ele, eu espero.', 'end'),
-      say('full', 'Parece que a mesa tá ocupada.'),
-      say('wait', 'Vamo esperar...', 'end'),
+      ...taken(),
     ],
-    chess: { wait: [...NPC_WAIT.value], approach: 'offer', other: 'other', full: 'full' },
+    chess: chessTalk('chicken', 'offer'),
   }
 }
+
+/** The invitation of who asks for a Chave: with one, whether the player knows ChickenChess, the Chave handed over and
+ * the match; without one, a plain chess match instead. */
+export function npcKeyChallenge(before: NpcLine[] = [], ask = 'As cartas do chickenchess estão trancadas. Trouxe a Chave?', nokey = 'Sem a Chave não dá. Serve um xadrez normal?'): NpcInvitation {
+  return {
+    lines: [
+      ...leadTo(before, 'ask'),
+      say('ask', ask, 'key'),
+      say('know', 'Opa, é essa mesmo! Já jogou chickenchess?', 'next', [{ text: 'Sim', to: 'hand' }, { text: 'Não', to: 'next' }]),
+      ...chickenRules(),
+      say('hand', 'Me dá a Chave que eu abro as cartas.', 'next', [{ text: 'Entregar a Chave', to: 'play' }, { text: 'Agora não', to: 'bye' }]),
+      say('nokey', nokey, 'next', [{ text: 'Bora', to: 'chess' }, { text: 'Agora não', to: 'bye' }]),
+      say('bye', 'Tá bom, valeu.', 'end'),
+      ...taken(),
+    ],
+    chess: chessTalk('key', 'ask', 'nokey'),
+  }
+}
+
+/** The invitation to a plain chess match. bet: what it puts on the table, said to who accepts and to who does not. */
+export function npcChessChallenge(before: NpcLine[] = [], bet?: { yes: string; no: string }): NpcInvitation {
+  return {
+    lines: [
+      ...leadTo(before, 'ask'),
+      say('ask', 'Quer jogar uma partidinha de xadrez?', 'next', [{ text: 'Sim', to: bet ? 'yes' : 'play' }, { text: 'Não', to: bet ? 'no' : 'bye' }]),
+      ...(bet ? [
+        say('yes', bet.yes, 'next', [{ text: 'Opa, bora', to: 'play' }]),
+        say('no', bet.no, 'next', [{ text: 'Então bora.', to: 'play' }, { text: 'Não quero mesmo, valeu', to: 'end' }]),
+      ] : [say('bye', 'Tá bom, valeu.', 'end')]),
+      ...taken(),
+    ],
+    chess: chessTalk('chess', 'ask'),
+  }
+}
+/** The ready-made invitation of who plays this. */
+export const npcInvitation = (game: NpcGame): NpcInvitation => (game === 'chess' ? npcChessChallenge() : game === 'key' ? npcKeyChallenge() : npcChallenge())
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 export function normalizeNpc(raw: unknown): NpcParams {
@@ -167,7 +228,7 @@ export function normalizeNpc(raw: unknown): NpcParams {
     lines,
     first: lineId(r.first),
     barks: (Array.isArray(r.barks) ? r.barks : []).map(b => text(b, NPC_BARK_MAX)).filter(Boolean).slice(0, NPC_BARKS_MAX),
-    chess: { wait, approach: lineId(c.approach), other: lineId(c.other), full: lineId(c.full) },
+    chess: { game: NPC_GAMES.includes(c.game as NpcGame) ? (c.game as NpcGame) : d.chess.game, bot: cleanBotLevel(c.bot), wait, approach: lineId(c.approach), other: lineId(c.other), full: lineId(c.full), nokey: lineId(c.nokey) },
   }
 }
 

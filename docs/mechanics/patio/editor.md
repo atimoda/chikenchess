@@ -13,7 +13,7 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
 - **Salvar e Abrir Pátios (lobbies), Playgrounds, Destaques e Pátios de exemplo:** em [lobbies.md](lobbies.md).
 - **Gaiolas (15/11, v2.11.0):** grupo Gaiolas na paleta (aba Itens desde 10/12) e na lista de itens de cavalete, item solto e Baú. Um cavalete ou item solto com uma gaiola mostra “Limite de almas” (1 a 99; vazio usa o do modelo), salvo em `params.cageSouls`; em [cages.md](cages.md).
 - **Piks (10/12, v2.27.0):** grupo Dinheiro na aba Itens da paleta (bolo solto) e item “Piks” em cavalete e item solto, com o campo **Piks** (valor do bolo). Ver [piks.md](piks.md).
-- **Mesa de chickenchess (26/11, v2.19.0):** grupo Jogos da paleta, depois de Treino; Editar mostra “Ano/cidade” e “Raio do som”; em [chess-table.md](chess-table.md).
+- **Mesa de xadrez (26/11, v2.19.0):** grupo Jogos da paleta, depois de Treino; Editar mostra “Ano/cidade” e “Raio do som”; em [chess-table.md](chess-table.md).
 - **Beija-flor-dourado (03/12, v2.23.0):** grupo Almas da paleta; Editar mostra “Solto no Pátio” e “Capturado”; em [gold-bird.md](gold-bird.md).
 - **NPC (20/12, v2.36.0):** grupo Personagens da paleta, depois de Almas; cai no chão ao soltar; Editar mostra nome, raça, direção, rotina, nível e a IA deste NPC; no Modo editor fica parado na casa; em [npcs.md](npcs.md).
 - **Trator com caçamba (10/12, v2.27.0):** grupo Veículos da paleta, depois de Almas; cai no chão ao soltar; Editar mostra como começa, o evento do Andar automático e o percurso, Pode ser dirigido e Virado para a esquerda; em [tractor.md](tractor.md).

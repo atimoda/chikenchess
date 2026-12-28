@@ -1,14 +1,15 @@
-// The Mesas de chickenchess (lib/pigchicken/chess-table.ts) drawn in the world: a wooden table with a chickenchess
-// board and its pieces on top and a stool at each side; under the top, its options as tags (the city on the left
-// half, the radius of its music on the right half) that change like an airport board; over the table, the photo of
-// the city picked; over each stool, the name of who is in its queue (or "Bot"); under the stool a player of this
+// The Mesas de xadrez (lib/pigchicken/chess-table.ts) drawn in the world: a wooden table with a chess board and its
+// pieces on top and a stool at each side; under the top, its options as tags (the city on the left half, the radius
+// of its music on the right half, and between them the padlock of its ChickenChess or, once a Chave opened it, the
+// game of the next match) that change like an airport board; over the table, the photo of the city picked or, while a
+// match is on, its board, for everyone to follow; over each stool, the name of who is in its queue (or "Bot"); under the stool a player of this
 // screen stands on, what Usar does there.
 //
 // The pieces on the table follow the table: seen from the side (the white pieces at the left stool, the a-file at the
 // back), messed up with no match; the side of a player who sits down sets itself up, and during the match they
 // stand where the match has them, the taken ones lying beside the board. They slide from one place to the next.
 import { cities, getCityById } from "@/lib/cities-data"
-import { CHESS_RANDOM, CHESS_START_FEN, CHESS_TAG_H, CHESS_PROMPT_LABELS, chessRadiusLabel, chessStool, chessTop, chessWhoParts, isBot, npcOf, whoOf, type ChessOption, type ChessSide, type ChessTableState } from "@/lib/pigchicken/chess-table"
+import { CHESS_RANDOM, CHESS_START_FEN, CHESS_TAG_H, CHESS_MODE_W, CHESS_PROMPT_LABELS, chessRadiusLabel, chessStool, chessTop, chessWhoParts, isBot, npcOf, whoOf, type ChessOption, type ChessSide, type ChessTableState } from "@/lib/pigchicken/chess-table"
 import { CHESS_BOARD_W, CHESS_DZ, CHESS_SQ, PIECE_H, messPlaces, pieceSize, takenPlace, type PieceKind, type PiecePlace } from "@/lib/pigchicken/chess-pieces"
 import { chessTableStore, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
@@ -16,6 +17,7 @@ import { getNetState } from "@/lib/chicken/online-room"
 import { PLAYER_COLORS } from "@/lib/chicken/lobby"
 import { chessHints, chessNear } from "../chess-table-play"
 import { npcNames } from "@/lib/pigchicken/npc-talk-store"
+import { PIECE_IMAGE_PX, pieceImage, type PieceId } from "@/lib/chess-piece-image"
 import { type Ctx } from "./shared"
 import { t as tr } from "@/lib/i18n"
 
@@ -52,8 +54,8 @@ export function drawChessTables(ctx: Ctx, camX: number, view: ViewRect, people: 
     drawStools(ctx, b, camX)
     drawTable(ctx, b, camX)
     drawTags(ctx, b, camX, now)
-    drawPhoto(ctx, b, camX, now)
-    drawFixed(ctx, b, camX, now)
+    if (chessTableStore.state(b.id).phase === "playing") drawMatchBoard(ctx, b, camX)
+    else { drawPhoto(ctx, b, camX, now); drawFixed(ctx, b, camX, now) }
     drawSeats(ctx, b, camX, people)
     ctx.restore()
   }
@@ -219,9 +221,13 @@ function drawPiece(ctx: Ctx, x: number, y: number, kind: PieceKind, white: boole
 // down (like an airport board)
 function drawTags(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
   const t = chessTop(b), p = chessTableStore.params(b.id), mid = (t.l + t.r) / 2
-  const tags: [ChessOption, string, number, number][] = [["city", chessCityLabel(p.city), t.l + 8, mid - 3], ["radius", chessRadiusLabel(p.radius), mid + 3, t.r - 8]]
+  const open = chessTableStore.isOpen(b.id), half = open ? CHESS_MODE_W / 2 : LOCK_W / 2
+  const tags: [ChessOption, string, number, number][] = p.tags ? [["city", chessCityLabel(p.city), t.l + 8, mid - half - 3], ["radius", chessRadiusLabel(p.radius), mid + half + 3, t.r - 8]] : []
+  if (open) tags.push(["mode", chessTableStore.game(b.id) === "chicken" ? "ChickenChess" : tr("xadrez"), mid - half, mid + half])
+  else drawLock(ctx, mid - camX, t.bottom + 4 + CHESS_TAG_H / 2)
   ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle"
-  if (p.tags) for (const [option, text, l, r] of tags) {
+  for (const [option, text, l, r] of tags) {
+    ctx.font = `bold ${option === "mode" ? 9 : 11}px ui-monospace, monospace`
     const x = l - camX, y = t.bottom + 4, w = r - l
     ctx.fillStyle = "rgba(10,12,16,0.78)"; ctx.beginPath(); ctx.roundRect(x, y, w, CHESS_TAG_H, 4); ctx.fill()
     ctx.strokeStyle = "rgba(255,211,74,0.5)"; ctx.lineWidth = 1; ctx.stroke()
@@ -232,6 +238,7 @@ function drawTags(ctx: Ctx, b: ChessTableBox, camX: number, now: number) {
     ctx.fillText(fit, x + w / 2, y + CHESS_TAG_H / 2 + 1 - (1 - easeOut(k)) * CHESS_TAG_H)
     ctx.restore()
   }
+  ctx.font = "bold 11px ui-monospace, monospace"
   // a table whose Chave de ouro goes to whoever loses says so, on a golden tag under the others
   if (p.prize === "loser") {
     const text = tr("a chave é de quem perde"), w = Math.min(t.r - t.l - 60, ctx.measureText(text).width + 16), x = mid - camX - w / 2, y = t.bottom + (p.tags ? CHESS_TAG_H + 12 : 4)
@@ -247,6 +254,51 @@ function fitText(ctx: Ctx, text: string, w: number) {
   let s = text
   while (s.length > 1 && ctx.measureText(`${s}…`).width > w) s = s.slice(0, -1)
   return `${s}…`
+}
+
+// the table's ChickenChess is still locked: a little golden padlock between its tags
+const LOCK_W = 16
+function drawLock(ctx: Ctx, x: number, y: number) {
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 2
+  ctx.beginPath(); ctx.arc(x, y - 2, 3.4, Math.PI, 0); ctx.lineTo(x + 3.4, y + 1); ctx.moveTo(x - 3.4, y - 2); ctx.lineTo(x - 3.4, y + 1); ctx.stroke()
+  ctx.fillStyle = GOLD; ctx.beginPath(); ctx.roundRect(x - 6, y, 12, 8, 2); ctx.fill()
+  ctx.fillStyle = WOOD_DARK; ctx.beginPath(); ctx.arc(x, y + 3.4, 1.5, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(x - 0.7, y + 3.4, 1.4, 3)
+}
+
+// ---------- the match on, over the table ----------
+
+// the board as the players see it, big enough to follow, painted once for each position; hidden on the screen that
+// has the match open. Its last move is marked
+const MATCH_W = 176, MATCH_PX = 512, MATCH_EDGE = 5
+const matchBoards = new Map<string, { canvas: HTMLCanvasElement; key: string }>()
+function drawMatchBoard(ctx: Ctx, b: ChessTableBox, camX: number) {
+  const m = chessTableStore.state(b.id).match, v = chessTableStore.view
+  if (!m || (v?.tableId === b.id && !v.minimized)) return
+  const t = chessTop(b), x = (t.l + t.r) / 2 - camX - MATCH_W / 2, y = t.top - 48 - MATCH_W
+  ctx.fillStyle = WOOD_DARK; ctx.beginPath(); ctx.roundRect(x - MATCH_EDGE, y - MATCH_EDGE, MATCH_W + MATCH_EDGE * 2, MATCH_W + MATCH_EDGE * 2, 5); ctx.fill()
+  ctx.strokeStyle = WOOD_LIGHT; ctx.lineWidth = 1.5; ctx.stroke()
+  ctx.drawImage(matchBoard(b.id, m), x, y, MATCH_W, MATCH_W)
+}
+function matchBoard(id: string, m: NonNullable<ChessTableState["match"]>) {
+  let board = matchBoards.get(id)
+  if (!board) { const canvas = document.createElement("canvas"); canvas.width = canvas.height = MATCH_PX; matchBoards.set(id, board = { canvas, key: "" }) }
+  const moves = m.acts.filter(a => /^[a-h][1-8][a-h]/.test(a)), last = m.acts.some(a => a.startsWith("U:")) ? undefined : moves.at(-1), key = `${m.fen}|${last}`
+  if (board.key === key) return board.canvas
+  const g = board.canvas.getContext("2d")!, sq = MATCH_PX / 8
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { g.fillStyle = (r + c) % 2 ? "#7c5a43" : "#e9dcc4"; g.fillRect(c * sq, r * sq, sq, sq) }
+  if (last) {
+    g.fillStyle = "rgba(255,211,74,0.5)"
+    for (const at of [last.slice(0, 2), last.slice(2, 4)]) g.fillRect((at.charCodeAt(0) - 97) * sq, (8 - Number(at[1])) * sq, sq, sq)
+  }
+  let ready = true
+  for (const [kind, white, rank, file] of squaresOf(m.fen)) {
+    const image = pieceImage(`${white ? "w" : "b"}${kind.toUpperCase()}` as PieceId)
+    if (image) g.drawImage(image, 0, 0, PIECE_IMAGE_PX, PIECE_IMAGE_PX, file * sq + sq * 0.06, (7 - rank) * sq + sq * 0.06, sq * 0.88, sq * 0.88)
+    else ready = false
+  }
+  // (painted again once its pieces are loaded)
+  board.key = ready ? key : ""
+  return board.canvas
 }
 
 // the city picked: its photo in a frame over the table (Random: none)
@@ -309,11 +361,13 @@ function seatName(who: string | null, bot: boolean, npc: string | null, people: 
 
 // over each stool, who is in its queue (or the bot); under the stool a player of this screen stands on, what Usar does
 function drawSeats(ctx: Ctx, b: ChessTableBox, camX: number, people: { names?: Record<string, string>; colors?: Record<string, string> }) {
-  const st = chessTableStore.state(b.id)
+  const st = chessTableStore.state(b.id), v = chessTableStore.view
+  // (the match open on this screen covers them, with the players' faces of its own)
+  const covered = v?.tableId === b.id && v.phase === "playing" && !v.minimized
   ctx.textAlign = "center"
   for (const side of [0, 1] as ChessSide[]) {
     const s = chessStool(b, side), x = s.cx - camX, o = st.seats[side]
-    if (o) {
+    if (o && !covered) {
       const { name, color } = seatName(whoOf(o), isBot(o), npcOf(o), people)
       ctx.font = "bold 14px ui-monospace, monospace"
       ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,0.75)"; ctx.strokeText(name, x, s.top - 150)

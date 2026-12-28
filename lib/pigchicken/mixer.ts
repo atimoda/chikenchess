@@ -13,7 +13,7 @@ export type Mix = { master: number } & Record<MixLayer, number>
 
 export const MIX_LAYERS: { key: MixLayer; label: string; hint: string }[] = [
   // the matches at the Mesas de chickenchess (components/pigchicken/patio-chess.tsx): their music and their sounds
-  { key: 'chess', label: msg('Partidas de ChickenChess'), hint: msg('A música e os sons das partidas nas Mesas de chickenchess') },
+  { key: 'chess', label: msg('Partidas de xadrez'), hint: msg('A música e os sons das partidas nas Mesas de xadrez') },
   { key: 'notes', label: msg('Instrumentos'), hint: msg('As notas que ela toca e as respostas dos inimigos') },
   { key: 'ambience', label: msg('Ambiente'), hint: msg('Percussão e drone de cada zona (0 desliga)') },
   { key: 'weapons', label: msg('Armas'), hint: msg('Tiros, recarga, golpes, explosões e inimigos morrendo') },

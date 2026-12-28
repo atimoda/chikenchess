@@ -11,9 +11,10 @@ const near=()=>true
 
 test('Mesa de chickenchess: params, shape and the options a slam on the top steps through',()=>{
   const fw=T.defaultChessTable().fireworks
-  assert.deepEqual(T.defaultChessTable(),{city:'random',radius:1200,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
-  assert.deepEqual(T.normalizeChessTable({city:'Leipzig!',radius:999,prize:'both'}),{city:'random',radius:1200,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
-  assert.deepEqual(T.normalizeChessTable({city:'leipzig',radius:0,prize:'loser',piks:0}),{city:'leipzig',radius:0,prize:'loser',piks:0,photo:true,tags:true,fireworks:fw})
+  const locked={chicken:'key',bot:'easy'}
+  assert.deepEqual(T.defaultChessTable(),{...locked,city:'random',radius:1200,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
+  assert.deepEqual(T.normalizeChessTable({city:'Leipzig!',radius:999,prize:'both',chicken:'open',bot:'god'}),{...locked,city:'random',radius:1200,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
+  assert.deepEqual(T.normalizeChessTable({city:'leipzig',radius:0,prize:'loser',piks:0,chicken:'free',bot:'jedi'}),{chicken:'free',bot:'jedi',city:'leipzig',radius:0,prize:'loser',piks:0,photo:true,tags:true,fireworks:fw})
   const el={x:100,y:810,w:440,h:190}
   const top=T.chessTop(el), left=T.chessStool(el,0), right=T.chessStool(el,1)
   assert.equal(top.top,1000-92)
@@ -23,6 +24,9 @@ test('Mesa de chickenchess: params, shape and the options a slam on the top step
   assert.equal(T.chessSlamOption(el,top.l+10),'city')
   assert.equal(T.chessSlamOption(el,top.r-10),'radius')
   assert.equal(T.chessSlamOption(el,top.l-10),null)
+  // with its ChickenChess open, the middle changes the game; over the whole top when the other two are fixed
+  assert.equal(T.chessSlamOption(el,(top.l+top.r)/2+5),'radius'); assert.equal(T.chessSlamOption(el,(top.l+top.r)/2+5,true),'mode')
+  assert.equal(T.chessSlamOption(el,top.l+10,true),'city'); assert.equal(T.chessSlamOption(el,top.l+10,true,false),'mode'); assert.equal(T.chessSlamOption(el,top.l+10,false,false),null)
   assert.ok(T.onChessTop(el,(top.l+top.r)/2,top.top))
   assert.ok(!T.onChessTop(el,(top.l+top.r)/2,1000))
   // Random, then each city, back to Random; the radius goes up and back to 0 (no music)
@@ -36,7 +40,7 @@ test('Mesa de chickenchess: params, shape and the options a slam on the top step
   // the element of the editor: fixed size, its options kept, a solid top
   const e=L.normalizeElement({id:'c',kind:'chesstable',x:0,y:0,w:10,h:10,params:{chessTable:{city:'leipzig',radius:400}}})
   assert.equal(e.w,440); assert.equal(e.h,190)
-  assert.deepEqual(e.params.chessTable,{city:'leipzig',radius:400,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
+  assert.deepEqual(e.params.chessTable,{...locked,city:'leipzig',radius:400,prize:'winner',piks:200,photo:true,tags:true,fireworks:fw})
   assert.equal(L.ELEMENT_DEFS.chesstable.group,'Jogos')
 })
 
@@ -145,7 +149,7 @@ test('Mesa de chickenchess: its music fades out to nothing at the radius, and 0 
 test('Mesa de chickenchess: the bot plays Black, moves only on the mover\'s turn, quitting gives the win',()=>{
   // ready on the right stool, the bot from the left one: she goes to White
   let s=T.chessUse(T.idleChessTable(),1,'1:p1',0)
-  s=T.chessUse(s,0,'1:p1',10,{serial:7,city:'leipzig'})
+  s=T.chessUse(s,0,'1:p1',10,{serial:7,city:'leipzig',mode:'chicken'})
   assert.equal(T.whoOf(s.seats[0]),'1:p1'); assert.ok(T.isBot(s.seats[1]))
   assert.equal(s.match.serial,7); assert.equal(s.match.city,'leipzig'); assert.equal(s.match.fen,T.CHESS_START_FEN)
   // no move before the count is over
@@ -169,6 +173,10 @@ test('Mesa de chickenchess: the bot plays Black, moves only on the mover\'s turn
   assert.deepEqual(undone.match.acts,['e2e4','U:0']); assert.equal(undone.match.fen,T.CHESS_START_FEN)
   assert.deepEqual(T.importChessTable(JSON.parse(JSON.stringify(T.exportChessTable(undone,20))),20).match.acts,['e2e4','U:0'])
   assert.equal(T.chessAct({...s,match:{...s.match,result:'b'}},1,7,1,'U:0',T.CHESS_START_FEN).match.acts.length,1)
+  // plain chess: no Mulligan and no power, only moves
+  const plainOne={...s,match:{...s.match,mode:'chess'}}
+  assert.equal(T.chessAct(plainOne,1,7,1,'U:0',T.CHESS_START_FEN),plainOne); assert.equal(T.chessAct(plainOne,1,7,1,'P:freeze:e4',fen1),plainOne)
+  assert.equal(T.chessAct(plainOne,1,7,1,'e7e5',T.CHESS_START_FEN).match.acts.length,2)
   // a player of another browser takes the bot's place: Black is hers now
   assert.equal(T.chessPrompt(s,1,'2:p1'),'replace')
   s=T.chessUse(s,1,'2:p1',20)
@@ -233,7 +241,9 @@ test('Mesa de chickenchess: the store decides offline, gives the key once and fr
   assert.equal(S.chessTableStore.view.minimized,false)
   // checkmate: the key once, to the winner of this screen
   S.chessMatchResult('t2',serial,'w'); S.chessMatchResult('t2',serial,'b')
-  assert.deepEqual([...S.takeChessRewards()],[{who:'p1',piks:200,tableId:'t2'}])
+  // (plain chess: the Piks of a match between two players, half of them to whoever loses, and no Chave de ouro)
+  const got={tableId:'t2',key:false,mode:'chess',city:'leipzig',npc:false}
+  assert.deepEqual([...S.takeChessRewards()],[{who:'p1',piks:200,...got,won:{outcome:'win',rival:'player'}},{who:'p2',piks:100,...got,won:{outcome:'loss',rival:'player'}}])
   assert.deepEqual([...S.takeChessRewards()],[])
   // Encerrar partida: the table is free; the pair waiting at the other one starts
   S.chessMatchQuit('t2',serial)
@@ -251,7 +261,7 @@ test('Mesa de chickenchess: the store decides offline, gives the key once and fr
 })
 
 test('Modo chickenchess: on while this screen plays with the board open, until the match is decided',()=>{
-  const playing={phase:'playing',since:0,seats:[{who:'-1:p1'},{bot:true}],match:{serial:1,city:'leipzig',acts:[],fen:T.CHESS_START_FEN,result:null,end:null}}
+  const playing={phase:'playing',since:0,seats:[{who:'-1:p1'},{bot:true}],match:{serial:1,mode:'chicken',city:'leipzig',acts:[],fen:T.CHESS_START_FEN,result:null,end:null}}
   const view={phase:'playing',side:'w',minimized:false}
   assert.equal(T.chessMode(view,playing),true)
   // not during the count, not for whoever only watches, not with the board minimized, not once it is decided
@@ -263,6 +273,7 @@ test('Modo chickenchess: on while this screen plays with the board open, until t
   // the hand of power cards: a table's player, seated on her own stool, from the count on (never the bot's stool)
   const el=box('t1'), left=T.chessStool(el,0), right=T.chessStool(el,1)
   assert.equal(T.chessHoldsCards(el,playing,-1,left.cx,left.floor),true)
+  assert.equal(T.chessHoldsCards(el,{...playing,match:{...playing.match,mode:'chess'}},-1,left.cx,left.floor),false)
   assert.equal(T.chessHoldsCards(el,{...playing,phase:'countdown'},-1,left.cx,left.floor-40),true)
   assert.equal(T.chessHoldsCards(el,playing,-1,right.cx,right.floor),false)
   assert.equal(T.chessHoldsCards(el,playing,7,left.cx,left.floor),false)
@@ -270,7 +281,7 @@ test('Modo chickenchess: on while this screen plays with the board open, until t
   assert.equal(T.chessHoldsCards(el,{...playing,phase:'idle'},-1,left.cx,left.floor),false)
   // the store: the mode of this screen and of each of its players
   S.resetChessTables(); S.setChessRole('local',-1); S.setChessCities(['leipzig'])
-  S.setChessTables([box('t1')]); S.setChessListener(220,1000)
+  S.setChessTables([box('t1')]); S.setChessListener(220,1000); S.chessTableUnlock('t1',0)
   S.chessTableUse('t1',0,'p1',0); S.chessTableUse('t1',1,'p1',10)
   assert.equal(S.chessTableStore.state('t1').phase,'countdown')
   assert.equal(S.chessTableStore.mode(),false)
@@ -324,7 +335,7 @@ test('Mesa de chickenchess online: a follower asks the owner, the owner sends th
   // a browser that leaves: its player quits, the owner's wins and gets the key
   S.stepChessTables(5000,near,pid=>pid!==2)
   assert.equal(S.chessTableStore.state('t1').match.result,'w')
-  assert.deepEqual([...S.takeChessRewards()],[{who:'p1',piks:200,tableId:'t1'}])
+  assert.deepEqual([...S.takeChessRewards()].map(r=>[r.who,r.piks,r.key,r.won.outcome]),[['p1',200,false,'win']])
   S.setChessRole('local',-1); S.resetChessTables()
   void ownerTables
 })
@@ -365,7 +376,7 @@ test('Mesa de chickenchess: an NPC\'s invitation puts the two on the stools, or 
   S.chessTableUse('t1',1,'p1',0)
   assert.equal(S.chessWaiting('p1'),'t1')
   assert.deepEqual(S.chessNpcOffer(['t2','t1'],'p1'),{id:'t1',join:null})
-  S.chessTableNpc('t1','npc-1','p1',10)
+  S.chessTableNpc('t1','npc-1','p1','chess',10)
   const s=P.state('t1')
   assert.equal(s.phase,'countdown'); assert.equal(T.whoOf(s.seats[0]),'-1:p1'); assert.ok(T.isBot(s.seats[1])); assert.equal(T.npcOf(s.seats[1]),'npc-1')
   assert.deepEqual(S.chessNpcSeat('npc-1'),{id:'t1',side:1}); assert.ok(S.chessInMatch('p1')); assert.equal(S.chessWaiting('p1'),null)
@@ -373,7 +384,7 @@ test('Mesa de chickenchess: an NPC\'s invitation puts the two on the stools, or 
   assert.equal(T.npcOf(T.importChessTable(JSON.parse(JSON.stringify(T.exportChessTable(s,10))),10).seats[1]),'npc-1')
   // the table taken: no room; and the same NPC does not sit at two tables
   assert.equal(S.chessNpcOffer(['t1'],'p2'),null)
-  S.chessTableNpc('t2','npc-1','p2',20); assert.equal(P.state('t2').phase,'idle')
+  S.chessTableNpc('t2','npc-1','p2','chess',20); assert.equal(P.state('t2').phase,'idle')
   // online: someone of another browser waits with a stool free: she goes there, and the match is between the two
   S.resetChessTables(); S.setChessRole('owner',1)
   S.receiveChessNet(2,{q:[['u','t1',0,'p1']]},false,30)
@@ -386,4 +397,54 @@ test('Mesa de chickenchess: an NPC\'s invitation puts the two on the stools, or 
   S.receiveChessNet(3,{q:[['n','t2','npc-1','p1']]},false,50)
   assert.equal(T.npcOf(P.state('t2').seats[1]),'npc-1'); assert.equal(T.whoOf(P.state('t2').seats[0]),'3:p1')
   step(60); S.resetChessTables(); S.setChessRole('local',-1)
+})
+
+test('Mesa de xadrez: plain chess until a Chave opens its ChickenChess, for everyone and for good',()=>{
+  const P=S.chessTableStore
+  S.resetChessTables(); S.setChessCities(['leipzig']); S.setChessRole('owner',1); S.setChessTables([box('t1'),{...box('t2',1000),params:{...T.defaultChessTable(),chicken:'free',bot:'hard'}}]); S.setChessListener(220,1000)
+  assert.equal(P.game('t1'),'chess'); assert.equal(P.isOpen('t1'),false); assert.equal(P.game('t2'),'chicken')
+  // no slam opens it; a Chave does (another browser's too), and a slam then goes back and forth
+  S.chessTableSlam('t1','mode',0); assert.equal(P.game('t1'),'chess')
+  S.receiveChessNet(2,{q:[['k','t1']]},false,0); assert.equal(P.game('t1'),'chicken')
+  S.chessTableSlam('t1','mode',0); assert.equal(P.game('t1'),'chess'); assert.equal(P.isOpen('t1'),true)
+  // a browser that comes later sees the same
+  const out=JSON.parse(JSON.stringify(S.chessNetOut(true,0)))
+  S.setChessRole('follower',2); assert.equal(P.isOpen('t1'),false)
+  S.receiveChessNet(1,out,true,0); assert.equal(P.isOpen('t1'),true); assert.equal(P.game('t1'),'chess')
+  S.setChessRole('local',-1); S.resetChessTables(); S.setChessTables([box('t1'),{...box('t2',1000),params:{...T.defaultChessTable(),chicken:'free',bot:'hard'}}])
+  // the match keeps the game and the bot's difficulty it started with; ChickenChess against the bot gives more and the Chave de ouro
+  S.chessTableUse('t2',0,'p1',0); S.chessTableUse('t2',1,'p1',1)
+  assert.equal(S.chessMatchOf('t2').mode,'chicken'); assert.equal(S.chessMatchOf('t2').bot,'hard')
+  S.stepChessTables(1+T.CHESS_COUNTDOWN_MS,near); S.chessMatchResult('t2',S.chessMatchOf('t2').serial,'w')
+  const [r]=S.takeChessRewards(); assert.equal(r.piks,1000); assert.equal(r.key,true); assert.equal(r.mode,'chicken')
+  S.resetChessTables()
+})
+
+test('Mesa de xadrez: the board stays for whoever watches while a player is still at the match',()=>{
+  const P=S.chessTableStore
+  S.resetChessTables(); S.setChessRole('owner',1); S.setChessTables([box('t1')]); S.setChessListener(220,1000)
+  S.receiveChessNet(2,{q:[['u','t1',0,'p1']]},false,0); S.receiveChessNet(3,{q:[['u','t1',1,'p1']]},false,1)
+  S.stepChessTables(1+T.CHESS_COUNTDOWN_MS,near)
+  // whoever is near only sees it over the table, until Usar opens it here
+  assert.equal(P.view.side,null); assert.equal(P.view.minimized,true); assert.equal(P.view.silent,false)
+  assert.equal(S.chessWatchPrompt(P.state('t1'),0,P.who('p1')),'watch')
+  S.chessTableUse('t1',0,'p1',5000); assert.equal(P.view.minimized,false)
+  const serial=S.chessMatchOf('t1').serial
+  S.receiveChessNet(2,{q:[['x','t1',serial,'p1']]},false,5001); assert.equal(P.state('t1').phase,'playing')
+  S.receiveChessNet(3,{q:[['x','t1',serial,'p1']]},false,5002); assert.equal(P.state('t1').phase,'idle')
+  S.setChessRole('local',-1); S.resetChessTables()
+})
+
+test('Mesa de xadrez: the NPC of the city sets the game, its difficulty and what wins the phase',()=>{
+  S.resetChessTables(); S.setChessTables([box('t1')]); S.chessNpcs.clear()
+  assert.equal(S.chessWinsPhase('chess'),true)
+  S.chessNpcs.set('drummer',{game:'key',bot:'medium',breed:'caipira'})
+  assert.equal(S.chessWinsPhase('chess'),false); assert.equal(S.chessWinsPhase('chicken'),true)
+  // it plays ChickenChess only once the Chave opened the table
+  S.chessTableNpc('t1','drummer','p1','chicken',0)
+  assert.equal(S.chessMatchOf('t1').mode,'chess'); assert.equal(S.chessMatchOf('t1').bot,'medium')
+  S.resetChessTables(); S.setChessTables([box('t1')]); S.chessTableUnlock('t1',0); S.chessTableNpc('t1','drummer','p1','chicken',1)
+  assert.equal(S.chessMatchOf('t1').mode,'chicken')
+  S.chessNpcs.set('keeper',{game:'chess',bot:'easy',breed:'caipira'}); assert.equal(S.chessWinsPhase('chess'),true)
+  S.chessNpcs.clear(); S.resetChessTables()
 })

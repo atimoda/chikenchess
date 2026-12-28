@@ -11,7 +11,7 @@
 // With someone near and no talk, it says one of its loose phrases now and then in a balloon of its own.
 // A challenger (routine 'chess') watches the Mesas de chickenchess near its spot: when a player of this screen gets
 // ready at one, alone, it comes after a while and opens its talk. An answer that goes to 'play' puts the two on the
-// table's stools and starts the match, with the NPC as the bot (lib/pigchicken/chess-table-store.ts), or, with someone
+// table's stools and starts the match (plain chess, or ChickenChess for who hands it a Chave: npc.ts), with the NPC as the bot (lib/pigchicken/chess-table-store.ts), or, with someone
 // else already waiting there or no table free, goes to the lines it has for that.
 // One that stands at the box office of a Casa de ópera is seen only through its window.
 import { botStep, createBotBrain, type BotActions, type BotBody, type BotBrain } from "@/lib/chicken/bot-brain"
@@ -24,7 +24,7 @@ import { layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
 import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcLeader, npcTalkNext, npcTalkStart, npcTalkWay, type NpcParams } from "@/lib/pigchicken/npc"
 import { npcNames, takeNpcTalkRequest } from "@/lib/pigchicken/npc-talk-store"
 import { chessStool, chessTop } from "@/lib/pigchicken/chess-table"
-import { chessInMatch, chessNpcOffer, chessTableNpc, chessTableStore, chessTableUse, chessWaiting } from "@/lib/pigchicken/chess-table-store"
+import { chessInMatch, chessNpcOffer, chessNpcs, chessTableNpc, chessTableStore, chessTableUse, chessWaiting } from "@/lib/pigchicken/chess-table-store"
 import { chessHandPose } from "@/lib/pigchicken/held-pose"
 import { operaBoothAt } from "@/lib/pigchicken/opera"
 import type { FrameInput } from "@/lib/pigchicken/combat"
@@ -39,7 +39,7 @@ export type NpcFrame = {
   // the local players (world feet), by their id
   players: (BotBody & { id: string; eng: ChickenEngine })[]
   // the stool where an NPC plays (world feet; null: it is in no match), from where it stands
-  seat: (npc: string, from: { x: number; y: number }) => { x: number; y: number; face: number; keepJump: boolean } | null
+  seat: (npc: string, from: { x: number; y: number }) => { x: number; y: number; face: number; keepJump: boolean; cards: boolean } | null
   editing: boolean
   // the first player's chicken (the one Testar conversa talks with)
   first: ChickenEngine | null
@@ -59,8 +59,8 @@ type Npc = {
   drawn: string // what its balloon shows (rebuilt only when it changes)
 }
 // a talk: which local player, with which NPC, the line it is on and the answer marked; test: Testar conversa; visit: the
-// NPC came to open it; join: it sent her to whoever waits at the table, and she goes when it is over
-type Talk = { local: string; npc: string; eng: ChickenEngine; line: string; sel: number; test: boolean; visit: boolean; join: boolean }
+// NPC came to open it; play: the match she accepted (npc.ts); join: it sent her to whoever waits at the table, and she goes when it is over
+type Talk = { local: string; npc: string; eng: ChickenEngine; line: string; sel: number; test: boolean; visit: boolean; join: boolean; play: "play" | "chess" }
 
 const BALLOON = "position:absolute;left:0;top:0;max-width:240px;width:max-content;padding:7px 10px;border-radius:8px;background:rgba(12,16,14,.9);border:1px solid rgba(255,211,74,.7);color:#dfe8df;font:12px/1.35 ui-monospace,monospace;white-space:normal;text-shadow:none"
 const PILL = "position:absolute;left:0;top:0;min-width:20px;padding:2px 6px;border-radius:6px;background:rgba(12,16,14,.78);border:1.5px solid rgba(255,211,74,.85);color:#ffd34a;font:bold 12px ui-monospace,monospace;text-align:center;pointer-events:none;opacity:0;transition:opacity .2s"
@@ -72,7 +72,11 @@ const between = ([a, b]: [number, number]) => a + Math.random() * (b - a)
 // (the NPCs talked with in this page: their first talk is over)
 const talked = new Set<string>()
 
-export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null = null) {
+// keys: a local player's Chaves (hand: she gives it one, which opens that table's ChickenChess; false: she had none),
+// and what to do after an answer given with a click, outside the frame
+export type NpcKeys = { has: (local: string) => boolean; hand: (local: string, table: string) => boolean; clicked: () => void }
+
+export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null = null, keys: NpcKeys | null = null) {
   const npcs = new Map<string, Npc>()
   const talks = new Map<string, Talk>()
   const pressed = new Map<string, { jump: boolean; up: boolean; crouch: boolean }>()
@@ -82,7 +86,7 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     const n = npcs.get(id)
     if (!n) return
     n.eng.destroy(); n.div.remove(); n.name.remove(); n.hint.remove(); n.balloon.remove()
-    npcs.delete(id); npcNames.delete(id)
+    npcs.delete(id); npcNames.delete(id); chessNpcs.delete(id)
     for (const [local, t] of talks) if (t.npc === id) talks.delete(local)
   }
   // its home: the bottom middle of its box, on the floor under it
@@ -130,13 +134,14 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     if (!n || !line) return
     talked.add(id)
     for (const [k, t] of talks) if (t.npc === id || k === local) talks.delete(k)
-    talks.set(local, { local, npc: id, eng, line, sel: 0, test, visit, join: false })
+    talks.set(local, { local, npc: id, eng, line, sel: 0, test, visit, join: false, play: "play" })
     n.bark = null; n.visit = null
   }
   const tablesOf = (n: Npc) => chessTableStore.boxes.filter(b => Math.hypot(b.x + b.w / 2 - n.home.x, b.y + b.h - n.home.y) <= n.npc.radius).map(b => b.id)
   // the invitation accepted (or the player sent to whoever waits): the match starts, or the talk goes on to the line
   // for the table as it is now
-  const play = (t: Talk, n: Npc) => {
+  const play = (t: Talk, n: Npc, what = t.play) => {
+    t.play = what
     if (t.test) { talks.delete(t.local); return }
     t.visit = false
     n.refused.delete(t.local)
@@ -145,13 +150,18 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     if (say) { t.line = say; t.sel = 0; t.join = !!offer; return }
     talks.delete(t.local)
     if (!offer) return
-    if (offer.join === null) chessTableNpc(offer.id, t.npc, t.local, now)
+    if (offer.join === null) {
+      const { game } = n.npc.chess
+      const chicken = what !== "chess" && (game === "chicken" || (game === "key" && (chessTableStore.isOpen(offer.id) || !!keys?.hand(t.local, offer.id))))
+      chessTableNpc(offer.id, t.npc, t.local, chicken ? "chicken" : "chess", now)
+    }
     else chessTableUse(offer.id, offer.join, t.local, now)
   }
   const advance = (t: Talk, choice = t.sel) => {
     const n = npcs.get(t.npc)
-    if (n && npcTalkWay(n.npc, t.line, choice) === "play") { play(t, n); return }
-    const next = n && npcTalkNext(n.npc, t.line, choice)
+    const way = n && npcTalkWay(n.npc, t.line, choice)
+    if (n && (way === "play" || way === "chess")) { play(t, n, way); return }
+    const next = n && npcTalkNext(n.npc, t.line, choice, way === "key" && (!!keys?.has(t.local) || tablesOf(n).some(chessTableStore.isOpen)))
     if (n && !next && t.join) { play(t, n); return }
     if (!next) { if (n && t.visit) n.refused.add(t.local); talks.delete(t.local); return }
     t.line = next; t.sel = 0
@@ -191,14 +201,14 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         const text = document.createElement("div")
         text.textContent = line.text
         b.appendChild(text)
-        b.onclick = line.choices.length ? null : () => { const now = talks.get(t!.local); if (now) advance(now) }
+        b.onclick = line.choices.length ? null : () => { const now = talks.get(t!.local); if (now) { advance(now); keys?.clicked() } }
         line.choices.forEach((c, i) => {
           const choice = document.createElement("button")
           choice.type = "button"
           choice.dataset.chickenIgnore = "true"
           choice.style.cssText = `display:block;width:100%;margin-top:4px;padding:3px 6px;border-radius:5px;text-align:left;font:inherit;cursor:pointer;color:${i === t!.sel ? "#101713" : "#dfe8df"};background:${i === t!.sel ? "#ffd34a" : "rgba(255,255,255,.08)"}`
           choice.textContent = c.text || "…"
-          choice.addEventListener("click", e => { e.stopPropagation(); const now = talks.get(t!.local); if (now) advance(now, i) })
+          choice.addEventListener("click", e => { e.stopPropagation(); const now = talks.get(t!.local); if (now) { advance(now, i); keys?.clicked() } })
           b.appendChild(choice)
         })
       } else if (n.bark) {
@@ -287,6 +297,7 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         if (n && n.look !== npc.breed) { drop(el.id); n = undefined }
         if (!n) { n = create(el.id, el, npc); npcs.set(el.id, n) }
         n.npc = npc
+        if (npc.routine === "chess") chessNpcs.set(el.id, { game: npc.chess.game, bot: npc.chess.bot, breed: npc.breed }); else chessNpcs.delete(el.id)
         if (npcNames.get(el.id) !== npc.name) npcNames.set(el.id, npc.name)
         const spot = `${el.x}:${el.y}:${el.w}:${el.h}:${npc.face}`
         if (n.spot !== spot || opened) { n.spot = spot; n.home = homeOf(el); n.visit = null; place(n) }
@@ -296,11 +307,11 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         n.eng.setCameraZoom(f.zoom)
         const xs = n.eng.getMotionState()
         const me = { x: xs.x + f.camX, y: xs.y - f.camY, vx: xs.vx, vy: xs.vy, grounded: xs.grounded }
-        // in a match it sits on its stool, with the hand of cards; the table free again, it gets up and goes back
+        // in a match it sits on its stool (with the hand of cards in ChickenChess); the table free again, it gets up and goes back
         const seat = f.seat(el.id, me)
         if (seat || n.seated) {
           n.eng.setGame({ seat: seat && { ...seat, x: seat.x - f.camX, y: seat.y + f.camY } })
-          n.eng.setHeld(seat && chessHandPose(seat.face))
+          n.eng.setHeld(seat?.cards ? chessHandPose(seat.face) : null)
           n.seated = !!seat; n.visit = null
         }
         // (a match began for the one it talks with: the talk is over)

@@ -5,76 +5,25 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the current release lives here: edit the top entry. Older ones are rotated into changelog-archive.ts by npm run version:set.
 const RECENT = [
   {
-    version: '2.41.0',
-    date: '27/12/2026',
-    title: 'Düsseldorf 1970, sítio e quadra de futebol na Praça dos Portais, almas de beija-flor, Violão horizontal, Baixo elétrico e Galo dos ventos',
+    version: '2.42.0',
+    date: '28/12/2026',
+    title: 'Xadrez normal nas mesas do Pátio e ChickenChess liberado com a Chave',
     groups: [
-      { title: 'Pátio · Praça dos Portais', items: [
-        'O Pátio agora começa num sítio brasileiro, à esquerda, com casa, milharal, horta, bananeiras e ipês. Você nasce no galinheiro, e a pracinha dos portais fica depois de uma caminhada para a direita.',
-        'Quatro galinhas (Carijó, Pescoço-pelado, Canela-preta e D\'Angola) e um galo Índio Gigante saem do galinheiro e seguem você de longe. Se você chega perto demais, elas se afastam.',
-        'Depois da pracinha há uma quadra de futebol fechada por grade. Entra-se e sai-se só pelo portãozinho, com Usar, e dentro dá para andar nas paredes e no teto.',
+      { title: 'Pátio · Mesa de xadrez', items: [
+        'As mesas agora começam uma partida de xadrez normal: só o tabuleiro e as peças capturadas, sem cartas, ovos, painéis nem música.',
+        'O ChickenChess fica trancado (o cadeado embaixo do tampo) até alguém usar uma Chave na mesa. Depois de aberta, um slam no meio do tampo troca o jogo da próxima partida.',
+        'Toda partida em andamento aparece num tabuleiro em cima da mesa, para quem estiver no Pátio. Usar perto da mesa abre o tabuleiro grande para assistir.',
+        'Ganhar, empatar e perder dão Piks: mais contra um bot do que contra um amigo, e mais em ChickenChess. A Chave de ouro e os ovos de ouro só saem de ChickenChess.',
+        'No computador, o ChickenChess abre com o tabuleiro acima dos bonecos, o Mixer à esquerda, a Partitura à direita e as cartas do lado em que você está sentado. Os dois contadores de ovos ficam embaixo, com o rosto de quem está em cada banquinho.',
+        'No Modo editor, cada mesa escolhe se o ChickenChess começa trancado e a dificuldade do bot.',
       ] },
-      { title: 'Pátio · Futebol', items: [
-        'Bola de futebol: encostar empurra um pouco; bicada, golpe ou tiro manda a bola na direção da batida. Batida para baixo faz ela quicar e subir.',
-        'Toda bola que passa na altura do gol conta no placar, no alto da quadra. Bater no placar mostra a vida dele; quando ela acaba, a contagem volta para 0 × 0.',
-        'No Modo editor, os grupos Futebol e Sítio têm a quadra, a bola, o galinheiro, a cerca, o milharal, a bananeira e a horta.',
+      { title: 'Campanha', items: [
+        'O Zelador de Dortmund convida para um xadrez normal, fácil, valendo a boina dele. Vencer essa partida conquista a cidade.',
+        'Vencer o desafio de uma fase solta uma Chave.',
+        'Cada NPC que desafia tem o seu jogo e a sua dificuldade, no Modo editor. Um deles pode pedir a Chave para jogar ChickenChess e, sem ela, oferecer um xadrez normal.',
       ] },
-      { title: 'Campanha · Düsseldorf 1970', items: [
-        'A segunda fase da campanha abriu, ainda com desenho provisório: uma fábrica de mostarda com três esteiras e oito máquinas, e Pig amarrado a caminho da prensa. O botão Playground no cartão da cidade leva até lá, com a mesa de xadrez da fase no pátio de entrada.',
-        'Cada máquina abre a escotilha nos tempos dela. Quatro notas certas a põem no ritmo: ela toca a sua parte da música e puxa Pig de volta. Com as oito juntas, a fábrica inteira anda ao contrário.',
-        'Zumbis chegam pelas esteiras e desligam as máquinas. Curados com música, viram gente, dançam como robôs e tomam conta delas.',
-        'A prensa esmaga repolhos, zumbis e quem passar por baixo.',
-      ] },
-      { title: 'Pátio · Filhote', items: [
-        'Quem vira pintinho (ou leitão, raposinha, criança) vê as notas que perdeu flutuando em volta. Encostar nelas enche a barra de música e traz o adulto de volta. Se ninguém as pegar, elas voltam sozinhas depois de alguns segundos.',
-        'A mordida de zumbi solta menos penas.',
-      ] },
-      { title: 'Pátio · Beija-flores', items: [
-        'Novo desenho do Beija-flor-dourado, em pixel art feita a partir de um desenho em papel quadriculado, com a asa batendo em quatro posições.',
-        'Sete almas novas para capturar, cada uma com a sua receita: Beija-flor-de-papel, Beija-flor-brilho-de-fogo, Beija-flor-tesoura, Estrelinha-ametista, Besourinho-de-bico-vermelho, Beija-flor-de-papo-branco e Beija-flor-preto. Cada uma canta o canto real da sua espécie.',
-        'Os beija-flores são as almas mais rápidas: pairam parados no ar, disparam de um ponto a outro sem dar as costas para você e chegam antes de todas quando você sai correndo.',
-        'As sete ajudam em tudo, o mais urgente primeiro: seguram a sua queda, avisam do inimigo pelas costas, buscam itens e cantam para os inimigos. O Beija-flor-dourado continua sendo o único que caça almas.',
-        'No Modo editor, a flor do beija-flor tem o campo Espécie: a flor ganha as cores do beija-flor que nasce nela, e ele pode ser capturado ali com o Passaguá. O padrão é o dourado.',
-        'Sete beija-flores do Brasil no Guia de pássaros, com 28 gravações.',
-      ] },
-      { title: 'Pátio · Violão', items: [
-        'O Violão tem uma segunda escala, a Violão horizontal: as 6 cordas dão a volta no boneco, a mais grave por fora e a mais aguda perto dele. A de antes continua, agora com o nome Violão vertical. Troque com Próxima variação.',
-        'Na horizontal, cada posição do boneco toca um acorde a partir da nota clicada: 7 correndo, maior pulando, 7M planando, m7 voando, menor agachado e diminuto no slide. Parado e andando sai uma nota só. As notas saem uma por semínima; correndo, todas juntas. A casa de cada nota pisca quando ela soa.',
-        'As notas do acorde ficam na corda clicada, separadas pelos trastes de cada intervalo: no maior, 4 e depois 3 casas adiante. Correndo, elas voam abertas na mesma proporção.',
-        'O arpejador segue o acorde da posição: Subindo, Descendo, Aleatório e os outros padrões tocam só as notas dele.',
-        'O acorde de cada posição muda em Itens → Dinâmica pelo estado → Acorde, com 15 opções.',
-        'Com o arpejador em Nota única, arrastar a mira com Atirar segurado toca uma nota nova a cada casa ou corda, nas duas escalas do Violão.',
-        'Na horizontal, correndo, o sentido do arraste vira a batida: em direção ao boneco (ou no sentido do relógio) as cordas soam da grave para a aguda; ao contrário, da aguda para a grave.',
-      ] },
-      { title: 'Pátio · Instrumentos', items: [
-        'O arpejador Repetir (a linha de 4 pontinhos) toca sempre uma nota só, a da mira, várias vezes. Antes, em algumas posições, ele repetia o acorde.',
-        'No ar, só os instrumentos de sopro empurram o boneco para trás. Violão, violino, teclado, harpa, percussão e os demais não empurram mais.',
-        'Com o pente vazio, a mira do Violão, da Balalaika e da Vuvuzela recarrega nota por nota, sem piscar o anel inteiro a cada uma.',
-      ] },
-      { title: 'Pátio · Galo dos ventos', items: [
-        'Novo elemento no Modo editor, em Cenário: o Galo dos ventos, uma placa de galo com um cata-vento embaixo. O galo vira para encarar o vento e o cata-vento gira para o lado em que ele sopra, mais rápido quanto mais forte.',
-        'Ele se mexe com o Vendaval e o Furacão de Tempo e clima; sem vento, fica parado.',
-        'No Editar dá para escolher o metal do galo, esconder o cata-vento e mudar as cores e o número de pás. A altura estica só o poste, então serve no chão ou em cima de um telhado.',
-      ] },
-      { title: 'Pátio · Tempo e clima', items: [
-        'O botão Testar de um evento natural não interrompe mais os outros testes: dá para testar chuva e vendaval ao mesmo tempo.',
-        'Testar fica apertado enquanto o evento dura. Aperte de novo para interromper na hora.',
-        'Online, todos os jogadores do Pátio veem o teste.',
-      ] },
-      { title: 'Pátio · Correções', items: [
-        'Inimigos não aparecem mais dentro de uma casa quando estão na rua. Com você dentro, eles vão até a porta e entram um de cada vez, e saem do mesmo jeito atrás de você. Vale em todas as casas e no Domo geodésico, também online.',
-        'Mordidas, golpes, tiros e explosões não atravessam mais a parede de uma casa: só acertam quem está do mesmo lado.',
-        'O que está dentro do Domo geodésico (Vitrola, Jukebox, Gongo, Alvo de treino, botões, plataformas) não para mais notas, tiros nem bonecos do lado de fora.',
-        'Acertar um zumbi ou alien com a nota desafinada de um instrumento em nível baixo não trava mais o som.',
-      ] },
-      { title: 'Pátio · Baixo elétrico', items: [
-        'Novo instrumento: o Baixo elétrico, com 4 cordas e as duas escalas do Violão, Baixo vertical e Baixo horizontal. Dá para passar para 5 ou 6 cordas em Escalas.',
-        'As notas do baixo têm um campo de força, como o ar de um subwoofer: as notas que passam perto são empurradas na direção do tiro. As que vinham na direção do boneco voltam ou desviam, e as de outros instrumentos vão mais rápido e mais longe. Nota mais grave, campo maior.',
-        'Agachado, o baixo toca slap e pop. As cordas graves são batidas com o polegar: a nota vai menos longe, com um campo largo e forte, para abrir espaço de perto. As duas mais agudas são puxadas, uma oitava acima, e jogam para cima as notas e os inimigos por onde passam.',
-        'Slap e pop liga ou desliga em cada posição do boneco, em Itens → Dinâmica pelo estado.',
-        'O campo de força também empurra os inimigos na direção do tiro, mesmo quando a nota só passa perto. Tocar sem parar segura a horda longe.',
-        'Em Itens → Projétil, qualquer instrumento pode ter campo de força: escolha o tamanho, o empurrão e o que ele empurra (notas e inimigos, só notas ou só inimigos).',
-        'O limite do inventário subiu de 50 para 52 itens.',
+      { title: 'Partidas', items: [
+        'A animação da peça capturada foi refeita para não derrubar os quadros por segundo, em todos os modos.',
       ] },
     ],
   },

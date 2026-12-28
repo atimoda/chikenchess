@@ -2,13 +2,15 @@
 // queues and the matches): Usar on a stool or on
 // the table, a slam on a table's top, the players of the match dragged onto their
 // stools and held there while its board is open, the camera on the table, whoever walked away leaving the queue,
-// and the Chaves de ouro the match won.
+// and what the match gave: Piks and the Chave de ouro.
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { t as tr } from "@/lib/i18n"
+import { isRememberedOpen, rememberOpen } from "@/lib/pigchicken/chess-open"
+import { lobbyFromUrl } from "@/lib/pigchicken/patio-store"
 import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { CHESS_QUEUE_REACH, atChessTable, chessPrompt, chessSlamOption, chessStool, chessTop, chessTopPrompt, onChessTop, whoOf, type ChessPrompt, type ChessSide } from "@/lib/pigchicken/chess-table"
-import { chessNpcSeat, chessTableSlam, chessTableStore, chessTableUse, setChessListener, stepChessTables, takeChessEggs, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
+import { chessNpcSeat, chessTableSlam, chessTableStore, chessTableUnlock, chessTableUse, chessWatchPrompt, setChessListener, stepChessTables, takeChessEggs, takeChessRewards, type ChessTableBox } from "@/lib/pigchicken/chess-table-store"
 import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework-bus"
 
 // the tables a player of this screen is at now (the ones with fixed options show them: draw/chess-table.ts)
@@ -36,6 +38,8 @@ function stoolUnder(body: { x: number; y: number; grounded: boolean }): { box: C
 }
 // how long the players of a match take to be dragged onto their stools (ms), and how high the drag lifts them
 const DRAG_MS = 520, DRAG_LIFT = 70
+// how often a table opened before by this browser's player is asked to open again (ms; the lobby's owner answers)
+const REOPEN_MS = 4000
 
 export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, ChickenEngine][]; present?: (pid: number) => boolean }) {
   // the players being held on a stool: where each one stood when the drag began (world units) and when
@@ -45,7 +49,24 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
     const k = Math.min(1, (now - d.at) / DRAG_MS), u = k * k * (3 - 2 * k)
     return { x: d.x + (s.cx - d.x) * u, y: d.y + (s.floor - d.y) * u - Math.sin(Math.PI * k) * DRAG_LIFT, face: s.face, keepJump: true }
   }
+  const reopened = new Map<string, number>()
+  // the current player's Chave opens a table's ChickenChess (false: she has none)
+  const unlock = (box: ChessTableBox) => {
+    if (!combat.spend("key")) return false
+    rememberOpen(lobbyFromUrl(), box.id)
+    chessTableUnlock(box.id, performance.now())
+    const t = chessTop(box), x = (t.l + t.r) / 2
+    combat.addText(x, t.top - 70, tr("ChickenChess liberado!"), "#ffd34a", 22)
+    combat.burst(x, t.top - 20, 28, "#ffd34a", 260, 3)
+    return true
+  }
   return {
+    // a local player's Chaves, for the NPC that asks for one (patio-npcs.ts); it leaves her as the current player
+    keys: {
+      has(who: string) { combat.use(who); return combat.count("key") > 0 },
+      hand(who: string, table: string) { combat.use(who); const box = chessTableStore.boxes.find(b => b.id === table); return !!box && unlock(box) },
+      clicked() { combat.use("p1") },
+    },
     // once a frame, before the players: the count, the queues and the keys won
     step(now: number) {
       chessHints.clear(); chessNear.clear()
@@ -60,12 +81,20 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
       const p1 = engines.get("p1")
       if (p1) { const b = bodyOf(p1); setChessListener(b.x, b.y) }
       stepChessTables(now, near, o.present)
-      for (const { who, piks, tableId } of takeChessRewards()) {
+      // the tables whose ChickenChess was opened here before stay open
+      for (const box of chessTableStore.boxes) {
+        if (chessTableStore.isOpen(box.id) || now - (reopened.get(box.id) ?? -Infinity) < REOPEN_MS) continue
+        reopened.set(box.id, now)
+        if (isRememberedOpen(lobbyFromUrl(), box.id)) chessTableUnlock(box.id, now)
+      }
+      for (const { who, piks, tableId, key } of takeChessRewards()) {
         if (!engines.has(who)) continue
         combat.use(who)
-        combat.grant("chesskey")
         combat.grantPiks(piks)
         const e = engines.get(who)!, b = bodyOf(e)
+        if (piks > 0) combat.addText(b.x, b.y - 150, `+${piks} Piks`, "#9be37a", 18)
+        if (!key) continue
+        combat.grant("chesskey")
         combat.addText(b.x, b.y - 180, tr("Chave de ouro!"), "#ffd34a", 22)
         combat.burst(b.x, b.y - 120, 28, "#ffd34a", 260, 3)
         const tbl = chessTableStore.boxes.find(o => o.id === tableId)
@@ -89,18 +118,22 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
       if (!on) return
       const st = chessTableStore.state(on.box.id), v = chessTableStore.view
       const me = chessTableStore.who(who), here = on.stool ? chessPrompt(st, on.side, me) : null
-      const does: { side: ChessSide; prompt: ChessPrompt } | null = v?.tableId === on.box.id && v.minimized ? { side: on.side, prompt: "open" }
+      const watch = v?.tableId === on.box.id ? chessWatchPrompt(st, on.side, me) : null
+      const unlocks = st.phase === "idle" && !chessTableStore.isOpen(on.box.id) && combat.count("key") > 0
+      const does: { side: ChessSide; prompt: ChessPrompt } | null = unlocks ? { side: on.side, prompt: "unlock" } : watch ? { side: on.side, prompt: watch }
         : on.stool ? here && { side: on.side, prompt: here } : chessTopPrompt(st, on.side, me)
       if (!does) return
       const { side, prompt } = does, at = `${on.box.id}:${side}`
       if (!chessHints.has(at)) chessHints.set(at, { prompt, key })
-      if (input.grab) chessTableUse(on.box.id, side, who, performance.now())
+      if (input.grab && prompt === "unlock") unlock(on.box)
+      else if (input.grab) chessTableUse(on.box.id, side, who, performance.now())
       input.grab = false; input.grabReleased = false
       if (input.grabHeld !== undefined) input.grabHeld = false
     },
     // where a player of the match sits (world units), held there while its board is open on this screen (dragged
-    // there from where she stood first); null: not in it, or its board minimized here
-    seat(who: string, now = performance.now()): { x: number; y: number; face: number; keepJump: boolean } | null {
+    // there from where she stood first; cards: with the hand of power cards, in a ChickenChess match);
+    // null: not in it, or its board minimized here
+    seat(who: string, now = performance.now()): { x: number; y: number; face: number; keepJump: boolean; cards: boolean } | null {
       const v = chessTableStore.view
       const box = v && !v.minimized ? chessTableStore.boxes.find(b => b.id === v.tableId) : null
       const st = box ? chessTableStore.state(box.id) : null
@@ -113,7 +146,7 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
         d = { x: b.x, y: b.y, at: now }
         drags.set(who, d)
       }
-      return along(d, s, now)
+      return { ...along(d, s, now), cards: st?.match?.mode === "chicken" }
     },
     // where an NPC playing as the bot sits (world units), from the count until the table is free; from: its feet now
     npcSeat(npc: string, from: { x: number; y: number }, now = performance.now()) {
@@ -121,7 +154,7 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
       if (!box) { drags.delete(key); return null }
       const d = drags.get(key) ?? { x: from.x, y: from.y, at: now }
       drags.set(key, d)
-      return along(d, chessStool(box, at.side), now)
+      return { ...along(d, chessStool(box, at.side), now), cards: chessTableStore.state(box.id).match?.mode === "chicken" }
     },
     // the table the camera centers (world x of its middle): the one whose match the first player sits at
     focus(): number | null {
@@ -134,7 +167,7 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
     slam(x: number, y: number) {
       for (const box of chessTableStore.boxes) {
         if (!onChessTop(box, x, y)) continue
-        const option = chessTableStore.params(box.id).tags ? chessSlamOption(box, x) : null
+        const option = chessSlamOption(box, x, chessTableStore.isOpen(box.id), chessTableStore.params(box.id).tags)
         if (option) chessTableSlam(box.id, option, performance.now())
         return
       }

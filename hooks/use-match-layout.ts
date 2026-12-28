@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { cancelGameFrame, requestGameFrame } from "@/lib/game-frame"
 import { toast } from "sonner"
 import { t as tr } from "@/lib/i18n"
+import { PIECE_IMAGE_PX, pieceImage, type PieceId } from "@/lib/chess-piece-image"
 
 /** Mobile layout switch shared by campaign and online matches. */
 export function useMatchViewport(boardScale = 1) {
@@ -91,38 +92,47 @@ export function useCapturedPieces(history: readonly Move[], boardRef: RefObject<
   return player === 'w' ? { player: whiteRow, opponent: blackRow } : { player: blackRow, opponent: whiteRow }
 }
 
+const FLIGHT_MS = 430
+// where the flight is sampled: its curve in a few steps, which the browser plays by itself
+const FLIGHT_STEPS = 12
+
+/** The taken piece flies from its square to its slot of the row, which stays empty until it gets there. It is one
+ * image moved by the browser's own animation: nothing is measured nor painted again on the way. */
 function flyCapture(square: HTMLElement, target: HTMLElement) {
-  const icon = target.querySelector('svg')
-  if (!icon || !square.offsetWidth || !icon.getBoundingClientRect().width) return
-  // Leave the trophy in the flex layout. The copy is outside both clipping
-  // containers and follows the live slot even as the row shrinks to fit.
-  const flight = target.cloneNode(true) as HTMLElement
-  flight.dataset.captureFlight = square.dataset.square
-  flight.setAttribute('aria-hidden', 'true')
-  flight.className = 'fixed left-0 top-0 z-[210] pointer-events-none origin-top-left'
-  Object.assign(flight.style, { width: '64px', height: '64px' })
+  const icon = target.querySelector('svg'), piece = target.dataset.piece as PieceId | undefined
+  if (!icon || !piece || !square.offsetWidth) return
+  const image = pieceImage(piece, target.dataset.outline)
+  let flight: HTMLCanvasElement | null = null, animation: Animation | null = null
   target.style.visibility = 'hidden'
-  document.body.append(flight)
-  let frame = 0
   const finish = () => {
     cancelGameFrame(frame)
-    flight.remove()
+    animation?.cancel()
+    flight?.remove()
     target.style.visibility = ''
   }
-  const start = performance.now()
-  const draw = (now: number) => {
-    const t = Math.max(0, (now - start) / 430)
-    if (t >= 1 || !target.isConnected) return finish()
+  // measured once, when the move is already laid out
+  const frame = requestGameFrame(() => {
     const from = square.getBoundingClientRect(), to = icon.getBoundingClientRect()
-    const progress = t * (2 - t)
-    const size = from.width * 0.85 * (1 - progress) + to.width * progress
-    const x = (from.left + from.width / 2) * (1 - progress) + (to.left + to.width / 2) * progress
-    const y = (from.top + from.height / 2) * (1 - progress) + (to.top + to.height / 2) * progress
-    const lift = Math.min(42, from.height * 0.65) * 4 * progress * (1 - progress)
-    flight.style.transform = `translate3d(${x - size / 2}px, ${y - size / 2 - lift}px, 0) scale(${size / 64})`
-    flight.style.opacity = String(1 - progress * 0.1)
-    frame = requestGameFrame(draw)
-  }
-  draw(start)
+    if (!image || !to.width || typeof target.animate !== 'function') return finish()
+    // (outside the row, which clips; under no other layer)
+    flight = document.createElement('canvas')
+    flight.width = flight.height = PIECE_IMAGE_PX
+    flight.getContext('2d')?.drawImage(image, 0, 0)
+    flight.dataset.captureFlight = square.dataset.square
+    flight.setAttribute('aria-hidden', 'true')
+    flight.className = 'fixed left-0 top-0 z-[210] pointer-events-none origin-top-left'
+    const side = PIECE_IMAGE_PX / 2, lift = Math.min(42, from.height * 0.65) * 4
+    Object.assign(flight.style, { width: `${side}px`, height: `${side}px`, willChange: 'transform' })
+    document.body.append(flight)
+    const frames = Array.from({ length: FLIGHT_STEPS + 1 }, (_, i): Keyframe => {
+      const t = i / FLIGHT_STEPS, progress = t * (2 - t), mix = (a: number, b: number) => a * (1 - progress) + b * progress
+      const size = mix(from.width * 0.85, to.width)
+      const x = mix(from.left + from.width / 2, to.left + to.width / 2) - size / 2
+      const y = mix(from.top + from.height / 2, to.top + to.height / 2) - size / 2 - lift * progress * (1 - progress)
+      return { transform: `translate3d(${x}px, ${y}px, 0) scale(${size / side})`, opacity: 1 - progress * 0.1 }
+    })
+    animation = flight.animate(frames, { duration: FLIGHT_MS, fill: 'both' })
+    animation.onfinish = finish
+  })
   return finish
 }

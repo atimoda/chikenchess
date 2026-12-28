@@ -317,7 +317,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   // a big blue button that turns the Grade de blocos on once music or damage fills it (lib/pigchicken/mine-activator.ts)
   mineactivator: { label: msg('Ativador de grid de campo minado'), group: 'Grade de blocos', ...MINE_ACTIVATOR_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: MINE_ACTIVATOR_BOX.w, minH: MINE_ACTIVATOR_BOX.h },
   // a little table with a chickenchess board and a stool at each side: a match over the Pátio (lib/pigchicken/chess-table.ts)
-  chesstable: { label: msg('Mesa de chickenchess'), group: 'Jogos', ...CHESS_TABLE_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: CHESS_TABLE_BOX.w, minH: CHESS_TABLE_BOX.h },
+  chesstable: { label: msg('Mesa de xadrez'), group: 'Jogos', ...CHESS_TABLE_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: CHESS_TABLE_BOX.w, minH: CHESS_TABLE_BOX.h },
   // a hummingbird's flower (the Beija-flor-dourado's, or another's): the bird is born over it, flies loose and runs from the players (lib/pigchicken/gold-bird.ts)
   // a character with the bots' brain that lives round its spot (lib/pigchicken/npc.ts)
   npc: { label: msg('NPC'), group: 'Personagens', ...NPC_BOX, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: NPC_BOX.w, minH: NPC_BOX.h },

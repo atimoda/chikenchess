@@ -1126,7 +1126,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const weather = createWeatherPlay(combat)
     // realistic fireworks engine + Lançadores de fogos placed in the layout
     const fireworks = createFireworkSystem()
-    const zombieRules = shareZombieRules(combat), phaseWon = (clean: boolean) => { const city = playgroundCity(lobbyFromUrl()); if (city) winPhaseChallenge(city, clean) }
+    // a phase's challenge done: its prizes, and the Chave that opens something else there (the table's ChickenChess, a Baú)
+    const zombieRules = shareZombieRules(combat), phaseWon = (clean: boolean) => {
+      const city = playgroundCity(lobbyFromUrl())
+      if (!city) return
+      winPhaseChallenge(city, clean)
+      const st = engine.getMotionState()
+      combat.popPrize(st.x + liveCamera.x, st.y - liveCamera.y - 170, ["key"])
+    }
     const operaPlay = createOperaPlay(combat, fireworks, zombieRules, phaseWon)
     const factoryPlay = createFactoryPlay(combat, fireworks, zombieRules, () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], phaseWon)
     const growNotes = createGrowNotes()
@@ -1177,7 +1184,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let cameraBeforeGhost: { x: number; y: number } | null = null
     const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
     // the layout's NPCs (patio-npcs.ts), in the same camera
-    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current) : null
+    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current, { has: id => chessPlay.keys.has(id), hand: (id, table) => chessPlay.keys.hand(id, table), clicked: () => chessPlay.keys.clicked() }) : null
     // the birds of the layout's Galinheiros (coop-flock.ts), beside them
     const flock = npcHostRef.current ? createCoopFlock(npcHostRef.current) : null
     if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen } })
@@ -2299,7 +2306,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         combat.equipFromConfig(configItem)
       }
       // (she stays where its stool is, in the seated pose, until she gets up)
-      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); const ps = at || cs || ts ? null : playgroundPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
+      { const seat = combat.seated, at = seat && seatSpot(seat); if (p1Seated !== !!seat) document.body.classList.toggle("pigchicken-seated", !!seat); p1Seated = !!seat; const cs = at ? null : chessPlay.seat("p1"); chessSeats.set("p1", cs?.cards ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat("p1"); const ps = at || cs || ts ? null : playgroundPlay.seat("p1"); engine.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
       engine.setGame({ throwCharging: !!combat.held && !wh.open && (combat.throwCharge > 0 || (d.reticle === 'grenade' && d.fireMode === 'charge' && combat.fireCharge > 0)) })
       // the Itens panel follows the item the main player holds
       // (empty-handed, Pig and Ken hit with the chain and the tail: the panel opens on them)
@@ -2447,7 +2454,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         markHover(combat, grabLabel(controls, devs))
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
-        { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
+        { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs?.cards ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
         eng.setGame({ speedMult: chorusSpeed(id), throwCharging: !!combat.held && (combat.throwCharge > 0 || (xd.reticle === 'grenade' && xd.fireMode === 'charge' && combat.fireCharge > 0)), throwHeld: xa.throw && eng.canThrow() && !!combat.held && !combat.throwVoid, aimFace: xa.throw && eng.canThrow() && rs && Math.abs(rs.x) > 0.2 ? Math.sign(rs.x) : null, lookAngle: aimStick || xKeys || botAim !== null ? angle : null, ...effectGame(combat.effect, xd.weight * combat.footwork, combat.effects) })
         const xsw = combat.swing
         eng.setPeck(combat.peck)

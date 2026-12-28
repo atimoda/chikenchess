@@ -43,6 +43,9 @@ export interface GameWidgetLayoutOptions {
   crossfader?: number
   /** Where the crossfader lives: alongside the board ('board') or inside the Mixer widget ('mixer'). */
   crossfaderPosition?: 'board' | 'mixer'
+  /** Opening places of the Mixer and the Score other than the campaign's (a match over the Pátio); minTop: how near
+   * the root's top they may start. */
+  anchors?: { mixer: { dx: number; dy: number }; knobs: { dx: number; dy: number }; minTop: number }
   widgets: Partial<Record<'knobs' | 'pieceDebug' | 'globalPanel' | 'mixer' | 'spectrogram' | 'liveCode' | 'botControl', GameWidgetLayoutItem>>
 }
 
@@ -223,9 +226,10 @@ export function useGameWidgetLayout(options: GameWidgetLayoutOptions) {
         const design = DESIGN_ANCHORS[panel.id as keyof typeof DESIGN_ANCHORS]
         if (design) {
           const height = panel.ref.current?.offsetHeight || panel.height
-          const designX = design.fromBoard === 'left' ? left + design.dx - width : right + design.dx
+          const own = latest.current.anchors, { dx, dy } = own?.[panel.id as keyof typeof DESIGN_ANCHORS] ?? design
+          const designX = design.fromBoard === 'left' ? left + dx - width : right + dx
           anchor = Math.max(8, Math.min(designX, root.width - width - 8))
-          targetY = Math.max(56, Math.min(board.top - root.top + design.dy, root.height - height - 8))
+          targetY = Math.max(own?.minTop ?? 56, Math.min(board.top - root.top + dy, root.height - height - 8))
         }
         next[panel.id] = anchor
         next[`${panel.id}:y`] = targetY
