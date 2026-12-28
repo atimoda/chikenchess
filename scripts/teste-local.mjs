@@ -128,6 +128,12 @@ function dropWorktree() {
   fs.rmSync(WORK, { recursive: true, force: true })
 }
 
+/** Whether a PR already in the test branch only merged into itself things the branch has, such as main. */
+function onlyCaughtUp({ ref, number }) {
+  if (!number || !testMerges(revision('HEAD', gitWork)).some(merge => merge.pr === number)) return false
+  return !lines(gitWork(['rev-list', '--no-merges', ref, '^HEAD']).out).length
+}
+
 /** Merges one item. Returns null, or the files left in conflict. */
 function mergeItem(item) {
   const got = gitWork(['merge', '--no-ff', '--no-verify', '-m', item.label, item.ref], { allowFail: true })
@@ -138,6 +144,13 @@ function mergeItem(item) {
     if (note) settled.add(note)
   }
   const files = unresolved()
+  if (files.length && onlyCaughtUp(item)) {
+    // the same changes were already put together here, conflicts included: keep that result
+    gitWork(['reset', '--quiet', '--hard'])
+    gitWork(['merge', '--no-ff', '--no-verify', '-s', 'ours', '-m', item.label, item.ref])
+    say(`${item.name} só se atualizou com a main: mantive a junção que já existia.`)
+    return null
+  }
   if (files.length) return files
   gitWork(['commit', '--quiet', '--no-verify', '--no-edit'])
   return null

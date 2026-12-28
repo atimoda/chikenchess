@@ -60,6 +60,16 @@ async function world(t) {
       open.set(number, repo)
       return git(author, 'rev-parse', 'HEAD')
     },
+    /** The PR merges main into itself, with `files` as the resolution. */
+    catchUp(number, files) {
+      git(author, 'fetch', '-q', 'origin', 'main', `refs/pull/${number}/head:refs/catch/${number}`)
+      git(author, 'checkout', '-q', '--detach', `refs/catch/${number}`)
+      spawnSync('git', ['merge', '-q', 'origin/main'], { cwd: author, env })
+      write(author, files)
+      git(author, 'add', '-A'); git(author, 'commit', '-qm', 'Merge main')
+      git(author, 'push', '-qf', 'origin', `HEAD:refs/pull/${number}/head`)
+      return git(author, 'rev-parse', 'HEAD')
+    },
     mergeToMain(commit, { squash = false } = {}) {
       git(author, 'fetch', '-q', 'origin'); git(author, 'checkout', '-q', '--detach', 'origin/main')
       git(author, 'merge', '-q', ...(squash ? ['--squash'] : ['--no-ff', '-m', 'Merge pull request']), commit)
@@ -139,6 +149,24 @@ test('a rebuild learns the resolutions from the old branch and keeps its order',
   assert.equal(got.code, 0, got.out)
   assert.match(w.read('a.txt'), /both/)
   assert.equal(w.git(w.mac, 'log', '--first-parent', '--merges', '--format=%s'), 'Teste local: PR 1\nTeste local: PR 2')
+})
+
+test('a PR that only caught up with main does not bring back a conflict already resolved', async t => {
+  const w = await world(t)
+  const one = w.pr(1, w.line('a.txt', 3, 'one')); w.pr(2, w.line('a.txt', 3, 'two'))
+  assert.equal((await w.run()).code, 2)
+  fs.writeFileSync(path.join(w.work, 'a.txt'), w.line('a.txt', 3, 'one and two')['a.txt'])
+  assert.equal((await w.run()).code, 0)
+  // main receives PR 1; PR 2 merges main and resolves the same lines in its own way
+  w.mergeToMain(one); w.open.delete(1)
+  const two = w.catchUp(2, w.line('a.txt', 3, 'two, then one'))
+  let got = await w.run()
+  assert.equal(got.code, 0, got.out)
+  assert.match(got.out, /PR 2 só se atualizou com a main/); assert.match(w.read('a.txt'), /one and two/)
+  // a real change still comes in
+  w.pr(2, w.line('a.txt', 3, 'two again'), { from: two })
+  got = await w.run()
+  assert.equal(got.code, 0, got.out); assert.match(w.read('a.txt'), /two again/)
 })
 
 test('a PR left out during a conflict lets the rest go on', async t => {
