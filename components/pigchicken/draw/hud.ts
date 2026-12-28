@@ -271,8 +271,16 @@ export function barSlotAt(xs: readonly number[], size: number, x: number): { slo
   xs.forEach((sx, i) => { const d = x < sx ? sx - x : x > sx + size ? x - sx - size : 0; if (d < dist) { dist = d; best = i } })
   return { slot: best, after: x > (xs[best] ?? 0) + size / 2 }
 }
+// whether a point (px from the bar's top left end) is off the bar: farther from every slot than a finger's slip while
+// reordering. An item let go there leaves the inventory
+const BAR_OUT = 26
+export function offBar(xs: readonly number[], size: number, x: number, y: number): boolean {
+  const dy = y < 0 ? -y : Math.max(0, y - size)
+  return xs.every(sx => Math.hypot(x < sx ? sx - x : Math.max(0, x - sx - size), dy) > BAR_OUT)
+}
 // a slot being dragged on the first player's bar: which one, where the pointer is (screen) and where it would go
-export type BarDrag = { from: number; x: number; y: number; to: number; after: boolean }
+// (out: off the bar, it would be thrown)
+export type BarDrag = { from: number; x: number; y: number; to: number; after: boolean; out: boolean }
 // the ammo bar along the bottom of a slot: the whole width, one segment per shot (or blow), the loaded ones lit.
 // What is coming back (the reload of the held item, the gradual auto reload) fills in a paler colour, so it also
 // works as the cooldown's bar. Segments too thin to tell apart are drawn as one bar
@@ -441,16 +449,20 @@ export function drawInventory(ctx: Ctx, combat: Combat, row: number, bottom: boo
     }
   }
   ctx.globalAlpha = 1
-  // dragging: a line where the slot would go (in the colour of the group it would join) and the item on the pointer
+  // dragging: a line where the slot would go (in the colour of the group it would join) and the item on the pointer;
+  // off the bar, only the item, with no slot round it and no line: let go there, it is thrown
   if (drag && slots[drag.from]) {
     const to = Math.min(drag.to, n - 1), before = !slots[to] || !drag.after
     const gx = before ? x0 + g.xs[to] - gap / 2 : x0 + g.xs[to] + size + gap / 2
-    ctx.fillStyle = slots[to] ? GROUP_COLORS[groups[to]] ?? "#ffffff" : GROUP_COLORS[2]
-    roundRect(ctx, gx - 1.5, y - 4, 3, size + 8, 1.5); ctx.fill()
     const ds = size * 0.9
-    ctx.save(); ctx.globalAlpha = 0.9
-    roundRect(ctx, drag.x - ds / 2, drag.y - ds / 2, ds, ds, r); ctx.fillStyle = "rgba(38,92,88,0.7)"; ctx.fill()
-    ctx.lineWidth = 1.5; ctx.strokeStyle = "#5ee8d8"; ctx.stroke()
+    ctx.save()
+    if (!drag.out) {
+      ctx.fillStyle = slots[to] ? GROUP_COLORS[groups[to]] ?? "#ffffff" : GROUP_COLORS[2]
+      roundRect(ctx, gx - 1.5, y - 4, 3, size + 8, 1.5); ctx.fill()
+      ctx.globalAlpha = 0.9
+      roundRect(ctx, drag.x - ds / 2, drag.y - ds / 2, ds, ds, r); ctx.fillStyle = "rgba(38,92,88,0.7)"; ctx.fill()
+      ctx.lineWidth = 1.5; ctx.strokeStyle = "#5ee8d8"; ctx.stroke()
+    }
     ctx.translate(drag.x, drag.y); drawItem(ctx, slots[drag.from]!.item, ds * 0.79, ds * 0.75)
     ctx.restore()
   }

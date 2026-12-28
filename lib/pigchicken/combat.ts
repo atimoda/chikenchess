@@ -452,6 +452,7 @@ export type FrameInput = {
   pickVariations?: boolean
   groupVariations?: boolean
   move?: { from: number; to: number; after: boolean } | null // a slot dragged on the bar, dropped before / after another
+  toss?: { item: Owned; x: number; y: number } | null // an item dragged out of the bar, let go at this world point: thrown there as softly as it goes
   deselect?: boolean // empty hands without dropping anything; cancels prepared actions
   cancelFire?: boolean // UI, focus loss or a grabbed/portal chicken cancels preparation
   grab?: boolean // standing on an item: takes it (free slot) or swaps it with the held one (full inventory)
@@ -3867,10 +3868,34 @@ export function createCombat() {
   }
 
   // a throw let go now: its speed at this charge (0..1), plus half of her own run
-  function throwVelocity(angle: number, charge: number, bodyVx: number) {
-    const d = def()
+  function throwVelocity(angle: number, charge: number, bodyVx: number, d = def()) {
     const v = d.throwMin + (Math.max(d.throwMin, d.throwSpeed) - d.throwMin) * charge
     return { vx: Math.cos(angle) * v + bodyVx * 0.5, vy: Math.sin(angle) * v }
+  }
+
+  // an item leaves her wing (or her inventory) through the air; whoever calls it takes it off the inventory
+  function throwOwned(o: Owned, d: ItemDef, from: { x: number; y: number }, angle: number, charge: number, bodyVx: number) {
+    const { vx, vy } = throwVelocity(angle, charge, bodyVx, d)
+    sound('throw', null)
+    const spin = (Math.cos(angle) >= 0 ? 1 : -1) * (8 + 10 * charge)
+    thrown.push({ x: from.x, y: from.y, vx, vy, spin, angle, owned: o, damage: d.throwDamage * (0.4 + 0.6 * charge), hit: false, room: shotRooms.get(active), by: active })
+    if (netOn) netShots.push({ k: 'th', i: o.item, x: from.x, y: from.y, vx, vy, sp: spin, a: angle })
+  }
+
+  // an item dragged out of the bar: a throw with no charge towards the point where it was let go. One that is away
+  // (a Boomerang in the air) or being eaten stays. Another item than the held one leaves without touching her wing;
+  // the held one gives way to the one before it, as in a throw
+  function tossOut(toss: { item: Owned; x: number; y: number }, from: { x: number; y: number }, bodyVx: number) {
+    const o = toss.item, i = inv.indexOf(o), h = held()
+    if (i < 0 || o.out || o.flying || (o === h && consumption)) return
+    throwOwned(o, o === h ? def() : skilled(items[o.item]), from, Math.atan2(toss.y - from.y, toss.x - from.x), 0, bodyVx)
+    if (o === h) {
+      stopBeam(); removeHeld(); cur = Math.max(0, i - 1)
+      reloadT = 0; burstLeft = 0; chargeT = 0; pumpT = 0
+      return
+    }
+    inv.splice(i, 1)
+    cur = h ? inv.indexOf(h) : inv.length
   }
 
   // the arc a throw let go now would fly (a dry run of the thrown item's flight): until it lands or hits a target
@@ -6266,10 +6291,11 @@ export function createCombat() {
       let stoodUp = false
       if (seated) {
         if (!seats.includes(seated.seat) || seated.seat.yield || (input.grab && !input.grabKeep) || (seatKeepsJump(seated.seat.kind) && input.melee) || body.state === 'held' || body.state.startsWith('portal')) { standUp(); stoodUp = true; input = { ...input, grab: false, grabHeld: false, grabReleased: false, runPressed: false } }
-        else input = { ...input, ...NO_SWITCH, move: null, deselect: false, melee: false, throwHeld: false, throwReleased: false, reload: false, grab: false, grabHeld: false, grabReleased: false, runPressed: false }
+        else input = { ...input, ...NO_SWITCH, move: null, toss: null, deselect: false, melee: false, throwHeld: false, throwReleased: false, reload: false, grab: false, grabHeld: false, grabReleased: false, runPressed: false }
       }
       // rearranging the bar never changes what she holds (nor what is being done with it)
       if (input.move) moveSlot(input.move.from, input.move.to, input.move.after)
+      if (input.toss) tossOut(input.toss, opts.throwOrigin ?? origin, body.vx)
       if (input.deselect) {
         stopBeam(); peck = null; peckPrep = 0; swing = null; consumption = null; heavyItem = null; heavyT = 0
         cur = inv.length; reloadT = 0; burstLeft = 0; chargeT = 0; pumpT = 0
@@ -6728,12 +6754,7 @@ export function createCombat() {
         const t = held()
         if (t) {
           const p = Math.min(1, throwT / Math.max(0.05, d.throwCharge))
-          const { vx, vy } = throwVelocity(throwAngle, p, body.vx)
-          sound('throw', null)
-          const throwFrom = opts.throwOrigin ?? origin
-          const spin = (Math.cos(throwAngle) >= 0 ? 1 : -1) * (8 + 10 * p)
-          thrown.push({ x: throwFrom.x, y: throwFrom.y, vx, vy, spin, angle: throwAngle, owned: t, damage: d.throwDamage * (0.4 + 0.6 * p), hit: false, room: shotRooms.get(active), by: active })
-          if (netOn) netShots.push({ k: 'th', i: t.item, x: throwFrom.x, y: throwFrom.y, vx, vy, sp: spin, a: throwAngle })
+          throwOwned(t, d, opts.throwOrigin ?? origin, throwAngle, p, body.vx)
           const thrownAt = cur
           removeHeld(); reloadT = 0
           // the next item in the wing: the one before the thrown one (the new first when it was the first; empty

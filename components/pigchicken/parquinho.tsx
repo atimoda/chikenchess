@@ -30,7 +30,7 @@ import { PATIO_ZOOM, patioPiks, type PatioPiks, type PatioZoom } from "@/lib/pig
 import { type ItemGlow } from "@/lib/pigchicken/item-glow"
 import { CONSUMABLE_LIMITS } from "@/lib/pigchicken/items"
 import { chessHandPose, heldItemPose } from "@/lib/pigchicken/held-pose"
-import { createCombat, lookDoses, type Box, type Catchable, type Effect, type MusicOut, type ShotRoom, type SoulPortal, type StringAim, type WorldCarry } from "@/lib/pigchicken/combat"
+import { createCombat, lookDoses, type Box, type Catchable, type Effect, type MusicOut, type Owned, type ShotRoom, type SoulPortal, type StringAim, type WorldCarry } from "@/lib/pigchicken/combat"
 import { createNetWorldSync } from "@/lib/pigchicken/net-world-sync"
 import { getNetState, remoteChicken } from "@/lib/chicken/online-room"
 import { chickNumber, chickStyleOf } from "@/lib/chicken/net-chicks"
@@ -206,7 +206,7 @@ import { sketchPath, drawnPath, flickTimes, liveTarget, type DrawnTime, type Swi
 import { aimReach } from "@/lib/pigchicken/aim-volume"
 import { drawVolumeRing } from "@/components/pigchicken/draw/volume-ring"
 import { drawHookDot, drawHookSpin } from "@/components/pigchicken/draw/hook"
-import { drawReticle, pressStep, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR, invGeom, barSlotAt, showKeyHints, drawInventory, wheelGeom, drawWheel, type BarDrag } from "@/components/pigchicken/draw/hud"
+import { drawReticle, pressStep, drawThrowPath, INV_SIZE, INV_TOP, INV_STACK, invRowY, BAR, invGeom, barSlotAt, offBar, showKeyHints, drawInventory, wheelGeom, drawWheel, type BarDrag } from "@/components/pigchicken/draw/hud"
 import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares } from "@/components/pigchicken/draw/souls"
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
@@ -517,10 +517,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
   // the modo chickenchess hides the first player's bar (its click layer too) while she plays a match at a table
   const chessHidesBar = useSyncExternalStore(chessTableStore.subscribe, () => chessTableStore.modeFor("p1"), () => false)
   // which of those slots hold an item (the empty one does not drag)
-  const barItems = useRef<boolean[]>([false])
-  // a slot dragged on the first player's bar (null: none) and a drop waiting for the next frame
-  const barDrag = useRef<(BarDrag & { pointer: number; x0: number; y0: number; active: boolean }) | null>(null)
+  const barItems = useRef<(Owned | null)[]>([null])
+  // a slot dragged on the first player's bar (null: none) and a drop waiting for the next frame: on another slot, or
+  // off the bar (the item and where on the screen it was let go: it is thrown that way)
+  const barDrag = useRef<(BarDrag & { item: Owned | null; pointer: number; x0: number; y0: number; active: boolean }) | null>(null)
   const barMove = useRef<{ from: number; to: number; after: boolean } | null>(null)
+  const barToss = useRef<{ item: Owned; x: number; y: number } | null>(null)
   const equipRequestRef = useRef(equipRequest); equipRequestRef.current = equipRequest
   const inventoryLimitRef = useRef(inventoryLimit)
   inventoryLimitRef.current = inventoryLimit
@@ -1715,7 +1717,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // a click or a tap on what Pegar offers: Pegar pressed for this frame (let go on the next)
       const act = grabTap && !dragged ? { ...actNow, grab: true } : actNow
       grabTap = false
-      if (dragged) { mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null; slotPick = 0; slotTap.current = 0; barMove.current = null; wheel = 0 }
+      if (dragged) { mouseBtn.fire = false; lWalk = false; rDown = null; rUp = null; slotPick = 0; slotTap.current = 0; barMove.current = null; barToss.current = null; wheel = 0 }
       const an = controls.analog
       const devs = activeDevices
       if (noMouse() && (mouse || mouseBtn.fire || mouseBtn.throw || rDown)) { mouse = null; mouseBtn.fire = false; mouseBtn.throw = false; lWalk = false; rDown = null; rUp = null }
@@ -1731,7 +1733,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const slots = combat.inventory, nSlots = slots.length
       const slotsKey = `${combat.inventoryGroups.join("")}:${combat.current}:${slots.some(Boolean) ? 1 : 0}`
       if (slotsKey !== slotsShown) { slotsShown = slotsKey; setInvKey(slotsKey) }
-      barItems.current = slots.map(Boolean)
+      barItems.current = slots
       let wheelPick = 0
       const showWheel = (on: boolean) => {
         if (wh.open === on) return
@@ -2022,6 +2024,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const group = wh.open ? null : groupPick
       const move = barMove.current
       barMove.current = null
+      const tossAt = barToss.current && engine.canThrow() ? unzoom(barToss.current) : null
+      const toss = tossAt ? { item: barToss.current!.item, x: tossAt.x + camX, y: tossAt.y - camY } : null
+      barToss.current = null
       const input = {
         deselect: act.deselectItem && !prev.deselectItem,
         cancelFire: cancelPecks || wh.open || fireBlock || document.hidden || st.held || st.state.startsWith('portal'),
@@ -2042,7 +2047,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         })(), pick: wh.open ? 0 : pick, slot: wheelPick || slotPick || slotTap.current, grab: act.grab && !prev.grab, grabHeld: act.grab, grabReleased: !act.grab && !!prev.grab, grabRun: engine.grabIsRun(), runPressed: act.run && !prev.run && engine.runStores(),
         grabKeep: !!combat.seated && grabIsSeatBind(controls, devs, drumKeys, padButtonValues(devs), seatTokens(seatBindsOf(combat.seated.kind), controls, devs, drumKit())) || (p1Clave && engine.grabIsRun()),
         fireDepth: wh.open || fireBlock ? 0 : fireDepth(controls, devs, padButtonValues(devs)), moves: movesOf(act),
-        groupPick: group, move, pickVariations: pickVar, groupVariations: groupVariations(controls, group),
+        groupPick: group, move, toss, pickVariations: pickVar, groupVariations: groupVariations(controls, group),
         variation: !wh.open && variationPress(act, prev),
       }
       slotPick = 0; slotTap.current = 0
@@ -3563,7 +3568,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       <MatrixVision />
       <div ref={hudRef} className="pointer-events-none absolute left-3 z-[120] font-mono text-[11px] text-[#93a79a]" style={{ bottom: groundHeight + 10 }} />
       {/* the inventory bar is drawn on the canvas; this invisible layer sits on top of it: a click or a tap equips the
-          slot under it, pressing and dragging moves the item to another place (it joins the group it is dropped in).
+          slot under it, pressing and dragging moves the item to another place (it joins the group it is dropped in);
+          let go off the bar, the item is thrown that way with the least force.
           In edit mode the Movable's drag handle covers it, so moving the bar never equips. */}
       {engine && (() => {
         const labels = barLabels(controls, devices, lifted)
@@ -3574,12 +3580,17 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const left = g.x - (moved?.x ?? 0)
         // the pointer's place along the bar (px from its left end), from any slot's button
         const slotAt = (e: ReactPointerEvent<HTMLButtonElement>) => barSlotAt(g.xs, g.size, e.clientX - (e.currentTarget.parentElement?.getBoundingClientRect().left ?? 0))
+        const isOff = (e: ReactPointerEvent<HTMLButtonElement>) => {
+          const box = e.currentTarget.parentElement?.getBoundingClientRect()
+          return !!box && offBar(g.xs, g.size, e.clientX - box.left, e.clientY - box.top)
+        }
         const end = (e: ReactPointerEvent<HTMLButtonElement>, drop: boolean) => {
           const d = barDrag.current
           if (!d || d.pointer !== e.pointerId) return
           barDrag.current = null
           if (!drop) return
           if (!d.active) { slotTap.current = d.from + 1; return }
+          if (d.out) { if (d.item) barToss.current = { item: d.item, x: d.x, y: d.y }; return }
           if (d.to !== d.from) barMove.current = { from: d.from, to: d.to, after: d.after }
         }
         return (
@@ -3589,7 +3600,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             style={lifted ? { left, top: invRowY(0), width: g.w, height: g.size } : { left, bottom: BAR.bottom + BAR.tab, width: g.w, height: g.size }}
           >
             {!editing && !invEmpty && !chessHidesBar && (
-              <div data-chicken-ignore role="toolbar" aria-label={t("Inventário: clique para equipar, arraste para mudar a ordem")} className="relative h-full w-full">
+              <div data-chicken-ignore role="toolbar" aria-label={t("Inventário: clique para equipar, arraste para mudar a ordem ou largue fora para arremessar")} className="relative h-full w-full">
                 {g.xs.map((x, i) => (
                   <button
                     key={i}
@@ -3602,18 +3613,18 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
                     onPointerDown={e => {
                       e.preventDefault(); e.stopPropagation()
                       e.currentTarget.setPointerCapture?.(e.pointerId)
-                      barDrag.current = { from: i, to: i, after: false, x: e.clientX, y: stageY(e.clientY), x0: e.clientX, y0: stageY(e.clientY), pointer: e.pointerId, active: false }
+                      barDrag.current = { from: i, to: i, after: false, out: false, item: barItems.current[i] ?? null, x: e.clientX, y: stageY(e.clientY), x0: e.clientX, y0: stageY(e.clientY), pointer: e.pointerId, active: false }
                     }}
                     onPointerMove={e => {
                       const d = barDrag.current
                       if (!d || d.pointer !== e.pointerId) return
                       d.x = e.clientX; d.y = stageY(e.clientY)
                       if (!d.active && barItems.current[d.from] && Math.hypot(d.x - d.x0, d.y - d.y0) > BAR_DRAG_START) d.active = true
-                      if (d.active) { const at = slotAt(e); d.to = at.slot; d.after = at.after }
+                      if (d.active) { const at = slotAt(e); d.to = at.slot; d.after = at.after; d.out = isOff(e) }
                     }}
                     onPointerUp={e => end(e, true)}
                     onPointerCancel={e => end(e, false)}
-                    onLostPointerCapture={e => end(e, true)}
+                    onLostPointerCapture={e => end(e, !barDrag.current?.out)}
                     onContextMenu={e => e.preventDefault()}
                   />
                 ))}

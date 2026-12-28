@@ -603,6 +603,62 @@ test('dragging a slot moves it before / after another, joining that group; the h
   step(c, { move: { from: 4, to: 0, after: false } }); assert.deepEqual(names(c), ['bat', 'pistol', 'rifle', 'flute', null])
 })
 
+test('an item dragged off the bar is thrown towards where it was let go, with the least force; the held one stays in the wing', () => {
+  const c = createCombat()
+  c.give('flute'); c.give('pistol'); c.give('rifle')
+  assert.equal(c.held.item, 'rifle')
+  const flute = c.inventory[0], min = ONE_SCALE.flute.throwMin
+  step(c, { toss: { item: flute, x: -300, y: -400 } })
+  assert.deepEqual(names(c), ['pistol', 'rifle', null])
+  assert.equal(c.held.item, 'rifle')
+  assert.equal(c.thrown.length, 1)
+  const t = c.thrown[0]
+  assert.equal(t.owned, flute)
+  // up and to the left, at the least speed (the frame's gravity already pulled it down a little)
+  assert.ok(Math.abs(t.vx + min * 0.6) < 1e-6)
+  assert.ok(Math.abs(t.vy + min * 0.8 - 1500 * 0.016) < 1e-6)
+  for (let i = 0; i < 200 && c.thrown.length; i++) step(c)
+  assert.equal(c.pickups.length, 1)
+  assert.equal(c.pickups[0].owned, flute)
+  assert.ok(c.pickups[0].x < 0)
+})
+
+test('the held item dragged off the bar gives way to the one before it; one that is not hers any more, or is away, stays put', () => {
+  const c = createCombat()
+  c.give('flute'); c.give('pistol'); c.give('maryjane')
+  const [flute, pistol, bear] = c.inventory
+  step(c, { toss: { item: bear, x: 200, y: 0 } })
+  assert.deepEqual(names(c), ['flute', 'pistol', null])
+  assert.equal(c.held, pistol)
+  assert.equal(c.thrown[0].owned.ammo, 1)
+  assert.equal(c.effect, null)
+  // the same item again: it already left
+  step(c, { toss: { item: bear, x: 200, y: 0 } })
+  assert.equal(c.thrown.length, 1)
+  pistol.out = 1
+  step(c, { toss: { item: pistol, x: 200, y: 0 } })
+  assert.deepEqual(names(c), ['flute', 'pistol', null])
+  pistol.out = 0
+  // empty hands stay empty, down to the last item
+  step(c, { deselect: true })
+  step(c, { toss: { item: flute, x: 200, y: 0 } })
+  assert.equal(c.held, null)
+  step(c, { toss: { item: pistol, x: 200, y: 0 } })
+  assert.deepEqual(names(c), [null])
+})
+
+test('off the bar: past a finger\'s slip from every slot, on any side; between its slots is still the bar', () => {
+  const { offBar } = loadTs('components/pigchicken/draw/hud.ts')
+  const xs = [0, 62, 400], size = 56
+  assert.equal(offBar(xs, size, 30, 30), false)
+  assert.equal(offBar(xs, size, 59, -20), false)
+  assert.equal(offBar(xs, size, 30, -40), true)
+  assert.equal(offBar(xs, size, 30, size + 40), true)
+  assert.equal(offBar(xs, size, -40, 30), true)
+  // the gap between the halves of a split bar
+  assert.equal(offBar(xs, size, 250, 30), true)
+})
+
 test('an item taken again goes back to its own group, at its end', () => {
   const c = createCombat()
   c.give('flute'); c.give('pistol')
