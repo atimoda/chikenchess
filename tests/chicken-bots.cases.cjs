@@ -462,5 +462,24 @@ test("a challenger's invitation: every way through its talk ends in a match, a g
   assert.deepEqual(walk('other', []), [['other', 'go'], 'end'])
   assert.deepEqual(walk('full', []), [['full', 'wait'], 'end'])
   // its wait is kept in order and in its limits; a line that is not there is no line
-  assert.deepEqual(N.normalizeNpc({ chess: { wait: [90, 2], approach: 'zz' } }).chess, { wait: [2, 60], approach: '', other: '', full: '' })
+  assert.deepEqual(N.normalizeNpc({ chess: { wait: [90, 2], approach: 'zz' } }).chess, { game: 'chess', bot: 'easy', wait: [2, 60], approach: '', other: '', full: '', nokey: '' })
+  // the other ready-made ones: plain chess with something on the table, and ChickenChess for who brings a Chave
+  const talk = (talk, picks, hasKey) => {
+    const m = N.normalizeNpc({ routine: 'chess', ...talk }), said = []
+    for (let id = m.lines[0].id; ;) {
+      said.push(id)
+      const line = m.lines.find(l => l.id === id), pick = line.choices.length ? line.choices.findIndex(c => c.text === picks[0]) : 0
+      if (line.choices.length) picks = picks.slice(1)
+      const way = N.npcTalkWay(m, id, pick), next = N.npcTalkNext(m, id, pick, hasKey)
+      if (!next) return [said, way]
+      id = next
+    }
+  }
+  const bet = N.npcChessChallenge([say], { yes: 'Valendo.', no: 'Mesmo?' })
+  assert.deepEqual(talk(bet, ['Sim', 'Opa, bora']), [['l1', 'ask', 'yes'], 'play'])
+  assert.deepEqual(talk(bet, ['Não', 'Então bora.']), [['l1', 'ask', 'no'], 'play'])
+  assert.deepEqual(talk(bet, ['Não', 'Não quero mesmo, valeu']), [['l1', 'ask', 'no'], 'end'])
+  assert.deepEqual(talk(N.npcKeyChallenge(), ['Sim', 'Entregar a Chave'], true), [['ask', 'know', 'hand'], 'play'])
+  assert.deepEqual(talk(N.npcKeyChallenge(), ['Bora'], false), [['ask', 'nokey'], 'chess'])
+  assert.deepEqual(talk(N.npcKeyChallenge(), ['Agora não'], false), [['ask', 'nokey', 'bye'], 'end'])
 })

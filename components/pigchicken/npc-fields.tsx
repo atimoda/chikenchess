@@ -15,7 +15,9 @@ import { botField, type BotNum } from "@/components/pigchicken/bots-panel"
 import { LOOK_ART } from "@/lib/chicken/look-art"
 import { BOT_FOLLOW_META, BOT_LEVEL_KEYS, BOT_LEVEL_META, type BotParamMeta, type BotParams } from "@/lib/chicken/bot-brain"
 import { botParams, subscribeBotParams } from "@/lib/chicken/bot-params"
-import { NPC_BARKS_MAX, NPC_BARK_MAX, NPC_CHOICES_MAX, NPC_CHOICE_MAX, NPC_LINES_MAX, NPC_LINE_MAX, NPC_NAME_MAX, NPC_RADIUS, NPC_ROUTINES, NPC_ROUTINE_LABELS, NPC_WAIT, newNpcLineId, npcBotParams, npcChallenge, npcLevelKey, type NpcAi, type NpcLine, type NpcParams, type NpcRoutine } from "@/lib/pigchicken/npc"
+import { NPC_BARKS_MAX, NPC_BARK_MAX, NPC_CHOICES_MAX, NPC_CHOICE_MAX, NPC_GAMES, NPC_GAME_LABELS, NPC_LINES_MAX, NPC_LINE_MAX, NPC_NAME_MAX, NPC_RADIUS, NPC_ROUTINES, NPC_ROUTINE_LABELS, NPC_WAIT, newNpcLineId, npcBotParams, npcInvitation, npcLevelKey, type NpcAi, type NpcGame, type NpcLine, type NpcParams, type NpcRoutine } from "@/lib/pigchicken/npc"
+import { BOT_LEVEL_NAMES, type BotLevel } from "@/lib/chess-bots"
+import { CHESS_BOT_LEVELS } from "@/lib/pigchicken/chess-table"
 import { requestNpcTalk } from "@/lib/pigchicken/npc-talk-store"
 
 const FIELD = "h-9 rounded-md border border-white/15 bg-[#0b110e] px-2"
@@ -77,11 +79,30 @@ export function NpcFields({ id, npc, onChange, onEnd }: { id: string; npc: NpcPa
       <StepSelect aria-label={t("Rotina")} value={npc.routine} onChange={e => {
         const routine = e.target.value as NpcRoutine
         // (a challenger with nothing to say starts with the ready-made invitation)
-        onChange({ ...npc, routine, ...(routine === "chess" && !npc.lines.length ? npcChallenge() : {}) })
+        onChange({ ...npc, routine, ...(routine === "chess" && !npc.lines.length ? npcInvitation(npc.chess.game) : {}) })
       }} className={FIELD}>
         {NPC_ROUTINES.map(r => <option key={r} value={r}>{t(NPC_ROUTINE_LABELS[r])}</option>)}
       </StepSelect>
     </label>
+    {npc.routine === "chess" && <div className="grid grid-cols-2 gap-2">
+      <label className="grid gap-1">
+        <span>{t("O que joga")}</span>
+        <StepSelect aria-label={t("O que joga")} value={npc.chess.game} onChange={e => {
+          const game = e.target.value as NpcGame
+          // (a ready-made invitation nobody rewrote changes with the game; the wait and the difficulty stay)
+          const ready = same(npc.lines, npcInvitation(npc.chess.game).lines) ? npcInvitation(game) : null
+          onChange(ready ? { ...npc, lines: ready.lines, first: "", chess: { ...ready.chess, wait: npc.chess.wait, bot: npc.chess.bot } } : { ...npc, chess: { ...npc.chess, game } })
+        }} className={FIELD}>
+          {NPC_GAMES.map(g => <option key={g} value={g}>{t(NPC_GAME_LABELS[g])}</option>)}
+        </StepSelect>
+      </label>
+      <label className="grid gap-1">
+        <span>{t("Dificuldade")}</span>
+        <StepSelect aria-label={t("Dificuldade")} value={npc.chess.bot} onChange={e => onChange({ ...npc, chess: { ...npc.chess, bot: e.target.value as BotLevel } })} className={FIELD}>
+          {CHESS_BOT_LEVELS.map(l => <option key={l} value={l}>{t(BOT_LEVEL_NAMES[l])}</option>)}
+        </StepSelect>
+      </label>
+    </div>}
     {(npc.routine === "follow" || npc.routine === "chess") && <PatioRange label={npc.routine === "chess" ? t("Área em que vê as mesas") : t("Raio em que nota alguém")} min={NPC_RADIUS.min} max={NPC_RADIUS.max} step={NPC_RADIUS.step} value={npc.radius}
       display={`${npc.radius} px`} changed={npc.radius !== NPC_RADIUS.value} onEnd={onEnd}
       onReset={() => onChange({ ...npc, radius: NPC_RADIUS.value })} onChange={v => onChange({ ...npc, radius: v }, "npc-radius")} />}
@@ -113,7 +134,9 @@ function NpcTalkFields({ id, npc, onChange }: { id: string; npc: NpcParams; onCh
     <StepSelect aria-label={label} value={value} onChange={e => set(e.target.value)} className={cn(FIELD, "w-full")}>
       <option value="next">{t("Próxima fala")}</option>
       <option value="end">{t("Fim da conversa")}</option>
-      <option value="play">{t("Jogar chickenchess com ele")}</option>
+      <option value="play">{t("Jogar com ele")}</option>
+      <option value="chess">{t("Jogar xadrez normal com ele")}</option>
+      <option value="key">{t("Próxima fala, se trouxe a Chave")}</option>
       {lines.map((l, i) => <option key={l.id} value={l.id}>{t("Fala {line}", { line: lineName(l, i) })}</option>)}
     </StepSelect>
   )
@@ -155,7 +178,7 @@ function NpcTalkFields({ id, npc, onChange }: { id: string; npc: NpcParams; onCh
         {lines.slice(1).map((l, i) => <option key={l.id} value={l.id}>{t("Fala {line}", { line: lineName(l, i + 1) })}</option>)}
       </StepSelect>
     </label>}
-    {npc.routine === "chess" && lines.length > 0 && ([["approach", t("Ao chegar no player, começa em")], ["other", t("Se alguém já espera na mesa")], ["full", t("Se não há mesa livre")]] as const).map(([k, label]) => <label key={k} className="grid grid-cols-[minmax(0,1fr)] gap-1">
+    {npc.routine === "chess" && lines.length > 0 && ([["approach", t("Ao chegar no player, começa em")], ["other", t("Se alguém já espera na mesa")], ["full", t("Se não há mesa livre")], ["nokey", t("Se não trouxe a Chave")]] as const).filter(([k]) => k !== "nokey" || npc.chess.game === "key").map(([k, label]) => <label key={k} className="grid grid-cols-[minmax(0,1fr)] gap-1">
       <span>{label}</span>
       <StepSelect aria-label={label} value={npc.chess[k]} onChange={e => onChange({ ...npc, chess: { ...npc.chess, [k]: e.target.value } })} className={FIELD}>
         <option value="">{k === "approach" ? t("Fala {line}", { line: lineName(lines[0], 0) }) : t("Não diz nada")}</option>

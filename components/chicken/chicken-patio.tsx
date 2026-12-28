@@ -1404,7 +1404,7 @@ export function ChickenPatio() {
         </RoomCamera.Provider>
       ))}
       {/* a match of a Mesa de chickenchess, over the Pátio */}
-      <PatioChess />
+      <PatioChess names={playerNames} looks={playerLooks} />
       {/* what a phase of the campaign gives, one prize at a time */}
       <PhasePrizes />
       {/* an Ativador de grid: the count before its grid and the flash of its options */}

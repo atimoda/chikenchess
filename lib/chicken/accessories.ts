@@ -100,7 +100,7 @@ const hats: [string, string][] = [
   ],
   // the caretaker's peaked cap: navy wool wider than its band, a yellow braid and a dark visor
   [
-    msg('Quepe do Zelador'),
+    msg('Boina do Zelador'),
     p('M-20-12Q-29-18-26-22Q-18-31 4-30Q27-29 30-20Q30-15 21-11Q0-3-20-12Z', '#26324a') +
       p('M-14-14Q-20-20-14-25Q-4-30 8-29Q27-28 30-20Q29-16 21-12Z', '#3d4f6d') +
       p('M-24-22Q-14-30 4-29Q22-28 28-21Q14-24 0-24Q-14-24-24-22Z', '#566b8d') +

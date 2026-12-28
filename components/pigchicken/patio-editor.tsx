@@ -108,7 +108,8 @@ import { defaultCoaster } from "@/lib/pigchicken/rollercoaster"
 import { KitThumb, MatchActionField, MatchManagerFields, MatchThumb, TeamField } from "./soul-match-fields"
 import { MATCH_TEAMS, defaultMatchRules } from "@/lib/pigchicken/soul-match"
 import { BASE_KITS, BASE_KIT_HINT, BASE_KIT_LABEL, LOBBY_KITS, LOBBY_KIT_DEFS, lobbyTakesBirths, matchKit, matchKitBox, type MatchKit } from "@/lib/pigchicken/match-kits"
-import { CHESS_PRIZES, CHESS_RADII, CHESS_RANDOM, chessRadiusLabel, defaultChessTable, type ChessPrize, type ChessTableParams } from "@/lib/pigchicken/chess-table"
+import { CHESS_BOT_LEVELS, CHESS_PRIZES, CHESS_RADII, CHESS_RANDOM, CHICKEN_LOCKS, chessRadiusLabel, defaultChessTable, type ChessPrize, type ChessTableParams, type ChickenLock } from "@/lib/pigchicken/chess-table"
+import { BOT_LEVEL_NAMES, type BotLevel } from "@/lib/chess-bots"
 import { chessCityLabel, chessCityOrder } from "./draw/chess-table"
 import { GONG_FORGET, GONG_HITS, PLAYER_ACCURACY, PLAYER_HEARTS, defaultGong, defaultPlayer, type GongParams, type PlayerParams } from "@/lib/pigchicken/gong"
 import { BUILDING_COLUMNS, BUILDING_LANTERNS, BUILDING_ROOFS, defaultBuilding, type BuildingParams } from "@/lib/pigchicken/buildings"
@@ -1441,7 +1442,7 @@ function GongFields({ gong, onChange }: { gong: GongParams; onChange: (gong: Gon
 function MineActivatorFields({ activator: a, shape, onChange }: { activator: MineActivatorParams; shape: MineShape; onChange: (activator: MineActivatorParams, step?: string) => void }) {
   const tr = useT()
   return <div className="grid gap-field">
-    <Toggle label={tr("Trancado (só Chave de ouro)")} hint={tr("Trancado, as barras não enchem: só uma Chave de ouro, ganha na Mesa de chickenchess, liga a grade.")} checked={a.lock} onChange={lock => onChange({ ...a, lock })} />
+    <Toggle label={tr("Trancado (só Chave de ouro)")} hint={tr("Trancado, as barras não enchem: só uma Chave de ouro, ganha numa partida de ChickenChess, liga a grade.")} checked={a.lock} onChange={lock => onChange({ ...a, lock })} />
     {!a.lock && <>
       <PatioRange label={tr("Notas até ativar")} min={MINE_ACTIVATOR_NOTES.min} max={MINE_ACTIVATOR_NOTES.max} step={MINE_ACTIVATOR_NOTES.step} value={a.notes} onChange={notes => onChange({ ...a, notes }, "activator-notes")} />
       <PatioRange label={tr("Dano até ativar")} min={MINE_ACTIVATOR_DAMAGE.min} max={MINE_ACTIVATOR_DAMAGE.max} step={MINE_ACTIVATOR_DAMAGE.step} value={a.damage} onChange={damage => onChange({ ...a, damage }, "activator-damage")} />
@@ -1458,7 +1459,7 @@ function MineActivatorFields({ activator: a, shape, onChange }: { activator: Min
   </div>
 }
 
-// a Mesa de chickenchess: the options its matches start with (a slam on its top changes them while the Pátio is open)
+// a Mesa de xadrez: the options its matches start with (a slam on its top changes them while the Pátio is open)
 function ChessTableFields({ table: t, onChange, onTestFireworks }: { table: ChessTableParams; onChange: (table: ChessTableParams, step?: string) => void; onTestFireworks?: () => void }) {
   const tr = useT()
   return <div className="grid gap-field">
@@ -1472,6 +1473,18 @@ function ChessTableFields({ table: t, onChange, onTestFireworks }: { table: Ches
       <span>{tr("Raio do som")}</span>
       <StepSelect aria-label={tr("Raio do som")} value={String(t.radius)} onChange={e => onChange({ ...t, radius: Number(e.target.value) })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
         {CHESS_RADII.map(r => <option key={r} value={r}>{chessRadiusLabel(r)}</option>)}
+      </StepSelect>
+    </label>
+    <label className="grid gap-1" title={tr("Trancado, a mesa joga xadrez normal até alguém usar uma Chave nela.")}>
+      <span>{tr("ChickenChess")}</span>
+      <StepSelect aria-label={tr("ChickenChess")} value={t.chicken} onChange={e => onChange({ ...t, chicken: e.target.value as ChickenLock })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {CHICKEN_LOCKS.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
+      </StepSelect>
+    </label>
+    <label className="grid gap-1" title={tr("A dificuldade do bot desta mesa. Um NPC que desafia nela joga com a dele.")}>
+      <span>{tr("Dificuldade do bot")}</span>
+      <StepSelect aria-label={tr("Dificuldade do bot")} value={t.bot} onChange={e => onChange({ ...t, bot: e.target.value as BotLevel })} className="h-9 rounded-md border border-white/15 bg-[#0b110e] px-2">
+        {CHESS_BOT_LEVELS.map(l => <option key={l} value={l}>{tr(BOT_LEVEL_NAMES[l])}</option>)}
       </StepSelect>
     </label>
     <label className="flex items-center justify-between gap-2">
@@ -1488,7 +1501,7 @@ function ChessTableFields({ table: t, onChange, onTestFireworks }: { table: Ches
         {CHESS_PRIZES.map(o => <option key={o.value} value={o.value}>{tr(o.label)}</option>)}
       </StepSelect>
     </label>
-    <PiksField value={t.piks} onChange={piks => onChange({ ...t, piks })} title={tr("Piks que vão com a Chave de ouro. Zero: nenhum.")} />
+    <PiksField value={t.piks} onChange={piks => onChange({ ...t, piks })} title={tr("Piks de base da partida, multiplicados pelo jogo, pelo adversário e pelo resultado. Zero: nenhum.")} />
     <FireworkFields value={t.fireworks} onChange={(fireworks, step) => onChange({ ...t, fireworks }, step && `chess-${step}`)} onTest={onTestFireworks} />
   </div>
 }

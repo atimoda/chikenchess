@@ -20,6 +20,8 @@ interface EggCounterProps {
   display?: ReactNode
   /** The player's avatar (components/match/match-avatars.tsx, `CounterAvatarFace`): first above the board, last below. */
   avatar?: ReactNode
+  /** The avatar before the eggs or after them, when the place says so rather than the tone (over the Pátio). */
+  avatarFirst?: boolean
   /** Only the avatar: an opponent without golden eggs (the Xadrez Puro bot). */
   eggsHidden?: boolean
   /** The whole counter becomes a button (the player's profile, the bot's or the opponent's panel). */
@@ -36,7 +38,7 @@ const AVATAR_PX = 30
  * Golden-egg counter above (opponent: avatar egg × number) and below (player: number × egg avatar) the board in every
  * match mode. With `onOpen` the whole counter is a button: no fill nor border until hover or keyboard focus.
  */
-export function EggCounter({ ref, value, widthFor, tone, empty, className, display, avatar, eggsHidden, role, title, onOpen, openLabel, ...aria }: EggCounterProps) {
+export function EggCounter({ ref, value, widthFor, tone, empty, className, display, avatar, avatarFirst: first = tone === "opponent", eggsHidden, role, title, onOpen, openLabel, ...aria }: EggCounterProps) {
   const digits = Math.max(...widthFor.map(n => n.toLocaleString().length))
   const avatarSlot = avatar ? <span className="flex shrink-0 items-center">{avatar}</span> : null
   const egg = <span
@@ -53,11 +55,11 @@ export function EggCounter({ ref, value, widthFor, tone, empty, className, displ
   const tones = tone === "opponent" ? "border-zinc-500/50 text-zinc-300" : empty ? "border-red-500/80 text-red-400" : "border-amber-400/50 text-amber-200"
   const box = "flex h-8 w-full items-center justify-center gap-1.5 rounded-md px-2 font-mono text-xs font-bold"
   const content = <>
-    {tone === "opponent" && avatarSlot}
+    {first && avatarSlot}
     {!eggsHidden && <span role={role} title={title} {...aria} className="flex items-center gap-1">
-      {tone === "opponent" ? <>{egg}{times}{number}</> : <>{number}{times}{egg}</>}
+      {first ? <>{egg}{times}{number}</> : <>{number}{times}{egg}</>}
     </span>}
-    {tone === "player" && avatarSlot}
+    {!first && avatarSlot}
   </>
   return <div
     ref={ref}

@@ -20,15 +20,16 @@ export const WIDGET_MINIMIZE_OFFSET_PX = 36
  * it gets back when it opens: the size stays in the Resizable's own state). */
 export const WIDGET_MINIMIZED_CLASS = "!h-8 !min-h-0 !max-h-8"
 
-/** Which widgets of a match are minimized, by id; `startMinimized`: they all begin folded (over the Pátio). */
-export function useWidgetMinimize(startMinimized = false) {
+const NEVER = () => false
+/** Which widgets of a match are minimized, by id; `folded`: the ones that begin so (a function that never changes). */
+export function useWidgetMinimize(folded: (id: string) => boolean = NEVER) {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(() => new Set())
   const toggle = useCallback((id: string) => setFlipped(prev => {
     const next = new Set(prev)
     if (!next.delete(id)) next.add(id)
     return next
   }), [])
-  const is = useCallback((id: string) => flipped.has(id) !== startMinimized, [flipped, startMinimized])
+  const is = useCallback((id: string) => flipped.has(id) !== folded(id), [flipped, folded])
   return { is, toggle }
 }
 

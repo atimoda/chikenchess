@@ -7,11 +7,12 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 ## O que é (25/12, v2.40.0)
 
 - Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de chickenchess com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966, Düsseldorf 1970 (em construção), Paris 1913 e Rio de Janeiro 1960.
+- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de xadrez com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966, Düsseldorf 1970 (em construção) e Paris 1913.
 - **Botão Playground**: no popup da cidade, embaixo de Campaign e Lobby, em largura total. Só aparece na cidade/ano que tem playground (trocar de ano no popup troca junto) e abre `/patio?lobby=<id>`.
 - **Cutscene antes da fase**: toda vez que a fase abre, a cutscene dela passa antes, quando existe uma (`lib/cutscene/phases.ts`; hoje só Dortmund). Vale pelo botão Playground, por link, ao recarregar a página, pelo painel Playgrounds e por portal. Dá para pular com um clique ([cutscenes.md](../cutscenes.md)).
 - **Só a cidade na tela**: num playground de campanha não aparece o letreiro com o nome da zona musical ao entrar nela.
 - **A mesa da fase**: sem a foto da cidade e sem as opções alteráveis por slam; quem chega à mesa lê o ano, a cidade e o estilo acima dela ([chess-table.md](chess-table.md)). Um playground novo usa `campaignChessTable(cidade)`.
-- **Conquistar pela mesa**: dar xeque-mate no bot na mesa da cidade da fase, dentro do playground dela, conquista a cidade como a partida da campanha (bandeira no mapa). Não vale contra outro player, em empate, em outro Pátio. A Chave de ouro e os ovos seguem as regras da mesa.
+- **Conquistar pela mesa**: dar xeque-mate no bot na mesa da cidade da fase, dentro do playground dela, conquista a cidade como a partida da campanha (bandeira no mapa). O jogo que vale é o do NPC que desafia ali (28/12, v2.42.0): onde ele joga xadrez normal (Dortmund), qualquer vitória conquista; onde ele pede a Chave ou joga ChickenChess, só a vitória em ChickenChess. Fase sem NPC desafiante (Paris): qualquer uma (`chessWinsPhase`). Não vale contra outro player, em empate, em outro Pátio. A Chave de ouro e os ovos seguem as regras da mesa.
 - **Prêmios da fase**: a partida e o desafio dão skin, acessório, ovos de ouro e o kit da cidade ([campaign-rewards.md](campaign-rewards.md)).
 - **Uma fase nova**: o layout em `lib/pigchicken/`, a entrada em `lib/pigchicken/example-seed.ts`, a cidade em `CAMPAIGN_PLAYGROUNDS` e a migração de `scripts/example-patios-migration.cjs`. Até a migração ser aplicada, o playground abre com o layout do código (inclusive no desenvolvimento local), e as edições dele ficam só no navegador; depois vale o do banco.
 
@@ -24,8 +25,8 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 ## Dortmund 1966: Noite na Ópera
 
 - Layout em `lib/pigchicken/playground-dortmund.ts`, 3 cenas, ao anoitecer. A primeira fase da história: começa onde a cutscene “A entrega” termina.
-- Da esquerda para a direita: o trator parado com o motor ligado, a entrada, a pistola no chão, a rua com zumbis em roupa de gala, Ken na esquina, a praça sem zumbis com a Mesa de chickenchess (Dortmund 1966) e o Zelador, e a Casa de ópera ([opera.md](opera.md)) com a moça da bilheteria no foyer (sem nome: a placa já diz) e a Batuta no pódio do palco. Depois do prédio, o portal de volta.
-- O **Zelador** desafia no chickenchess ([npcs.md](npcs.md#desafiar-no-chickenchess-2512-v2400)): vem até quem dá pronto na mesa da praça e oferece o quepe dele a quem vencer ([prêmios](campaign-rewards.md)). Quem fala com ele ouve antes as duas falas dele sobre o maestro e a música, e depois vem o convite. Vencer essa partida vale como vencer o bot da fase.
+- Da esquerda para a direita: o trator parado com o motor ligado, a entrada, a pistola no chão, a rua com zumbis em roupa de gala, Ken na esquina, a praça sem zumbis com a Mesa de xadrez (Dortmund 1966) e o Zelador, e a Casa de ópera ([opera.md](opera.md)) com a moça da bilheteria no foyer (sem nome: a placa já diz) e a Batuta no pódio do palco. Depois do prédio, o portal de volta.
+- O **Zelador** desafia no xadrez normal, Fácil ([npcs.md](npcs.md#desafiar-no-xadrez); 28/12, v2.42.0): vem até quem dá pronto na mesa da praça, pergunta “Quer jogar uma partidinha de xadrez?” e aposta a boina dele ([prêmios](campaign-rewards.md)). A migração `202612280002_dortmund_caretaker.sql` troca só as falas e o jogo dele no layout do banco. Quem fala com ele ouve antes as duas falas dele sobre o maestro e a música, e depois vem o convite. Vencer essa partida vale como vencer o bot da fase.
 - **Cenário** ([town.md](town.md)): duas fileiras de casas “Rua alemã” (casa de música, cinema e chapelaria com letreiro aceso), rua de paralelepípedo com trilhos, praça e entrada da Ópera em calçada, plátanos sem folhas e Dortmund ao fundo. A casa da entrega fica com a porta entreaberta.
 - **Força da nota de ataque: 50** neste Pátio (o padrão é 33), então duas notas rebatidas transformam um zumbi em gente.
 - Não há música de fundo: a cidade está sem música, e a valsa só toca no concerto.
@@ -33,7 +34,7 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 ## Düsseldorf 1970: A linha (em construção)
 
-- Layout em `lib/pigchicken/playground-dusseldorf.ts`, 1 cena. Por enquanto só um pátio com a Mesa de chickenchess (Düsseldorf), um Suporte com o Synth de mão e a Fábrica de mostarda ([factory.md](factory.md)) em blocos simples, para jogar a linha. Zona em Mi dórico a 118 BPM, sem som próprio.
+- Layout em `lib/pigchicken/playground-dusseldorf.ts`, 1 cena. Por enquanto só um pátio com a Mesa de xadrez (Düsseldorf), um Suporte com o Synth de mão e a Fábrica de mostarda ([factory.md](factory.md)) em blocos simples, para jogar a linha. Zona em Mi dórico a 118 BPM, sem som próprio.
 - Sem cutscene, prêmios nem migração ainda: abre com o layout do código.
 
 ## Rio de Janeiro 1960: Violão na calçada (28/12, v2.42.0)

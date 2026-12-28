@@ -6,9 +6,9 @@ Código: `lib/campaign-rewards.ts` (prêmios por cidade, sorteio, o que já foi 
 
 ## O que cada feito dá (25/12, v2.40.0)
 
-- **Vencer a partida** da mesa da fase, contra o bot: uma skin da cidade, sorteada entre as que o player ainda não tem.
-- **Vencer o NPC que desafia na mesa** (Dortmund: o Zelador), em vez do bot comum: além do que a partida dá, a peça de roupa que ele oferece, uma vez. Em Dortmund é o **Quepe do Zelador** (chapéu).
-- **Desafio da fase** (Dortmund: plateia cheia): um acessório da cidade, também sorteado sem repetir.
+- **Vencer a partida** da mesa da fase, contra o bot e no jogo da fase ([campaign-playgrounds.md](campaign-playgrounds.md)): uma skin da cidade, sorteada entre as que o player ainda não tem.
+- **Vencer o NPC que desafia na mesa** (Dortmund: o Zelador), em vez do bot comum: além do que a partida dá, a peça de roupa que ele oferece, uma vez. Em Dortmund é o **Boina do Zelador** (chapéu).
+- **Desafio da fase** (Dortmund: plateia cheia): um acessório da cidade, também sorteado sem repetir. Desde 28/12 (v2.42.0) todo desafio de fase vencido solta também uma **Chave**, que abre outra coisa no mesmo Pátio (o ChickenChess da mesa, um Baú).
 - **Desafio sem nenhum tiro de arma** desde o começo do concerto: 5 ovos de ouro, uma vez por fase. Tocar um instrumento não conta como tiro.
 - **Partida e desafio, em qualquer ordem:** o kit da cidade, uma vez por fase. A cerimônia passa também para quem já tinha conquistado a cidade na campanha antiga.
 - Repetir a partida ou o desafio dá o próximo prêmio que falta; com tudo ganho, não dá mais nada.
