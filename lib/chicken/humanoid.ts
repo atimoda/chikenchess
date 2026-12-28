@@ -765,11 +765,14 @@ const TRADES: (Omit<Person, 'skel'> & { trim: HumanTrim; cuff?: string; sleeveCo
   // the lady of the box office: a beehive, cat-eye glasses, the house's red uniform
   { id: 'bilheteira', label: msg('Bilheteira'), tone: 's2', hair: { style: 'colmeia', color: '#6b2f1d', tie: '#f2d79a' }, trim: { lips: '#c5283c', earring: '#f6efe3', glasses: 'cat', frame: '#3a1530' },
     top: { color: '#a3263a', hem: 14, wt: 36, wb: 44, cut: { kind: 'uniform', shirt: C.cream, accent: '#e7b94a', metal: '#f3cf6a', tie: '#f0e2c2' } }, sleeve: 1, cuff: '#e7b94a', legs: { type: 'full', color: '#2b2230', shoes: '#1a141c' } },
+  // the drummer of an artists' bar by the Rhine, 1970: long hair, a drooping moustache, a fringed suede vest
+  { id: 'baterista', label: msg('Baterista'), tone: 's2', hair: { style: 'longo', color: '#5a3421' }, trim: { moustache: '#4a2a1a', glasses: 'round', frame: '#3a2320' },
+    top: { color: '#a8703c', hem: 12, wt: 42, wb: 46, cut: { kind: 'vest', shirt: '#f1e4c6', accent: '#c8543a', beads: '#d9b04a' } }, sleeve: 1, sleeveColor: '#f1e4c6', cuff: '#c8543a', legs: { type: 'full', color: '#3c4a74', shoes: '#6a3f26' } },
 ]
 export const HUMAN_TRADES = TRADES.map(p => {
   const own = parts({ ...p, skel: 'adult' }, false)
   return { id: PREFIX + p.id, label: p.label, cat: 'oficios', klass: 'humano' as const, npc: true as const, parts: {
-    ...own, face: { ...own.face!, human: { ...own.face!.human, trim: p.trim } }, wing: { ...own.wing!, human: { ...own.wing!.human, ...(p.cuff ? { cuff: p.cuff } : {}) } },
+    ...own, face: { ...own.face!, human: { ...own.face!.human, trim: p.trim } }, wing: { ...own.wing!, human: { ...own.wing!.human, ...(p.cuff ? { cuff: p.cuff } : {}), ...(p.sleeveColor ? { sleeveColor: p.sleeveColor } : {}) } },
   } as Partial<Record<ChickenSlot, ChickenArtVariant>> }
 })
 export const isTrade = (id: string) => HUMAN_TRADES.some(b => b.id === id)

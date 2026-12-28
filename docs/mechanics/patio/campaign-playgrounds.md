@@ -6,8 +6,7 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 ## O que é (25/12, v2.40.0)
 
-- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de chickenchess com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966, Düsseldorf 1970 (em construção), Paris 1913 e Rio de Janeiro 1960.
-- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de xadrez com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966, Düsseldorf 1970 (em construção) e Paris 1913.
+- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de xadrez com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966, Düsseldorf 1970 (em construção), Paris 1913 e Rio de Janeiro 1960.
 - **Botão Playground**: no popup da cidade, embaixo de Campaign e Lobby, em largura total. Só aparece na cidade/ano que tem playground (trocar de ano no popup troca junto) e abre `/patio?lobby=<id>`.
 - **Cutscene antes da fase**: toda vez que a fase abre, a cutscene dela passa antes, quando existe uma (`lib/cutscene/phases.ts`; hoje só Dortmund). Vale pelo botão Playground, por link, ao recarregar a página, pelo painel Playgrounds e por portal. Dá para pular com um clique ([cutscenes.md](../cutscenes.md)).
 - **Só a cidade na tela**: num playground de campanha não aparece o letreiro com o nome da zona musical ao entrar nela.
@@ -34,7 +33,8 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 ## Düsseldorf 1970: A linha (em construção)
 
-- Layout em `lib/pigchicken/playground-dusseldorf.ts`, 1 cena. Por enquanto só um pátio com a Mesa de xadrez (Düsseldorf), um Suporte com o Synth de mão e a Fábrica de mostarda ([factory.md](factory.md)) em blocos simples, para jogar a linha. Zona em Mi dórico a 118 BPM, sem som próprio.
+- Layout em `lib/pigchicken/playground-dusseldorf.ts`, 1 cena. Por enquanto só um pátio com o Baterista, a Mesa de xadrez (Düsseldorf), um Suporte com o Synth de mão e a Fábrica de mostarda ([factory.md](factory.md)) em blocos simples, para jogar a linha. Zona em Mi dórico a 118 BPM, sem som próprio.
+- O **Baterista** (28/12, v2.42.0) desafia na mesa, dificuldade Médio, e pede a Chave ([npcs.md](npcs.md#desafiar-no-xadrez)). A Chave cai para quem vence a linha. Com ela, ele explica as cartas a quem nunca jogou, recebe a Chave e começa o ChickenChess, a única vitória que conquista Düsseldorf. Sem ela, oferece um xadrez normal. Quem fala com ele ouve antes duas falas que apontam para a fábrica. A migração `202612280003_dusseldorf_drummer.sql` só o acrescenta ao layout do banco, se ele ainda não estiver lá.
 - Sem cutscene, prêmios nem migração ainda: abre com o layout do código.
 
 ## Rio de Janeiro 1960: Violão na calçada (28/12, v2.42.0)

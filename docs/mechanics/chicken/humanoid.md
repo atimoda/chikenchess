@@ -21,7 +21,7 @@ Oito pessoas, raças do Vestiário na classe **Humano**. Todas vêm liberadas. O
 - **Zumbi:** a mesma pessoa com a roupa desbotada e rasgada, pele esverdeada, cabelo desarrumado, uma perna da calça cortada e um pé sem sapato, mãos caídas e o porte curvado com os braços estendidos.
 
 - **Roupa de corte, penteado e rosto com detalhe** (25/12, v2.40.0; `lib/chicken/human-dress.ts`): casaca, smoking, vestido longo, uniforme e guarda-pó, com lapela, botões, gravata, flor, estola e colar; penteados colmeia, coque, virado, topete, de lado, cartola e quepe; bigode, barba, óculos, monóculo, batom e brinco; punho de camisa e luva longa. A saia do vestido é uma peça à parte e vai para onde vão os joelhos. Usam: a roupa de gala da horda (`humanoid-horde.ts`) e as pessoas de ofício.
-- **Pessoas de ofício** (`HUMAN_TRADES`): Zelador (`humano-zelador`) e Bilheteira (`humano-bilheteira`). Só para NPC e bonecos de treino, na lista Raça deles; não aparecem no Vestiário nem na escolha de personagem.
+- **Pessoas de ofício** (`HUMAN_TRADES`): Zelador (`humano-zelador`), Bilheteira (`humano-bilheteira`) e, desde 28/12 (v2.42.0), Baterista (`humano-baterista`: cabelo longo, bigode, óculos redondos e colete de camurça com franjas). Só para NPC e bonecos de treino, na lista Raça deles; não aparecem no Vestiário nem na escolha de personagem.
 
 ## Esqueleto
 
