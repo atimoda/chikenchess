@@ -233,6 +233,10 @@ function portalLayout(vw: number) {
   return vw < 768 ? { d: 135, right: 6 } : { d: 177, right: 58 }
 }
 
+/** Where the portal stands on the globe, for a window this wide: its size, and its distance from the right edge and from
+ * the bottom of the screen. */
+export const globePortalBox = (vw: number) => ({ ...portalLayout(vw), bottom: CHICKEN_GROUND_H - 6 })
+
 /** The portal's left edge on the globe, for a window this wide. */
 export function chickenPortalLeft(vw: number) {
   const { d, right } = portalLayout(vw)

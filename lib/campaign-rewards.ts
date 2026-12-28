@@ -12,7 +12,7 @@ export type Prize =
   | { kind: 'accessory'; slot: AccessorySlot; id: string }
   | { kind: 'eggs'; n: number }
   | { kind: 'kit'; cityId: string }
-type Piece = { slot: AccessorySlot; id: string }
+export type Piece = { slot: AccessorySlot; id: string }
 // host: what the NPC that challenges at the phase's table gives to who beats it
 type CityPrizes = { skins: readonly string[]; accessories: readonly Piece[]; host?: Piece }
 /** The golden eggs of a challenge done without firing a shot, once per phase. */
@@ -65,6 +65,13 @@ function give(cityId: string, done: Done, prizes: Prize[]) {
   if (done.match && done.challenge && !done.kit) { mark(cityId, 'kit'); prizes.push({ kind: 'kit', cityId }) }
   if (prizes.length) change([...queue, ...prizes])
   return prizes
+}
+/** A piece of clothing won outside a phase (lib/chess-prizes.ts), with its ceremony; false: the player had it. */
+export function winPiece(piece: Piece): boolean {
+  const key = accessoryKey(piece.slot, piece.id)
+  if (getBought().has(key)) return false
+  buySkins([key]); change([...queue, { kind: 'accessory', ...piece }])
+  return true
 }
 /** The match on the phase's table was won against the bot; host: the bot was the NPC that challenges there. */
 export function winPhaseMatch(cityId: string, host = false, rand: () => number = Math.random): Prize[] {

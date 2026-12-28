@@ -20,6 +20,7 @@ const RECENT = [
         'O ChickenChess fica trancado (o cadeado embaixo do tampo) até alguém usar uma Chave na mesa. Depois de aberta, um slam no meio do tampo troca o jogo da próxima partida.',
         'Toda partida em andamento aparece num tabuleiro em cima da mesa, para quem estiver no Pátio. Usar perto da mesa abre o tabuleiro grande para assistir.',
         'Ganhar, empatar e perder dão Piks: mais contra um bot do que contra um amigo, e mais em ChickenChess. A Chave de ouro e os ovos de ouro só saem de ChickenChess.',
+        'Ganhar e perder também dão uma peça de roupa cada, uma vez. Contra um bot: Coroa de rei e Rei tombado no xadrez normal, Coroa de ovo e Ovo frito no ChickenChess. Contra um amigo: Óculos xadrez e Tênis xadrez.',
         'No computador, o ChickenChess abre com o tabuleiro acima dos bonecos, o Mixer à esquerda, a Partitura à direita e as cartas do lado em que você está sentado. Os dois contadores de ovos ficam embaixo, com o rosto de quem está em cada banquinho.',
         'No Modo editor, cada mesa escolhe se o ChickenChess começa trancado e a dificuldade do bot.',
       ] },
@@ -45,6 +46,7 @@ const RECENT = [
         'Correndo com Atirar segurado, o baixo toca em galope, uma colcheia e duas semicolcheias por tempo, junto com a música. O Galope pode ser ligado em qualquer instrumento, em Itens → Música.',
       ] },
       { title: 'Globo', items: [
+        'Em cima do portal, uma lousa mostra o Placar da semana: os cinco players com mais pontos nas mesas de xadrez. Partidas online entre dois players com conta valem 10 pontos na vitória, 5 no empate e 3 na derrota.',
         'À direita do Cofre, uma Chic Polonesa toca ao órgão o Prelúdio em mi bemol menor de Bach (BWV 853), com as notas originais. As asas vão às teclas e os tubos acendem com as notas que soam.',
         'Clicar no órgão para a música, e outro clique continua de onde parou. O volume é o Ambiente do mixer.',
       ] },

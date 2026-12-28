@@ -14,6 +14,7 @@ Código: `lib/campaign-rewards.ts` (prêmios por cidade, sorteio, o que já foi 
 - Repetir a partida ou o desafio dá o próximo prêmio que falta; com tudo ganho, não dá mais nada.
 - Dortmund 1966: skins **Chi Estreia** e **Chi Valsa**; acessórios **Lanterninha** (chapéu), **Binóculo de ópera** (óculos) e **Polainas** (calçado). Paris 1913 ainda não tem prêmios.
 - As skins são lendárias, então não estão à venda. No Vestiário, os acessórios ainda não ganhos aparecem apagados, com cadeado, e não podem ser vestidos. “Tudo liberado” (admin) abre todos.
+- As mesas de xadrez dão outras peças, em qualquer Pátio, com a mesma cerimônia: [chess-ranking.md](chess-ranking.md).
 - O kit de uma cidade continua liberado no jogo para todos; por enquanto ganhá-lo é a cerimônia.
 
 ## A cerimônia
