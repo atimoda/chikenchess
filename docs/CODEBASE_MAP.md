@@ -22,6 +22,7 @@ Leia esta página para localizar a área; depois abra só o mapa da área e os m
 | Navegação da interface pelo gamepad (todas as telas): foco espacial, Jogo/Interface, atributos `data-pad-*` | [mechanics/gamepad-ui.md](mechanics/gamepad-ui.md) | `lib/ui-pad-nav.ts` (puro), `components/pad-nav.tsx` (driver e `usePadEvents`) |
 | Idiomas: textos traduzidos (`t`, `msg`, `useT`), catálogos e seletor | [i18n.md](codebase/i18n.md) | `lib/i18n.ts`, `lib/locales/`, `scripts/i18n-build.mjs` |
 | Online 1v1, contas, backend Supabase, admin, páginas públicas, instalação e deploy | [online-and-site.md](codebase/online-and-site.md) | `components/online/`, `lib/online/`, `supabase/`, `app/` |
+| Testar no computador a main com todos os PRs em aberto (`npm run teste-local`) | [teste-local.md](codebase/teste-local.md) | `scripts/teste-local.mjs`, `scripts/teste-local/` |
 
 ## Desenho do Pátio
 

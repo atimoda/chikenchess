@@ -15,6 +15,7 @@ Checklists manuais históricos de navegador foram arquivados em [docs/archive/te
 | Admin local | `npm run test:admin` | Permissão, catálogos, snapshots SQL, gravação atômica (`npm run admin:check` antes do build) |
 | Build online (Functions) | `npm run build:online` | Bundles das Edge Functions |
 | Tipos | `npm run typecheck` | `tsc --noEmit` |
+| Comando de teste local | `npm run test:teste-local` | Junção dos PRs, conflitos, mudanças sem commit e reconstrução da branch, em repositórios temporários |
 
 ## Testes avulsos (`node --test ...`)
 
