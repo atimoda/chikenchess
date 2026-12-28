@@ -4,11 +4,12 @@
 // WebGL or, where there is none (Desenho: Clássico), by the 2D canvas, from the same list.
 import { t } from "@/lib/i18n"
 import {
-  BLOCK_COLORS, BOARD_NOTES, BUTTON, CLEAR, CRACKS, FRETBOARD_SIZE, FRETS, HINT_TIME, HOLE, NECK, PIECES, SAME,
-  buttonAt, buttonShown, crackOpen, degreeNow, fretWire, fretY, isLit, neckStands, onPiece, pieceAt, pieceBox, piecePose, showAt, stringX,
-  type FretboardState, type Pose,
+  BLOCK_COLORS, BUTTON, CRACKS, FRETBOARD_SIZE, FRETS, HINT_TIME, HOLE, NECK, PIECES,
+  boardOf, buttonAt, buttonShown, clearLit, crackOpen, degreeNow, fretWire, fretY, isLit, neckStands, onPiece, pieceAt, pieceBox, piecePose, roundsOf, showAt, stringX,
+  type BoardNote, type FretboardLabel, type FretboardState, type Pose,
 } from "@/lib/pigchicken/fretboard"
 import { fretboardsEdited, fretboardsSeen, type FretboardSeen } from "@/lib/pigchicken/fretboard-store"
+import { NOTE_NAMES } from "@/lib/pigchicken/music"
 import { intersectsView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { rgb, type GlStage } from "./gl/batch"
 import type { Place } from "./gl/layer"
@@ -109,8 +110,9 @@ const crackImage = (c: number) => {
 }
 
 const DOT = 21, DOT_BOX = DOT * 2 + 6
-/** A note: its block's colour, a white ring and its degree in the key. */
-const dotImage = (group: number, degree: number, lit: boolean) => piece(`dot${group}:${degree}:${lit}`, DOT_BOX, DOT_BOX, g => {
+const written = (n: BoardNote, label: FretboardLabel) => label === "degree" ? String(n.degree) : label === "name" ? NOTE_NAMES[n.midi % 12] : ""
+/** A note: its block's colour, a white ring and what is written on it. */
+const dotImage = (group: number, text: string, lit: boolean) => piece(`dot${group}:${text}:${lit}`, DOT_BOX, DOT_BOX, g => {
   const color = BLOCK_COLORS[group], pale = group === 0 || group === 3
   g.translate(DOT_BOX / 2, DOT_BOX / 2)
   g.fillStyle = color; g.beginPath(); g.arc(0, 0, DOT, 0, Math.PI * 2); g.fill()
@@ -120,9 +122,9 @@ const dotImage = (group: number, degree: number, lit: boolean) => piece(`dot${gr
     g.fillStyle = shine; g.beginPath(); g.arc(0, 0, DOT, 0, Math.PI * 2); g.fill()
   }
   g.strokeStyle = group ? "#ffffff" : lit ? "#ffffff" : "#6b5a44"; g.lineWidth = lit ? 3.5 : 2; g.beginPath(); g.arc(0, 0, DOT - 0.5, 0, Math.PI * 2); g.stroke()
-  g.font = `800 24px ${SANS}`; g.textAlign = "center"; g.textBaseline = "middle"
-  if (!pale) { g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.28)"; g.strokeText(String(degree), 0, 1.5) }
-  g.fillStyle = pale ? "#1d1410" : "#ffffff"; g.fillText(String(degree), 0, 1.5)
+  g.font = `800 ${text.length > 2 ? 16 : text.length > 1 ? 19 : 24}px ${SANS}`; g.textAlign = "center"; g.textBaseline = "middle"
+  if (!pale) { g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,.28)"; g.strokeText(text, 0, 1.5) }
+  g.fillStyle = pale ? "#1d1410" : "#ffffff"; g.fillText(text, 0, 1.5)
 })
 const GLOW_BOX = 118
 const glowImage = (group: number) => piece(`glow${group}`, GLOW_BOX, GLOW_BOX, g => {
@@ -161,7 +163,8 @@ const keyImage = (text: string) => piece(`key:${text}`, 60, 24, g => {
 })
 
 // ---------- one frame of a guitar ----------
-const NOTE_PIECE = BOARD_NOTES.map(n => pieceAt(stringX(n.string), fretY(n.fret)))
+const pieceOf = new WeakMap<BoardNote, number>()
+const notePiece = (n: BoardNote) => { let i = pieceOf.get(n); if (i === undefined) pieceOf.set(n, i = pieceAt(stringX(n.string), fretY(n.fret))); return i }
 const STRINGS = [["#d9a441", 4], ["#d9a441", 3.4], ["#d9a441", 2.8], ["#e8e2d2", 2.6], ["#e8e2d2", 2.1], ["#e8e2d2", 1.7]] as const
 /** The note each player who climbed the neck would play with Usar, and the button in reach (fretboard-play.ts). */
 export type FretboardMark = { note: number; key: string }
@@ -171,11 +174,11 @@ export const fretboardHover: { id: string; note: number } = { id: "", note: -1 }
 
 const bump = (x: number) => 1 + Math.sin(Math.min(1, x) * Math.PI) * 0.28
 function shapes(b: FretboardSeen): Shape[] {
-  const out: Shape[] = [], s: FretboardState = b.state, edited = fretboardsEdited()
+  const out: Shape[] = [], s: FretboardState = b.state, edited = fretboardsEdited(), { notes, same: degrees } = boardOf(b.params)
   const poses: Pose[] = Array.from({ length: PIECES }, (_, i) => piecePose(s, b.params, i)), stands = neckStands(s)
   const img = (at: { x: number; y: number }, i: HTMLCanvasElement, w: number, h: number, a = 0, alpha = 1) => { if (alpha > 0.01) out.push({ img: i, x: b.x + at.x, y: b.y + at.y, w, h, a, alpha }) }
   // the rounds done, round the sound hole
-  const rounds = b.params.rounds, done = s.phase === "won" ? rounds : s.phase === "idle" || s.phase === "show" ? 0 : s.round + (s.phase === "clear" ? 1 : 0), gap = rounds > 1 ? 0.1 : 0
+  const rounds = roundsOf(b.params), done = s.phase === "won" ? rounds : s.phase === "idle" || s.phase === "show" ? 0 : s.round + (s.phase === "clear" ? 1 : 0), gap = rounds > 1 ? 0.1 : 0
   for (let i = 0; i < rounds; i++) {
     const from = -Math.PI / 2 + i * Math.PI * 2 / rounds + gap / 2, till = from + Math.PI * 2 / rounds - gap, on = i < done
     out.push({ arc: on ? "#ffd24a" : "#7a4a22", x: b.x + HOLE.x, y: b.y + HOLE.y, r: HOLE.r + 11, from, till, width: on ? 9 : 6, alpha: 1 })
@@ -193,7 +196,7 @@ function shapes(b: FretboardSeen): Shape[] {
       img({ x: NECK.mid + (poses[c].dx + poses[c + 1].dx) / 2, y: top + CRACK_H / 2 }, line, w, CRACK_H, 0, open)
     })
     const rung: { t: number; y: number }[] = STRINGS.map(() => ({ t: 9, y: 0 }))
-    s.rang.forEach((v, i) => { const n = BOARD_NOTES[i]; if (v < rung[n.string].t) rung[n.string] = { t: v, y: n.fret ? fretWire(n.fret) : NECK.nut } })
+    s.rang.forEach((v, i) => { const n = notes[i]; if (n && v < rung[n.string].t) rung[n.string] = { t: v, y: n.fret ? fretWire(n.fret) : NECK.nut } })
     STRINGS.forEach(([line, width], k) => {
       const x = b.x + stringX(k), top = b.y + 124, bottom = b.y + FRETBOARD_SIZE.h - 4, { t: rang, y } = rung[k]
       const swing = rang < 1.1 ? Math.sin(rang * 95) * 5 * (1 - rang / 1.1) ** 2 : 0, from = swing ? b.y + y : top
@@ -202,15 +205,15 @@ function shapes(b: FretboardSeen): Shape[] {
     })
   }
   // the notes
-  const same = new Set(s.phase === "play" ? SAME[degreeNow(s)] : []), hint = s.hintT < HINT_TIME ? s.hintT / HINT_TIME : -1
-  const at = (i: number) => onPiece(poses[NOTE_PIECE[i]], NOTE_PIECE[i], stringX(BOARD_NOTES[i].string), fretY(BOARD_NOTES[i].fret))
-  BOARD_NOTES.forEach((n, i) => {
+  const same = new Set(s.phase === "play" && b.params.glint ? degrees[degreeNow(s)] : []), hint = s.hintT < HINT_TIME ? s.hintT / HINT_TIME : -1
+  const at = (i: number) => { const n = notes[i], k = notePiece(n); return onPiece(poses[k], k, stringX(n.string), fretY(n.fret)) }
+  notes.forEach((n, i) => {
     if (!edited && i >= s.shown) return
-    const p = at(i), lit = isLit(s, i), rang = s.rang.get(i), pop = s.phase === "show" ? Math.min(1, 0.4 + Math.max(0, s.t - showAt(i)) / 0.12 * 0.6) : 1
+    const p = at(i), lit = isLit(s, b.params, i), rang = s.rang.get(i), pop = s.phase === "show" ? Math.min(1, 0.4 + Math.max(0, s.t - showAt(b.params, i)) / 0.12 * 0.6) : 1
     const size = pop * (rang !== undefined && rang < 0.22 ? bump(rang / 0.22) : 1) * (fretboardHover.id === b.id && fretboardHover.note === i ? 1.1 : 1)
     const glow = lit ? 1 : rang !== undefined && rang < 0.5 && s.phase !== "broken" ? 0.8 * (1 - rang / 0.5) : 0
     if (glow) img(p, glowImage(n.group), GLOW_BOX * size, GLOW_BOX * size, 0, glow)
-    img(p, dotImage(n.group, n.degree, lit), DOT_BOX * size, DOT_BOX * size, stands ? 0 : poses[NOTE_PIECE[i]].a)
+    img(p, dotImage(n.group, written(n, b.params.label), lit), DOT_BOX * size, DOT_BOX * size, stands ? 0 : poses[notePiece(n)].a)
     if (hint < 0 || !same.has(i) || lit) return
     // the glint: twice round the border, with a few sparks left behind
     const fade = Math.min(1, hint * 8, (1 - hint) * 5), turn = -Math.PI / 2 + hint * Math.PI * 4
@@ -222,9 +225,12 @@ function shapes(b: FretboardSeen): Shape[] {
     }
   })
   // a round done: one ring goes out of its notes as they go off
-  if (s.phase === "clear" && s.t > CLEAR.lit) for (const i of SAME[degreeNow(s)]) {
-    const u = Math.min(1, (s.t - CLEAR.lit) / 0.5), p = at(i)
-    out.push({ arc: "#fff3c4", x: b.x + p.x, y: b.y + p.y, r: DOT + u * 24, from: 0, till: Math.PI * 2, width: 3, alpha: (1 - u) * 0.9 })
+  if (s.phase === "clear") {
+    const ring = (i: number, u: number) => { const p = at(i); if (u < 1) out.push({ arc: "#fff3c4", x: b.x + p.x, y: b.y + p.y, r: DOT + u * 24, from: 0, till: Math.PI * 2, width: 3, alpha: (1 - u) * 0.9 }) }
+    const off = s.t - clearLit(s, b.params)
+    if (off > 0) for (const i of degrees[degreeNow(s)] ?? []) ring(i, off / 0.5)
+    // (and one of each as they are played in a row)
+    else if (s.replayed) s.rang.forEach((v, i) => ring(i, v / 0.5))
   }
   // the button, and what Usar would play
   if (buttonShown(s)) {

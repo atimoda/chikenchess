@@ -20,6 +20,8 @@ export const ITEM_GLOW_GROUPS: { id: ItemGlowGroup; label: string }[] = [
 ]
 export const ITEM_GLOW_COLORS: ItemGlowColors = { instrument: '#ffc93c', weapon: '#b05cff', utility: '#3d8bff', consumable: '#3ddc84' }
 export const ITEM_GLOW_OFF: ItemGlow = { amount: 0, min: 0, distance: ITEM_GLOW_DISTANCE.default, colors: ITEM_GLOW_COLORS }
+/** The game's default: what a new Pátio gets (data/pigchicken/default-patio.json) and the campaign's phases use. */
+export const ITEM_GLOW_STANDARD: ItemGlow = { ...ITEM_GLOW_OFF, min: 33, amount: 100 }
 
 const INSTRUMENTS = new Set<ItemId>([...INSTRUMENT_IDS, ...FIXED_IDS])
 const WEAPONS = new Set<ItemId>(WEAPON_IDS)

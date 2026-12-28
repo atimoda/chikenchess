@@ -7,6 +7,7 @@
 import { DEFAULT_PATIO_TARGET, ELEMENT_DEFS, LAYOUT_VERSION, createElement, entryPortalElement, normalizeElement, storeElementPosition, type ElementKind, type LayoutElement, type PatioLayout } from './layout'
 import { CHESS_TABLE_BOX, campaignChessTable } from './chess-table'
 import { CLOUDS_DEFAULT } from './clouds'
+import { ITEM_GLOW_STANDARD } from './item-glow'
 import { MENU_NAME, patioPortal } from './example-menu'
 import { FOREST_DEFAULT } from './forest'
 import { FRETBOARD_SIZE, defaultFretboard } from './fretboard'
@@ -89,7 +90,7 @@ export function rioLayout(): PatioLayout {
   return {
     v: LAYOUT_VERSION, elements,
     settings: {
-      screens: RIO_SCREENS, height: 1500, sky: RIO_SKY, temple: false, sceneMusic: false,
+      screens: RIO_SCREENS, height: 1500, sky: RIO_SKY, temple: false, sceneMusic: false, itemGlow: ITEM_GLOW_STANDARD,
       mountains: { ...MOUNTAINS_DEFAULT, ranges: 2, height: 150, rough: 35, lift: 6, tint: '#2f7f80', tintAmount: 70, shape: 21 },
       clouds: { ...CLOUDS_DEFAULT, amount: 35 },
       seagulls: { ...SEAGULLS_DEFAULT, amount: 14, height: 60, style: 'clean' },

@@ -400,7 +400,7 @@ export function combineEffects(list: readonly Effect[]): Effect | null {
 // room: the house it lies in (lib/pigchicken/house-rooms.ts): it rests on that room's floors and only whoever is in
 // there sees it and takes it
 // fly: a bill of Piks in the air (lib/pigchicken/piks.ts): it floats down instead of falling
-export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: number; resting: boolean; noPick: number; mirror?: number; room?: string; fly?: BillFly }
+export type Pickup = { id: number; owned: Owned; x: number; y: number; vy: number; resting: boolean; noPick: number; mirror?: number; room?: string; fly?: BillFly; vx?: number }
 // a Baú of the layout (lib/pigchicken/chests.ts): x is its middle, y the floor it stands on. lid: 0 shut … 1 open
 // (eased by the world's step); t: s since it opened; shake: s left of the shiver of a press that could not open it
 // room: the house it stands in (only whoever is in there opens it)
@@ -2739,8 +2739,10 @@ export function createCombat() {
     popPiks(c.x, top, c.params.piks, c.room ?? null)
   }
   // items jump out of (x, top) side by side and fall to the floor around it (a Baú's loot, a won song's prize)
-  function popItems(x: number, top: number, loot: ItemId[], room: string | null) {
+  // side: thrown up and to that side (1: right) instead, the second one to the other, so that they are seen flying
+  function popItems(x: number, top: number, loot: ItemId[], room: string | null, side?: 1 | -1) {
     loot.forEach((item, i) => {
+      if (side) { dropItem({ id: nextId++, owned: fresh(item), x, y: top + 10, vx: (i % 2 ? -side : side) * (rand(345, 385) + (i >> 1) * 70), vy: -rand(780, 840), resting: false, noPick: 0.9 }, room); return }
       const off = (i - (loot.length - 1) / 2) * 30
       dropItem({ id: nextId++, owned: fresh(item), x: x + off, y: top + 10, vy: -rand(420, 560), resting: false, noPick: 0.45 }, room)
     })
@@ -6206,7 +6208,7 @@ export function createCombat() {
     },
     /** owner: what fell in another browser lies here now, for everyone */
     addNetDrops(list: ReturnType<typeof cleanDrops>) {
-      for (const d of list) pickups.push({ id: nextId++, owned: d.owned, x: d.x, y: d.y, vy: d.vy, resting: false, noPick: d.noPick, ...(d.room ? { room: d.room } : {}), ...(d.fly ? { fly: d.fly } : {}) })
+      for (const d of list) pickups.push({ id: nextId++, owned: d.owned, x: d.x, y: d.y, vy: d.vy, resting: false, noPick: d.noPick, ...(d.room ? { room: d.room } : {}), ...(d.fly ? { fly: d.fly } : {}), ...(d.vx ? { vx: d.vx } : {}) })
     },
     /** what new souls in a Gaiola that came from another browser take as their ids */
     nextNetId: () => nextId++,
@@ -6242,13 +6244,13 @@ export function createCombat() {
     closeNetChest(id: string) { const c = chests.find(o => o.id === id); if (c?.open) { c.open = false; c.t = 0 } },
     // a Baú of the layout (x: its middle, y: its floor); the layout sync keeps its place and params up to date
     // a won song's prize (the Jukebox's or Vitrola's): its items jump out of the sequencer's top, with a glint
-    // and its Piks with them
-    popPrize(x: number, top: number, loot: ItemId[], piks = 0) {
+    // and its Piks with them (side: they are thrown to that side)
+    popPrize(x: number, top: number, loot: ItemId[], piks = 0, side?: 1 | -1) {
       if (!loot.length && !piks) return
       sound('chest', null)
       burst(x, top + 20, 18, '#ffd76a', 220, 3)
       addText(x, top - 16, tr('Prêmio!'), '#ffd76a')
-      popItems(x, top, loot, null)
+      popItems(x, top, loot, null, side)
       popPiks(x, top, cleanPiks(piks, 0), null)
     },
     addChest(id: string, x: number, y: number, params: ChestParams): Chest { const c: Chest = { id, x, y, params, open: false, lid: 0, t: 0, shake: 0 }; chests.push(c); return c },
@@ -6894,6 +6896,8 @@ export function createCombat() {
           // (a bill of Piks in the air floats down: lib/pigchicken/piks.ts)
           if (p.fly) { stepBillFly(p, dt, gravityAt(p.x, p.y)); if (air && !p.room) p.x += air.wind(p.x, p.y).x * 0.5 * air.push.shots * dt }
           else { p.vy += ITEM_GRAVITY * gravityAt(p.x, p.y) * dt; p.y += p.vy * dt }
+          // (thrown aside: it goes on until it lands or finds a wall)
+          if (p.vx) { const nx = p.x + p.vx * dt; if (!p.room && solidAt(boxes, nx, py)) delete p.vx; else p.x = nx }
           const home = p.room ? houseRooms.get(p.room) : undefined
           if (home) {
             // in a house: the first floor of its room it falls through, else its ground floor
@@ -6904,6 +6908,7 @@ export function createCombat() {
             if (top) { p.y = top.y; p.resting = true; p.vy = 0 }
             if (p.y >= groundY) { p.y = groundY; p.resting = true; p.vy = 0 }
           }
+          if (p.resting) delete p.vx
           // on the floor a bill is a pile like any other, and joins one lying right there
           if (p.resting && p.fly) { delete p.fly; if (p.mirror === undefined && joinPile(p)) { pickups.splice(i, 1); continue } }
         }
