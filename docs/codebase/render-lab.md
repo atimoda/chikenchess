@@ -16,6 +16,7 @@
   - *Mudanças:* um `MutationObserver` percebe peça alterada; ela volta ao HTML até 0,35 s depois da última mudança. Mudança só de luz (hora do dia) usa as imagens antigas enquanto as novas chegam. Peça que muda mais de 5 vezes em 1,5 s fica em HTML.
   - *Memória:* até 112 MB de imagens; o que faz tempo que não aparece sai primeiro. No zoom, a imagem anterior serve até a nítida ficar pronta.
   - *Tudo em HTML:* Modo editor, tela dividida, modo Clássico, navegador que não deixa ler a imagem da página ou WebGL perdido. O que fica por cima de tudo (interior das casas, luz ao redor) leva `data-scenery-over`.
+- **Portais (`portals.ts`, `portal-shader.ts`):** cada estilo é um cálculo por ponto, escrito uma vez em `../portal-shade.ts`. `node scripts/portal-shader.mjs` converte esse arquivo no shader (`portal-shader.ts`, não editar à mão; um teste cobra) e `../portal-paint.ts` usa o mesmo código em 2D quando não há WebGL. Um canvas WebGL só, fora da página, copiado para o canvas de cada portal à vista. Entre as marcas, `portal-shade.ts` só aceita números, `const`/`let`, `if`, `?:` e funções. Os raios ficam em `../portal-bolts.ts`.
 - **Continuam em 2D:** zumbi em raio-X ou eletrocutado, aliens do Templo e do catálogo, mortos-vivos, itens, interface.
 - **Algo novo:** prepare a imagem uma vez num canvas pequeno e desenhe com `gl.image`; evite `ctx.filter` e `shadowBlur` a cada quadro.
 

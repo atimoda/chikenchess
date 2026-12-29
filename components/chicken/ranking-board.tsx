@@ -38,7 +38,7 @@ export function RankingBoard() {
     return () => window.removeEventListener("resize", size)
   }, [])
   if (!width) return null
-  const portal = globePortalBox(width), bottom = portal.bottom + portal.d + GAP
+  const portal = globePortalBox(width), bottom = portal.bottom + portal.h + GAP
   // smaller with the phones' portal, and on low screens, where the lobbies come down to it
   const k = Math.min(width < 768 ? 0.64 : 1, (height - bottom - 150) / H)
   if (k < 0.5) return null

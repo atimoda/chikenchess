@@ -1,7 +1,8 @@
 "use client"
 
-// Electric portal on the globe's ground: a ring of blue lightning standing in the right corner of the
-// ground strip, half transparent, rising behind the footer buttons. While the player chicken is touching it
+// Portal on the globe's ground: an egg of blue lightning standing in the right corner of the ground strip, half
+// transparent, rising behind the footer buttons ("the ring" below, whatever its shape and style:
+// lib/pigchicken/portal-look.ts, drawn by components/pigchicken/draw/portal-*.ts). While the player chicken is touching it
 // (walked, jumped, flew or was dropped into it), an "Enter playground?" button floats above the ring;
 // clicking or tapping it makes the portal flare, play a soft sound and the game goes to the Pátio (/patio).
 // The destination portal spawns her with an inverse shrink/fade and waits for a full exit before re-arming.
@@ -12,7 +13,7 @@
 // into it (or `holdOpen`, the Modo editor): then it swells, collapses into a spark and stays shut.
 import { requestGameFrame, cancelGameFrame } from "@/lib/game-frame"
 import { primaryScreenRect, visibleToSecondary, liveCamera } from "@/lib/pigchicken/live-camera"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useRouter } from "next/navigation"
 import type { ChickenEngine } from "@/lib/chicken/engine"
@@ -21,16 +22,20 @@ import { graphicsQuality } from "@/lib/quality"
 import { defaultEntryMode, loadEntryMode, saveEntryMode, type LobbyMode } from "@/lib/chicken/lobby"
 import { sampleUrl } from "@/lib/music/sample-format"
 import { mixGain } from "@/lib/pigchicken/mixer"
-import { markPortalArrival, takePortalArrival, portalGate, touchesPortal, overlapsPortal, PORTAL_TRANSITION_MS, PORTAL_CLOSE_MS, createPortalShut, stepPortalShut, portalOpenness, type PortalShut } from "@/lib/chicken/portal"
+import { portalHue, portalLook, portalRise, portalTop, PORTAL_LOOK, type PortalLook } from "@/lib/pigchicken/portal-look"
+import { boltColour, drawBolts, drawBoltsLite, makeHalo, makeStrands, onPortal, PORTAL_PAD, type Halo } from "@/components/pigchicken/draw/portal-bolts"
+import { paintPortal, type PortalFilm } from "@/components/pigchicken/draw/portal-paint"
+import { portalReach, markPortalArrival, takePortalArrival, portalGate, touchesPortal, overlapsPortal, PORTAL_TRANSITION_MS, PORTAL_CLOSE_MS, createPortalShut, stepPortalShut, portalOpenness, type PortalShut } from "@/lib/chicken/portal"
 import { stageHeight, stageTop, stageWidth, stageY } from "@/lib/stage-size"
 import { msg, useT } from "@/lib/i18n"
 import { CharacterSelect } from "./character-select"
 
-const PAD = 34 // room around the ring for the glow, arcs and sparks
-const OPACITY = 0.5 // the ring is half transparent
+// room around it for the glow, arcs and sparks
+const padOf = (d: number) => Math.max(PORTAL_PAD, Math.ceil(d * 0.22))
+// the lightning is half transparent at its usual strength
+const opacityOf = (look: PortalLook) => (look.style === "bolt" ? Math.min(1, 0.5 * look.glow / 100) : 1)
 const ENTER_MS = PORTAL_TRANSITION_MS // from the touch to the navigation
 
-type Strand = { pts: { a: number; r: number }[]; w: number; alpha: number }
 type Spark = { a: number; r: number; vr: number; va: number; life: number; max: number; size: number }
 type Arc = { pts: { x: number; y: number }[]; life: number }
 
@@ -109,121 +114,14 @@ export function playPortalSound(kind: PortalSoundKind) {
 }
 
 // ---------- drawing ----------
-function makeStrands(n: number, r: number, amp: number, points = 64): Strand[] {
-  return Array.from({ length: n }, (_, k) => {
-    const count = points + Math.floor(Math.random() * (points * 3 / 8))
-    // the first strand runs on the ring, the others drift around it like loose wisps
-    const off = k === 0 ? 0 : (Math.random() - 0.5) * amp * 2.2
-    let jitter = 0
-    const pts = Array.from({ length: count }, (_, i) => {
-      jitter = jitter * 0.55 + (Math.random() - 0.5) * amp
-      return { a: (i / count) * Math.PI * 2, r: r + off + jitter }
-    })
-    return { pts, w: k === 0 ? 2.4 : 0.8 + Math.random() * 1.4, alpha: k === 0 ? 1 : 0.35 + Math.random() * 0.5 }
-  })
-}
-
-function makeArc(cx: number, cy: number, r: number): Arc {
+function makeArc(cx: number, cy: number, r: number, top: number): Arc {
   const a = Math.random() * Math.PI * 2
   const out = Math.random() < 0.6 ? 1 : -1
   const len = 10 + Math.random() * 22
-  const pts = [{ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }]
+  const pts = [onPortal(cx, cy, a, r, top)]
   const steps = 4
-  for (let i = 1; i <= steps; i++) {
-    const d = r + out * (len * i) / steps
-    const aa = a + (Math.random() - 0.5) * 0.25
-    pts.push({ x: cx + Math.cos(aa) * d, y: cy + Math.sin(aa) * d })
-  }
+  for (let i = 1; i <= steps; i++) pts.push(onPortal(cx, cy, a + (Math.random() - 0.5) * 0.25, r + out * (len * i) / steps, top))
   return { pts, life: 1 }
-}
-
-// Lite ring (phones, or when the full one drops frames): canvas shadowBlur is the costly part, so the
-// halo is drawn once into a sprite and the strands get a wide faint stroke instead of a blurred one.
-function makeHalo(r: number, dpr: number) {
-  const size = Math.ceil((r + PAD) * 2)
-  const c = document.createElement("canvas")
-  c.width = Math.round(size * dpr); c.height = Math.round(size * dpr)
-  const g = c.getContext("2d")
-  if (!g) return null
-  g.setTransform(dpr, 0, 0, dpr, 0, 0)
-  const cx = size / 2
-  const core = g.createRadialGradient(cx, cx, r * 0.2, cx, cx, r * 1.05)
-  core.addColorStop(0, "rgba(5,10,60,0.55)")
-  core.addColorStop(0.75, "rgba(20,50,170,0.32)")
-  core.addColorStop(1, "rgba(40,110,255,0)")
-  g.fillStyle = core
-  g.beginPath(); g.arc(cx, cx, r * 1.05, 0, Math.PI * 2); g.fill()
-  g.globalCompositeOperation = "lighter"
-  g.shadowColor = "#1f6bff"; g.shadowBlur = 26
-  g.strokeStyle = "rgba(40,120,255,0.22)"; g.lineWidth = 12
-  g.beginPath(); g.arc(cx, cx, r, 0, Math.PI * 2); g.stroke()
-  return { canvas: c, size }
-}
-
-function drawRingLite(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, strands: Strand[], rot: number, power: number, halo: ReturnType<typeof makeHalo>) {
-  if (halo) {
-    const k = r / Math.max(1, halo.size / 2 - PAD), s = halo.size * k
-    ctx.globalAlpha = Math.min(1, 0.7 + 0.3 * power)
-    ctx.drawImage(halo.canvas, cx - s / 2, cy - s / 2, s, s)
-    ctx.globalAlpha = 1
-  }
-  ctx.save()
-  ctx.globalCompositeOperation = "lighter"
-  for (const st of strands) {
-    ctx.beginPath()
-    st.pts.forEach((p, i) => {
-      const x = cx + Math.cos(p.a + rot) * p.r, y = cy + Math.sin(p.a + rot) * p.r
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
-    })
-    ctx.closePath()
-    const a = st.alpha * Math.min(1, power)
-    ctx.strokeStyle = `rgba(58,160,255,${0.25 * a})`
-    ctx.lineWidth = st.w * 4
-    ctx.stroke()
-    ctx.strokeStyle = `rgba(110,200,255,${a})`
-    ctx.lineWidth = st.w * (0.8 + 0.4 * power)
-    ctx.stroke()
-  }
-  ctx.restore()
-}
-
-function drawRing(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, strands: Strand[], rot: number, power: number) {
-  // dark core with a faint blue glow towards the rim
-  const core = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.05)
-  core.addColorStop(0, "rgba(5,10,60,0.55)")
-  core.addColorStop(0.75, `rgba(20,50,170,${0.25 + 0.15 * power})`)
-  core.addColorStop(1, "rgba(40,110,255,0)")
-  ctx.fillStyle = core
-  ctx.beginPath(); ctx.arc(cx, cy, r * 1.05, 0, Math.PI * 2); ctx.fill()
-
-  ctx.save()
-  ctx.globalCompositeOperation = "lighter"
-  // wide soft halo
-  ctx.shadowColor = "#1f6bff"
-  ctx.shadowBlur = 26 * power
-  ctx.strokeStyle = `rgba(40,120,255,${0.22 * power})`
-  ctx.lineWidth = 12
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke()
-
-  // lightning strands
-  for (const s of strands) {
-    ctx.beginPath()
-    s.pts.forEach((p, i) => {
-      const x = cx + Math.cos(p.a + rot) * p.r, y = cy + Math.sin(p.a + rot) * p.r
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
-    })
-    ctx.closePath()
-    ctx.shadowColor = "#3aa0ff"
-    ctx.shadowBlur = 14 * power
-    ctx.strokeStyle = `rgba(110,200,255,${s.alpha * Math.min(1, power)})`
-    ctx.lineWidth = s.w * (0.8 + 0.4 * power)
-    ctx.stroke()
-    ctx.shadowBlur = 0
-    ctx.strokeStyle = `rgba(235,250,255,${0.7 * s.alpha * Math.min(1, power)})`
-    ctx.lineWidth = Math.max(0.6, s.w * 0.35)
-    ctx.stroke()
-  }
-  ctx.restore()
 }
 
 // the portal's size and its distance from the right edge for a window this wide
@@ -233,9 +131,12 @@ function portalLayout(vw: number) {
   return vw < 768 ? { d: 135, right: 6 } : { d: 177, right: 58 }
 }
 
-/** Where the portal stands on the globe, for a window this wide: its size, and its distance from the right edge and from
- * the bottom of the screen. */
-export const globePortalBox = (vw: number) => ({ ...portalLayout(vw), bottom: CHICKEN_GROUND_H - 6 })
+/** Where the portal stands on the globe, for a window this wide: its width and height, and its distance from the right
+ * edge and from the bottom of the screen. */
+export const globePortalBox = (vw: number) => {
+  const at = portalLayout(vw)
+  return { ...at, h: at.d + portalRise(PORTAL_LOOK.shape, at.d), bottom: CHICKEN_GROUND_H - 6 }
+}
 
 /** The portal's left edge on the globe, for a window this wide. */
 export function chickenPortalLeft(vw: number) {
@@ -254,7 +155,7 @@ export function chickenPortalAvoid(vw: number): [number, number][] {
 // its stacking in the world (a portal inside a house goes over the house drawn open)
 export type ChickenPortalWorld = { host: React.RefObject<HTMLElement | null>; x: number; groundY: number; d: number; z?: number; room?: string | null }
 
-export function ChickenPortal({ engine, href = "/patio", visible = true, world, label = msg("Playground"), modeSwitch = false, id, actors, onEnter, enabled = true, instructionMode = 'hover', birth, closeAfterSpawn = false, holdOpen = false, startClosed = false, characterSelect = false }: {
+export function ChickenPortal({ engine, href = "/patio", visible = true, world, label = msg("Playground"), modeSwitch = false, id, actors, onEnter, enabled = true, instructionMode = 'hover', birth, closeAfterSpawn = false, holdOpen = false, startClosed = false, characterSelect = false, look: asked }: {
   engine: ChickenEngine | null
   href?: string
   visible?: boolean
@@ -280,7 +181,13 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
   // once she is in, the character selection (components/chicken/character-select.tsx) opens over the flash before
   // the page changes; Voltar brings her back out of the ring
   characterSelect?: boolean
+  // its shape and style (a layout's `portalLook`); absent: the game's look
+  look?: Partial<PortalLook>
 }) {
+  const lookKey = JSON.stringify(portalLook(asked)), look = useMemo(() => JSON.parse(lookKey) as PortalLook, [lookKey])
+  const lookRef = useRef(look)
+  lookRef.current = look
+  const top = portalTop(look.shape)
   const t = useT()
   const router = useRouter()
   const local = !!onEnter
@@ -357,17 +264,18 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
     const ctx = canvas.getContext("2d")
     if (!ctx) return
     const { d } = layout
-    const size = d + PAD * 2
-    const cx = size / 2, cy = size / 2, r = d / 2
+    const r = d / 2, pad = padOf(d), rise = r * (top - 1)
+    const width = d + pad * 2, height = width + rise
+    const cx = width / 2, cy = pad + r + rise
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     // Below Alta the ring starts lite; any device whose full ring averages under ~36 fps switches to it.
     let lite = graphicsQuality() !== "high"
-    let dpr = 1, halo: ReturnType<typeof makeHalo> = null
+    let dpr = 1, halo: Halo | null = null, haloHue = -1, film: PortalFilm = null
     const setup = () => {
       dpr = lite ? 1 : Math.min(2, window.devicePixelRatio || 1)
-      canvas.width = Math.round(size * dpr); canvas.height = Math.round(size * dpr)
+      canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      halo = lite ? makeHalo(r, dpr) : null
+      haloHue = -1
     }
     setup()
     const strandCount = () => lite ? 3 : 6
@@ -377,7 +285,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
     let arcs: Arc[] = []
     const sparks: Spark[] = []
     let portalPressPointer: { id: number; walk: boolean } | null = null
-    let rot = 0, last = performance.now(), nextStrands = 0, drawnAt = 0
+    let rot = 0, styleT = Math.random() * 60, last = performance.now(), nextStrands = 0, drawnAt = 0
     let power = 1 // glow strength: rises as she comes close, flares on entering
     let enteredAt = transitionRef.current?.at ?? 0, raf = 0
     let slowFrames = 0, measured = 0, cleared = false
@@ -397,7 +305,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
     const insidePortal = (x: number, y: number) => {
       const center = centerRef.current
       const shown = center && visualCenter(center)
-      return !!shown && Math.hypot(x - shown.x, y - shown.y) <= r * (inWorld ? liveCamera.zoom : 1)
+      return !!shown && portalReach(x - shown.x, y - shown.y, top) <= r * (inWorld ? liveCamera.zoom : 1)
     }
     const onPortalPointerDown = (e: PointerEvent) => {
       portalPressPointer = !document.body.classList.contains('pigchicken-camera-mode') && e.isPrimary && e.button === 0 && insidePortal(e.clientX, stageY(e.clientY)) ? { id: e.pointerId, walk: !!buttonRef.current?.querySelector('button')?.contains(e.target as Node) } : null
@@ -416,7 +324,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
     const enter = () => {
       if (enteredAt || isShut() || !runtimeRef.current.enabled || !visibleRef.current || !candidateRef.current) return
       const center = centerRef.current
-      if (!center || !touchesPortal(candidateRef.current.getMotionState(), { ...center, r }, true)) return
+      if (!center || !touchesPortal(candidateRef.current.getMotionState(), { ...center, r, top }, true)) return
       enteredAt = performance.now()
       enteringEngine = candidateRef.current
       portalGate(enteringEngine, portalId).block()
@@ -474,7 +382,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
         let needed = runtime.holdOpen || !!enteredAt
         if (!needed) for (const actor of runtime.actors?.() ?? (eng ? [eng] : [])) {
           const st = actor.getMotionState()
-          if ((st.state === "portal" || st.state === "portalArrival") && overlapsPortal(st, { x: pcx, y: pcy, r })) { needed = true; break }
+          if ((st.state === "portal" || st.state === "portalArrival") && overlapsPortal(st, { x: pcx, y: pcy, r, top })) { needed = true; break }
         }
         stepPortalShut(shut, now, needed, !!eng)
       }
@@ -502,7 +410,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
         const characters = runtime.actors?.() ?? (eng ? [eng] : [])
         for (const actor of characters) {
           const st = actor.getMotionState()
-          const gate = portalGate(actor, portalId).update(st, { x: pcx, y: pcy, r }, actor.peekUse(now), active, actor.isWalkingToPortal(portalId))
+          const gate = portalGate(actor, portalId).update(st, { x: pcx, y: pcy, r, top }, actor.peekUse(now), active, actor.isWalkingToPortal(portalId))
           if (!active || gate.blocked) actor.cancelPortalWalk(portalId)
           suppressed ||= gate.blocked
           near = Math.max(near, 1 - Math.hypot(st.x - pcx, st.y - 80 * st.scale - pcy) / (r * 3.5))
@@ -512,7 +420,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
         candidateRef.current = candidate
         setTouching(!!candidate)
         const pointer = pointerRef.current
-        const hovered = pointer && Math.hypot(pointer.x - pcxScreen, pointer.y - pcyScreen) <= r * zoom
+        const hovered = pointer && portalReach(pointer.x - pcxScreen, pointer.y - pcyScreen, top) <= r * zoom
         setShowInstruction(!!(active && onMain && !suppressed && (candidate || (label.trim() && (hovered || runtime.instructionMode === 'always')))))
       }
       // Contact is sampled every game frame, even when the ring draws at ~30 FPS.
@@ -538,11 +446,11 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       // Contact/arrival gates above still run for offscreen local players. Only
       // the decorative canvas work sleeps; a transition always keeps drawing.
       const placed = worldRef.current
-      const onOther = placed && visibleToSecondary({ x: placed.x - size / 2, y: placed.groundY + 6 - layout.d - PAD, w: size, h: size })
+      const onOther = placed && visibleToSecondary({ x: placed.x - width / 2, y: placed.groundY + 6 - layout.d - pad - rise, w: width, h: height })
       if (!onMain && !onOther && !enteredAt) { sparks.length = 0; arcs = []; nextStrands = now; return }
       // shut: nothing to draw (cleared once)
       if (openness <= 0.001) {
-        if (!cleared) { ctx.clearRect(0, 0, size, size); cleared = true }
+        if (!cleared) { ctx.clearRect(0, 0, width, height); cleared = true }
         sparks.length = 0; arcs = []; nextStrands = now
         return
       }
@@ -555,13 +463,15 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       power += (target - power) * Math.min(1, dt * 8)
 
       // ---------- animate ----------
+      const look = lookRef.current, bolts = look.style === "bolt", colour = portalHue(look) - 210 + 360
       rot += dt * (0.25 + near * 0.6 + enterT * 4 + closeT * 7)
+      styleT += dt * (reduce ? 0.25 : 1) * (1 + near * 0.6 + enterT * 4 + closeT * 5)
       const strandR = r * openness
-      if (now >= nextStrands || sizing) {
+      if (bolts && (now >= nextStrands || sizing)) {
         strands = makeStrands(strandCount(), strandR, (5 + near * 3 + enterT * 6) * Math.min(1, openness), strandPoints())
         nextStrands = now + (reduce ? 260 : (lite ? 90 : 55) - enterT * 25)
       }
-      if (!lite && !reduce && !sizing && Math.random() < dt * (3 + near * 10 + enterT * 30)) arcs.push(makeArc(cx, cy, r))
+      if (bolts && !lite && !reduce && !sizing && Math.random() < dt * (3 + near * 10 + enterT * 30)) arcs.push(makeArc(cx, cy, r, top))
       arcs = arcs.filter(a => (a.life -= dt * 7) > 0)
       if (Math.random() < dt * (12 + near * 20 + enterT * 60 + closeT * 90) * (lite ? 0.4 : 1)) {
         const inward = enterT || closeT
@@ -570,19 +480,22 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       if (closeT) for (const s of sparks) s.vr = Math.min(s.vr, -140)
 
       // ---------- draw ----------
-      ctx.clearRect(0, 0, size, size)
+      ctx.clearRect(0, 0, width, height)
       const ringR = strandR * (1 + enterT * 0.12)
-      if (lite) drawRingLite(ctx, cx, cy, ringR, strands, rot, power, halo)
-      else drawRing(ctx, cx, cy, ringR, strands, rot, power)
+      if (!bolts) film = paintPortal(ctx, look, cx, cy, ringR, styleT, power, film)
+      else if (lite) {
+        if (haloHue !== look.hue) { halo = makeHalo(r, top, look.hue, dpr); haloHue = look.hue }
+        drawBoltsLite(ctx, cx, cy, ringR, { strands, top, hue: look.hue }, rot, power * Math.max(1, look.glow / 100), halo)
+      } else drawBolts(ctx, cx, cy, ringR, { strands, top, hue: look.hue }, rot, power * Math.max(1, look.glow / 100))
 
       ctx.save()
       ctx.globalCompositeOperation = "lighter"
       for (const a of arcs) {
         ctx.beginPath()
         a.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)))
-        ctx.strokeStyle = `rgba(170,225,255,${a.life})`
+        ctx.strokeStyle = boltColour(colour, 201, 100, 83, a.life)
         ctx.lineWidth = 1.2
-        ctx.shadowColor = "#3aa0ff"; ctx.shadowBlur = 8
+        ctx.shadowColor = boltColour(colour, 209, 100, 61, 1); ctx.shadowBlur = 8
         ctx.stroke()
       }
       ctx.shadowBlur = 0
@@ -591,16 +504,17 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
         s.life += dt; s.r += s.vr * dt; s.a += s.va * dt
         if (s.life >= s.max || s.r < 2) { sparks.splice(i, 1); continue }
         const k = 1 - s.life / s.max
-        ctx.fillStyle = `rgba(200,240,255,${k})`
-        ctx.beginPath(); ctx.arc(cx + Math.cos(s.a) * s.r, cy + Math.sin(s.a) * s.r, s.size, 0, Math.PI * 2); ctx.fill()
+        const at = onPortal(cx, cy, s.a, s.r, top)
+        ctx.fillStyle = boltColour(colour, 196, 100, 89, bolts ? k : k * 0.6)
+        ctx.beginPath(); ctx.arc(at.x, at.y, s.size, 0, Math.PI * 2); ctx.fill()
       }
       // the last spark where it closed
       if (closeT > 0.6) {
         const k = (closeT - 0.6) / 0.4, pr = r * (0.12 + 0.22 * Math.sin(k * Math.PI))
         const pop = ctx.createRadialGradient(cx, cy, 0, cx, cy, pr)
-        pop.addColorStop(0, `rgba(235,250,255,${0.9 * (1 - k)})`)
-        pop.addColorStop(0.4, `rgba(110,200,255,${0.6 * (1 - k)})`)
-        pop.addColorStop(1, "rgba(40,110,255,0)")
+        pop.addColorStop(0, boltColour(colour, 195, 100, 96, 0.9 * (1 - k)))
+        pop.addColorStop(0.4, boltColour(colour, 203, 100, 72, 0.6 * (1 - k)))
+        pop.addColorStop(1, boltColour(colour, 221, 100, 58, 0))
         ctx.fillStyle = pop
         ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI * 2); ctx.fill()
       }
@@ -619,10 +533,10 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       const characters = runtimeRef.current.actors?.() ?? (engineRef.current ? [engineRef.current] : [])
       characters.forEach(actor => actor.cancelPortalWalk(portalId))
     }
-  }, [layout, router, href, worldD, host, portalId, label])
+  }, [layout, router, href, worldD, host, portalId, label, top])
 
   if (!layout || (world && !host)) return null
-  const size = layout.d + PAD * 2
+  const pad = padOf(layout.d), rise = portalRise(look.shape, layout.d), width = layout.d + pad * 2, height = width + rise, seen = visible ? opacityOf(look) : 0
   const canvas = (
     <canvas
       ref={canvasRef}
@@ -631,8 +545,8 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
       data-patio-portal-room={world?.room ?? undefined}
       className={world ? "pointer-events-none absolute transition-opacity duration-700" : "pointer-events-none fixed z-[66] transition-opacity duration-700"}
       style={world
-        ? { width: size, height: size, left: world.x - size / 2, top: world.groundY + 6 - layout.d - PAD, opacity: visible ? OPACITY : 0, zIndex: world.z }
-        : { width: size, height: size, right: layout.right - PAD, bottom: CHICKEN_GROUND_H - 6 - PAD, opacity: visible ? OPACITY : 0 }}
+        ? { width, height, left: world.x - width / 2, top: world.groundY + 6 - layout.d - pad - rise, opacity: seen, zIndex: world.z }
+        : { width, height, right: layout.right - pad, bottom: CHICKEN_GROUND_H - 6 - pad, opacity: seen }}
     />
   )
   // the character selection: Jogar goes on to the Pátio; Voltar takes her out of the ring and drops her from above
@@ -653,6 +567,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
   const btnStyle: React.CSSProperties = c
     ? { left: Math.max(8, cOnScreen!.x - buttonW / 2), top: cOnScreen!.y - 18 }
     : { right: Math.max(8, layout.right + layout.d / 2 - buttonW / 2), bottom: CHICKEN_GROUND_H - 6 + layout.d / 2 - 18 }
+  const tint = portalHue(look) + 150
   const flash = flashAt
     ? `${flashAt.x}px ${flashAt.y}px`
     : `calc(100% - ${layout.right + layout.d / 2}px) calc(100% - ${CHICKEN_GROUND_H - 6 + layout.d / 2}px)`
@@ -687,7 +602,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
           className="pointer-events-none fixed inset-0 z-[300]"
           style={{
             opacity: 0,
-            background: `radial-gradient(circle at ${flash}, rgba(235,248,255,1) 0, rgba(90,170,255,0.95) 18%, rgba(15,40,140,0.97) 55%, rgba(3,6,30,1) 100%)`,
+            background: `radial-gradient(circle at ${flash}, ${boltColour(tint, 201, 100, 96, 1)} 0, ${boltColour(tint, 211, 100, 68, 0.95)} 18%, ${boltColour(tint, 228, 81, 30, 0.97)} 55%, ${boltColour(tint, 233, 82, 6, 1)} 100%)`,
           }}
         />
       )}

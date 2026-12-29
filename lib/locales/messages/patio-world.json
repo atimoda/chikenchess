@@ -1545,5 +1545,14 @@
  "As notas achadas tocam uma a uma, da mais grave à mais aguda, antes da próxima rodada.": {"pt": "As notas achadas tocam uma a uma, da mais grave à mais aguda, antes da próxima rodada.", "en": "The notes found play one by one, from the lowest to the highest, before the next round.", "es": "Las notas encontradas suenan una a una, de la más grave a la más aguda, antes de la próxima ronda.", "zh": "找到的音符会在下一轮之前从低到高逐个响起。", "hi": "मिले हुए सुर अगले दौर से पहले सबसे नीचे से सबसे ऊँचे तक एक-एक करके बजते हैं।", "ja": "見つけた音が次のラウンドの前に低い音から高い音へ一つずつ鳴ります。", "ru": "Найденные ноты звучат по одной, от самой низкой к самой высокой, перед следующим раундом.", "fr": "Les notes trouvées sonnent une à une, de la plus grave à la plus aiguë, avant la manche suivante."},
  "Ao vencer": {"pt": "Ao vencer", "en": "On winning", "es": "Al ganar", "zh": "获胜时", "hi": "जीतने पर", "ja": "勝利時", "ru": "При победе", "fr": "En cas de victoire"},
  "Prêmio": {"pt": "Prêmio", "en": "Prize", "es": "Premio", "zh": "奖品", "hi": "इनाम", "ja": "賞品", "ru": "Приз", "fr": "Prix"},
- "Ao vencer um jogo": {"pt": "Ao vencer um jogo", "en": "When a game is won", "es": "Al ganar un juego", "zh": "赢得一个游戏时", "hi": "कोई खेल जीतने पर", "ja": "ゲームに勝ったとき", "ru": "При победе в игре", "fr": "En gagnant un jeu"}
+ "Ao vencer um jogo": {"pt": "Ao vencer um jogo", "en": "When a game is won", "es": "Al ganar un juego", "zh": "赢得一个游戏时", "hi": "कोई खेल जीतने पर", "ja": "ゲームに勝ったとき", "ru": "При победе в игре", "fr": "En gagnant un jeu"},
+ "Eletricidade": {"pt":"Eletricidade","en":"Electricity","es":"Electricidad","fr":"Électricité","zh":"电光","ja":"電気","hi":"बिजली","ru":"Электричество"},
+ "Matiz": {"pt":"Matiz","en":"Hue","es":"Matiz","fr":"Teinte","zh":"色相","ja":"色相","hi":"रंगत","ru":"Оттенок"},
+ "Ovo": {"pt":"Ovo","en":"Egg","es":"Huevo","fr":"Œuf","zh":"蛋形","ja":"たまご","hi":"अंडा","ru":"Яйцо"},
+ "Galáxia": {"pt":"Galáxia","en":"Galaxy","es":"Galaxia","fr":"Galaxie","zh":"星系","ja":"銀河","hi":"आकाशगंगा","ru":"Галактика"},
+ "Vórtice": {"pt":"Vórtice","en":"Vortex","es":"Vórtice","fr":"Vortex","zh":"漩涡","ja":"渦","hi":"भँवर","ru":"Вихрь"},
+ "Faíscas": {"pt":"Faíscas","en":"Sparks","es":"Chispas","fr":"Étincelles","zh":"火花","ja":"火花","hi":"चिंगारियाँ","ru":"Искры"},
+ "Buraco negro": {"pt":"Buraco negro","en":"Black hole","es":"Agujero negro","fr":"Trou noir","zh":"黑洞","ja":"ブラックホール","hi":"ब्लैक होल","ru":"Чёрная дыра"},
+ "Gelo e fogo": {"pt":"Gelo e fogo","en":"Ice and fire","es":"Hielo y fuego","fr":"Glace et feu","zh":"冰与火","ja":"氷と炎","hi":"बर्फ़ और आग","ru":"Лёд и пламя"},
+ "Feixes de luz": {"pt":"Feixes de luz","en":"Light beams","es":"Haces de luz","fr":"Faisceaux de lumière","zh":"光束","ja":"光の柱","hi":"प्रकाश किरणें","ru":"Лучи света"}
 }
