@@ -1,7 +1,10 @@
 // Destreza nos instrumentos (docs/mechanics/chicken/character-select.md): the level of Destreza a player gave the
 // category of the instrument in hand (Sopros, Cordas, Teclas, Percussão) sets how well it plays. Avançado is the
 // instrument as configured; below it the numbers get worse step by step and it plays out of tune (every press of Atirar
-// still sounds); above it they get better up to Virtuoso, the instrument's whole potential. Pure rules, no sound.
+// still sounds); above it they get better up to Virtuoso, the instrument's whole potential. The numbers here are the
+// code's: the ones in use come from the Níveis de habilidade editor (lib/pigchicken/skill-params.ts). Pure rules, no
+// sound.
+import { msg } from '../i18n'
 import type { ItemDef } from './items'
 import type { SoulShot } from './souls'
 
@@ -38,10 +41,49 @@ export function skillLevel(levels: readonly number[] | null | undefined, cat: So
   return i < 0 || typeof levels[i] !== 'number' ? null : levels[i]
 }
 
-/** The instrument with a level's numbers (the same object at Avançado). */
-export function skilledDef(d: ItemDef, level: number): ItemDef {
-  const k = SKILL_LEVELS[level]
-  if (!k || level === 3) return d
+/** Every level's numbers, by its index in DEX_LEVELS. One table for every instrument. */
+export type SkillParams = { instruments: Record<string, InstrumentSkill> }
+export const SKILL_LEVEL_KEYS: readonly string[] = SKILL_LEVELS.map((_, i) => String(i))
+export const CODE_SKILLS: SkillParams = { instruments: Object.fromEntries(SKILL_LEVELS.map((k, i) => [String(i), { ...k }])) }
+
+// the editor's fields (components/pigchicken/skills-panel.tsx), in order
+export type SkillMeta = { key: keyof InstrumentSkill; label: string; min: number; max: number; step: number; unit: string }
+export const SKILL_META: readonly { group: string; fields: readonly SkillMeta[] }[] = [
+  { group: msg('Notas'), fields: [
+    { key: 'rate', label: msg('Cadência'), min: 0.1, max: 3, step: 0.01, unit: '×' },
+    { key: 'speed', label: msg('Velocidade'), min: 0.1, max: 3, step: 0.01, unit: '×' },
+    { key: 'range', label: msg('Alcance'), min: 0.1, max: 3, step: 0.01, unit: '×' },
+    { key: 'damage', label: msg('Dano'), min: 0, max: 3, step: 0.01, unit: '×' },
+    { key: 'spread', label: msg('Espalhamento'), min: 0, max: 5, step: 0.01, unit: '×' },
+    { key: 'reload', label: msg('Tempo de recarga'), min: 0.1, max: 4, step: 0.01, unit: '×' },
+    { key: 'charge', label: msg('Tempo de carga'), min: 0.1, max: 4, step: 0.01, unit: '×' },
+    { key: 'detune', label: msg('Desafinação'), min: 0, max: 2, step: 0.01, unit: msg('semitons') },
+  ] },
+  { group: msg('Golpe'), fields: [
+    { key: 'meleeDamage', label: msg('Dano do golpe'), min: 0, max: 3, step: 0.01, unit: '×' },
+    { key: 'meleeCool', label: msg('Espera entre golpes'), min: 0, max: 4, step: 0.01, unit: '×' },
+    { key: 'meleeTime', label: msg('Duração do golpe'), min: 0.1, max: 4, step: 0.01, unit: '×' },
+  ] },
+]
+const FIELDS = SKILL_META.flatMap(g => g.fields)
+
+/** Every level's numbers read from a saved value: the base's where missing or broken, held to each field's limits. */
+export function skillsOver(raw: unknown, base: SkillParams = CODE_SKILLS): SkillParams {
+  const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
+  const levels = obj(obj(raw).instruments)
+  return { instruments: Object.fromEntries(SKILL_LEVEL_KEYS.map(k => {
+    const from = obj(levels[k])
+    return [k, Object.fromEntries(FIELDS.map(({ key, min, max }) => {
+      const v = from[key]
+      return [key, typeof v === 'number' && Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : base.instruments[k][key]]
+    })) as InstrumentSkill]
+  })) }
+}
+
+/** The instrument with a level's numbers (the same object when the level leaves them all as configured). */
+export function skilledDef(d: ItemDef, level: number, skills: SkillParams = CODE_SKILLS): ItemDef {
+  const k = skills.instruments[level]
+  if (!k || FIELDS.every(f => f.key === 'detune' || k[f.key] === 1)) return d
   return {
     ...d,
     rate: d.rate * k.rate,
@@ -64,8 +106,8 @@ export function skilledDef(d: ItemDef, level: number): ItemDef {
  * How far out of tune it plays now (semitones): a slow wandering drift, different for each player (`seed`), up to the
  * level's detune. t: seconds.
  */
-export function skillDetune(level: number | null, t: number, seed = 0): number {
-  const amp = level === null ? 0 : SKILL_LEVELS[level]?.detune ?? 0
+export function skillDetune(level: number | null, t: number, seed = 0, skills: SkillParams = CODE_SKILLS): number {
+  const amp = level === null ? 0 : skills.instruments[level]?.detune ?? 0
   if (!amp) return 0
   const w = 0.55 * Math.sin(t * 2.3 + seed) + 0.3 * Math.sin(t * 5.7 + seed * 1.9) + 0.15 * Math.sin(t * 11.1 + seed * 3.1)
   return amp * w

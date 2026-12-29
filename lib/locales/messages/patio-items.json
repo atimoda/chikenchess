@@ -1409,5 +1409,10 @@
  "Beija-flor-de-papel": {"pt":"Beija-flor-de-papel","en":"Paper hummingbird","es":"Colibrí de papel","zh":"纸蜂鸟","hi":"काग़ज़ की हमिंगबर्ड","ja":"紙のハチドリ","ru":"Бумажный колибри","fr":"Colibri de papier"},
  "{recipe} Ou capture-o solto, perto da flor dele, num Pátio que a tenha.": {"pt":"{recipe} Ou capture-o solto, perto da flor dele, num Pátio que a tenha.","en":"{recipe} Or catch it loose, near its flower, in a Patio that has one.","es":"{recipe} O captúralo suelto, cerca de su flor, en un Patio que la tenga.","zh":"{recipe} 或者在有它的花的庭院里，在花附近捕捉野生的它。","hi":"{recipe} या इसे खुला पकड़ें, इसके फूल के पास, ऐसे पैटियो में जहाँ वह फूल हो।","ja":"{recipe} または、その花があるパティオで、花の近くを飛んでいるところを捕まえよう。","ru":"{recipe} Или поймайте его на воле, возле его цветка, в Патио, где он есть.","fr":"{recipe} Ou attrapez-le en liberté, près de sa fleur, dans un Patio qui en a une."},
  "Garganta": {"pt":"Garganta","en":"Throat","es":"Garganta","zh":"喉部","hi":"गला","ja":"喉","ru":"Горло","fr":"Gorge"},
- "Bochecha": {"pt":"Bochecha","en":"Cheek","es":"Mejilla","zh":"脸颊","hi":"गाल","ja":"ほお","ru":"Щека","fr":"Joue"}
+ "Bochecha": {"pt":"Bochecha","en":"Cheek","es":"Mejilla","zh":"脸颊","hi":"गाल","ja":"ほお","ru":"Щека","fr":"Joue"},
+ "Tempo de recarga": {"pt":"Tempo de recarga","en":"Reload time","es":"Tiempo de recarga","zh":"装填时间","hi":"रीलोड का समय","ja":"リロード時間","ru":"Время перезарядки","fr":"Temps de recharge"},
+ "Desafinação": {"pt":"Desafinação","en":"Out of tune","es":"Desafinación","zh":"走音","hi":"बेसुरापन","ja":"音程のずれ","ru":"Расстройка","fr":"Désaccord"},
+ "Espera entre golpes": {"pt":"Espera entre golpes","en":"Wait between blows","es":"Espera entre golpes","zh":"攻击间隔","hi":"वारों के बीच का इंतज़ार","ja":"攻撃の間隔","ru":"Пауза между ударами","fr":"Attente entre les coups"},
+ "Habilidade": {"pt":"Habilidade","en":"Skill","es":"Habilidad","zh":"技能","hi":"कौशल","ja":"スキル","ru":"Навык","fr":"Aptitude"},
+ "Níveis de habilidade": {"pt":"Níveis de habilidade","en":"Skill levels","es":"Niveles de habilidad","zh":"技能等级","hi":"कौशल के स्तर","ja":"スキルのレベル","ru":"Уровни навыка","fr":"Niveaux d'aptitude"}
 }

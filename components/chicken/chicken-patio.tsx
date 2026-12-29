@@ -17,7 +17,7 @@ import { pickRoles, subscribeCharacterPick, takePickedLook } from "@/lib/chicken
 import { variantClass } from "@/lib/chicken/beast-art"
 import Link from "next/link"
 import dynamic from "next/dynamic"
-import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Music, Pencil, Piano, Save, SlidersHorizontal, Sun, Swords, Undo2, User, X } from "lucide-react"
+import { BookOpen, Crosshair, Eye, FolderOpen, Gamepad2, Grid3x3, Maximize, Minimize, Music, Pencil, Piano, Save, SignalHigh, SlidersHorizontal, Sun, Swords, Undo2, User, X } from "lucide-react"
 import { GlobeGridIcon } from "@/components/game-presentation"
 import { useOnline } from "@/components/online/online-provider"
 import { isAdminUser } from "@/lib/admin/access"
@@ -82,6 +82,7 @@ import { ItemsPanel } from "@/components/pigchicken/items-panel"
 import { ScalesPanel } from "@/components/pigchicken/scales-panel"
 import { CatalogPanel } from "@/components/pigchicken/catalog-panel"
 import { BotsPanel } from "@/components/pigchicken/bots-panel"
+import { SkillsPanel } from "@/components/pigchicken/skills-panel"
 import { variantSize } from "@/lib/pigchicken/alien-catalog"
 import { JukeboxPanel } from "@/components/pigchicken/jukebox-panel"
 import { SongEditorPanel } from "@/components/pigchicken/song-editor-panel"
@@ -224,6 +225,7 @@ export function ChickenPatio() {
   // the grid button: the Grade de blocos' own panel
   const [gridOpen, setGridOpen] = useState(false)
   const [itemsOpen, setItemsOpen] = useState(false)
+  const [skillsOpen, setSkillsOpen] = useState(false)
   const [scalesOpen, setScalesOpen] = useState(false)
   // the Catálogo (aliens, almas and pássaros, in tabs)
   const [catalogOpen, setCatalogOpen] = useState(false)
@@ -1176,6 +1178,8 @@ export function ChickenPatio() {
       panel: <ScalesPanel onClose={() => setScalesOpen(false)} /> },
     { key: "itemsConfig", label: t("Config de Itens"), title: t("Configurações de armas, golpes e instrumentos"), icon: Swords, open: itemsOpen, setOpen: setItemsOpen,
       panel: <ItemsPanel onEquip={equipSelected} onClose={() => setItemsOpen(false)} /> },
+    { key: "skills", label: t("Habilidade"), heading: t("Níveis de habilidade"), title: t("Níveis de habilidade"), icon: SignalHigh, open: skillsOpen, setOpen: setSkillsOpen,
+      panel: <SkillsPanel onClose={() => setSkillsOpen(false)} /> },
     { key: "character", label: t("Personagem"), title: t("Personagem"), icon: User, open: panelOpen, setOpen: setPanelOpen,
       panel: characterPanel },
   ]
@@ -1283,7 +1287,7 @@ export function ChickenPatio() {
         <div className="contents [&>*]:shrink-0 [&>*]:pointer-events-auto @min-[1100px]:pointer-events-none! @min-[1100px]:flex @min-[1100px]:flex-1 @min-[1100px]:basis-0 @min-[1100px]:items-center @min-[1100px]:justify-end @min-[1100px]:gap-(--header-gap)">
         <div className="contents sm:hidden">{editShortcutButtons}</div>
         <ChickenChatButton open={chatOpen} onToggle={() => setChatOpen(v => !v)} />
-        <button type="button" aria-label={t("Catálogo")} aria-pressed={catalogOpen} title={t("Catálogo: aliens, almas e pássaros")} onClick={() => { setCatalogOpen(v => !v); setItemsOpen(false); setPqOpen(false); setScalesOpen(false) }} className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", catalogOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
+        <button type="button" aria-label={t("Catálogo")} aria-pressed={catalogOpen} title={t("Catálogo: aliens, almas e pássaros")} onClick={() => { setCatalogOpen(v => !v); setItemsOpen(false); setSkillsOpen(false); setPqOpen(false); setScalesOpen(false) }} className={cn("patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors hover:border-primary hover:text-white", catalogOpen ? "border-primary text-white" : "border-white/15 text-[#b9c7b9]")}>
           <BookOpen className="h-4 w-4" />
         </button>
         <button type="button" aria-label={t("Controles")} title={t("Controles")} onClick={() => setControlsOpen(v => !v)} className="patio-header-btn inline-flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-[#b9c7b9] transition-colors hover:border-primary hover:text-white">
@@ -1434,6 +1438,7 @@ export function ChickenPatio() {
       {gridOpen && patio && <MineGridPanel layout={patio.layout} canEdit={access.canEdit} canGrid={canGrid} onResetGrid={mineParams && canResetGrid ? mine.reset : undefined} onChange={changeLayout} onClose={() => setGridOpen(false)} />}
       {person && <PatioPersonPanel key={person.userId} person={person} onClose={() => setPerson(null)} />}
       {itemsOpen && <ItemsPanel onEquip={equipSelected} onClose={() => setItemsOpen(false)} />}
+      {skillsOpen && <SkillsPanel onClose={() => setSkillsOpen(false)} />}
       {scalesOpen && <ScalesPanel onClose={() => setScalesOpen(false)} />}
       {catalogOpen && <CatalogPanel onClose={() => setCatalogOpen(false)} onAlienDrop={patio && access.canEdit ? (v, cx, cy) => {
         // an alien's card let go over the Pátio: that variation comes there, centred on the pointer (y: its foot)

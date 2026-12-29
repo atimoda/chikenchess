@@ -369,3 +369,21 @@ test('every press sounds, at any level of the instrument: fast clicks never lock
     }
   }
 })
+
+test('Níveis de habilidade: a number changed in the editor counts at the next notes', () => {
+  const P = loadTs('lib/pigchicken/skill-params.ts')
+  const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }, at = { x: 20, y: -40 }
+  const c = createCombat()
+  let notes = []
+  const note = (_, midi) => { notes.push(midi); return { stop() {}, setPitch() {}, setVolume() {}, setPatch() {} } }
+  c.setMusicOut({ note, hold: note, drum() {} })
+  c.setInstrumentDex('p1', [3, 3, 3, 3]); c.give('handsynth')
+  const clicks = () => { notes = []; for (let f = 0; f < 60; f++) c.step(1 / 60, body, at, at, 0, { fire: f % 10 < 4, firePressed: f % 10 === 0, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: at }); return notes }
+  const inTune = clicks()
+  assert.ok(inTune.length && inTune.every(Number.isInteger))
+  const next = structuredClone(P.skillParams()); next.instruments['3'].detune = 2
+  P.setSkillParams(next)
+  assert.ok(clicks().some(n => n % 1), 'Avançado is out of tune now')
+  P.setSkillParams(P.DEFAULT_SKILLS)
+  assert.ok(clicks().every(Number.isInteger))
+})
