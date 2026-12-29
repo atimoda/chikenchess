@@ -29,6 +29,9 @@ const RECENT = [
       { title: 'Pátio · Baquetas', items: [
         'Item novo: Atirar bate uma na outra, como o baterista que conta o tempo, sem espera entre os cliques. Golpe acerta de verdade.',
         'Em Havana, o NPC entrega as Baquetas no fim da conversa. Com elas na mão, dá para tocar a clave clicando em qualquer lugar.',
+        'Quem sai da conversa antes do fim também recebe as Baquetas: o NPC joga o item na saída.',
+        'Clicar com as Baquetas na mão não faz mais o jogo e os casais piscarem.',
+        'Quando a clave muda de velocidade, “BPM” aparece dentro do círculo e o número corre até o novo valor.',
       ] },
       { title: 'Pátio · Modo editor', items: [
         'Grupo novo Jogos musicais nos Elementos, com os treze jogos para qualquer Pátio.',

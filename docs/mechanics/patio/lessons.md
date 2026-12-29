@@ -42,6 +42,7 @@ Seis segundos sem ninguém perto voltam o jogo à espera. Um jogo vencido contin
 ## A roda da clave
 
 - **Contagem:** enquanto se ouve, “Sua vez em...” com 4, 3, 2, 1 aparece em cima das lâmpadas das rodadas, piscando a cada número. Depois, “Sua vez!” fica até a primeira batida.
+- **Velocidade:** quando ela muda (Mais rápido a cada rodada, ou de volta ao começo em Tentar de novo), “BPM: 140” aparece no círculo, acima das baquetas e atrás do ponteiro, com o número correndo do valor antigo até o novo. Some em cerca de 3 s.
 - **Casais:** são os **Erros até quebrar**: 10 erros, 10 casais (com 0, Nunca, são 5 e ninguém sai). Eles entram correndo durante a contagem, se seguram ao chegar no lugar e dançam. A cada erro um casal para, faz cara de raiva e sai correndo pelo lado do salão. Quando os erros são por rodada, todos voltam na rodada seguinte.
 - **Lâmpadas:** na vez do jogador, as cinco batidas ficam acesas, mais fracas. Batida certa: a lâmpada dela pisca em verde forte. Batida fora de hora ou perdida: pisca em vermelho. Na vez do jogador, batida fora de hora conta como erro desde a primeira.
 - **Com as [Baquetas](sticks.md) na mão**, Atirar em qualquer lugar bate a clave. **Sem elas**, é preciso clicar no círculo do meio (ou Usar).

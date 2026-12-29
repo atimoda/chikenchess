@@ -492,3 +492,13 @@ test('an NPC line that gives an item: kept only when the item exists, and skippe
   assert.equal(N.npcTalkSaid(n, 'b', i => i === 'sticks'), 'c')
   assert.equal(N.npcTalkSaid({ ...n, lines: n.lines.slice(0, 2) }, 'b', () => true), null)
 })
+
+test('an NPC talk left in the middle still hands over what was to come, once', () => {
+  const N = loadTs('lib/pigchicken/npc.ts')
+  const n = N.normalizeNpc({ lines: [{ id: 'a', text: 'Oi' }, { id: 'b', text: 'Escuta' }, { id: 'c', text: 'Tome', give: 'sticks', to: 'end' }] })
+  assert.equal(N.npcGiftAhead(n, 'a', () => false).id, 'c'); assert.equal(N.npcGiftAhead(n, 'b', () => false).id, 'c')
+  assert.equal(N.npcGiftAhead(n, 'a', () => true), null, 'she already has it')
+  assert.equal(N.npcGiftAhead(n, 'c', () => false), null, 'it was handed over on its own line')
+  const asks = N.normalizeNpc({ lines: [{ id: 'a', text: 'Quer?', choices: [{ text: 'Sim', to: 'b' }, { text: 'Não', to: 'end' }] }, { id: 'b', text: 'Tome', give: 'sticks' }] })
+  assert.equal(N.npcGiftAhead(asks, 'a', () => false), null, 'nobody answered')
+})

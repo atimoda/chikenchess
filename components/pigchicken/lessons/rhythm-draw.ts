@@ -35,6 +35,20 @@ function drawCount(p: Pen, left: number, waiting: boolean) {
   const gone = n - left
   p.put(`clave-count:${s}:${n}`, 520, 72, g => lay(g, true), WHEEL.x, y, { alpha: gone < 0.55 ? 1 : 1 - (gone - 0.55) / 0.45 })
 }
+// "BPM: 140" over the sticks when the speed changes, the number going from the one to the other
+const TEMPO = { wait: 0.3, run: 1.1, hold: 2.8, fade: 0.5 }
+const tempos = new WeakMap<object, { from: number; to: number; at: number }>()
+function drawTempo(p: Pen, o: View) {
+  const bpm = bpmOf(o.v, o.s.round), was = tempos.get(o.s)
+  if (!was || o.edited) { if (was?.to !== bpm || was.at > 0) tempos.set(o.s, { from: bpm, to: bpm, at: -99 }); return }
+  if (was.to !== bpm) { was.from = was.to; was.to = bpm; was.at = o.time }
+  const age = o.time - was.at
+  if (was.from === was.to || age >= TEMPO.hold + TEMPO.fade) return
+  const u = ease((age - TEMPO.wait) / TEMPO.run), n = Math.round(was.from + (was.to - was.from) * u), going = u > 0 && u < 1
+  const alpha = Math.min(1, age / 0.15, (TEMPO.hold + TEMPO.fade - age) / TEMPO.fade), x = WHEEL.x + o.shake, y = WHEEL.y - 84
+  p.put("clave-bpm", 110, 44, g => text(g, "BPM:", 0, 0, 30, "#fff3dc", { edge: "#6d1f2b" }), x - 36, y, { alpha })
+  p.put(`clave-bpm:${n}`, 100, 50, g => text(g, String(n), 0, 0, 34, "#ffd24a", { edge: "#6d1f2b" }), x + 42, y, { alpha, k: going ? 1.12 : 1 })
+}
 export const drawClave: LessonDraw = (p, o) => {
   const pat = clavePattern(o.v, o.s.round), at = head(o, pat), hits = pat.hits[0], show = seesAll(o), listening = o.s.phase === "show"
   const left = listening ? lapTime(pat) * (o.v.demo as number) - o.s.t : 0
@@ -58,6 +72,7 @@ export const drawClave: LessonDraw = (p, o) => {
       p.oval(x, y, m.good ? 18 : 16, m.good ? 18 : 16, m.good ? "#c9ffd9" : "#ff6a5e", Math.min(1, told * 1.6))
     }
   }
+  drawTempo(p, o)
   if (at >= 0) { const a = at / CLAVE_STEPS * Math.PI * 2 - Math.PI / 2; p.line(WHEEL.x + o.shake, WHEEL.y, WHEEL.x + Math.cos(a) * 128 + o.shake, WHEEL.y + Math.sin(a) * 128, "#f4d9a0", 5, 0.55) }
   // the two sticks, that knock together
   const knock = hopOf(o.pressed(0), 1, 0.16), over = o.hover === 0 ? 1.06 : 1
