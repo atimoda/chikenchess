@@ -14,6 +14,7 @@
 // table's stools and starts the match (plain chess, or ChickenChess for who hands it a Chave: npc.ts), with the NPC as the bot (lib/pigchicken/chess-table-store.ts), or, with someone
 // else already waiting there or no table free, goes to the lines it has for that.
 // One that stands at the box office of a Casa de ópera is seen only through its window.
+import { addUseTag } from "@/lib/pigchicken/use-tags"
 import { botStep, createBotBrain, type BotActions, type BotBody, type BotBrain } from "@/lib/chicken/bot-brain"
 import { botParams } from "@/lib/chicken/bot-params"
 import { createChickenEngine, type ChickenEngine } from "@/lib/chicken/engine"
@@ -52,6 +53,7 @@ type Npc = {
   home: { x: number; y: number }
   brain: BotBrain; actions: BotActions
   key: string // the Usar key shown over it this frame ('': none)
+  by: string // ... and the local player it is for
   bark: { text: string; left: number } | null; barkIn: number
   seated: boolean // on a stool of a Mesa de chickenchess, in a match
   ready: Map<string, string> // the table each player was ready at, last frame
@@ -127,7 +129,7 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     })
     eng.setGame({ gameMode: true })
     eng.setDevices([])
-    const n: Npc = { eng, div, name, hint, balloon, npc, look: npc.breed, spot: "", home: homeOf(el), brain: createBotBrain(Math.random), actions: {}, key: "", bark: null, barkIn: between(BARK_EVERY) / 2, seated: false, ready: new Map(), visit: null, refused: new Set(), drawn: "" }
+    const n: Npc = { eng, div, name, hint, balloon, npc, look: npc.breed, spot: "", home: homeOf(el), brain: createBotBrain(Math.random), actions: {}, key: "", by: "", bark: null, barkIn: between(BARK_EVERY) / 2, seated: false, ready: new Map(), visit: null, refused: new Set(), drawn: "" }
     eng.setBot(() => n.actions)
     return n
   }
@@ -288,7 +290,7 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         if (d < bd) { best = n; bd = d }
       }
       if (!best) return
-      best.key = key || "E"
+      best.key = key || "E"; best.by = local
       if (input.grab) {
         const id = [...npcs.entries()].find(([, n]) => n === best)![0]
         open(local, id, eng, false)
@@ -363,7 +365,12 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         if (shown) at(n.name, head!)
         if (n.hint.textContent !== n.key && n.key) n.hint.textContent = n.key
         n.hint.style.opacity = n.key && !talk ? "1" : "0"
-        if (n.key) at(n.hint, { x: head!.x, y: head!.y - (shown ? 18 : 0) })
+        if (n.key) {
+          at(n.hint, { x: head!.x, y: head!.y - (shown ? 18 : 0) })
+          // (a button too, with the name under it)
+          const z = f.zoom, h = shown ? 40 : 22
+          if (!talk) addUseTag(n.by, me.x, n.eng.rigPoint("mouth").y - 60 * xs.scale - f.camY - h / 2 / z, Math.max(20, n.key.length * 7.3 + 15) / z, h / z)
+        }
         n.key = ""
       }
       for (const id of [...npcs.keys()]) if (!live.has(id)) drop(id)

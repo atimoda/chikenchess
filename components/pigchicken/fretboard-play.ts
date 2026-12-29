@@ -102,7 +102,7 @@ export function bindFretboardPlay(combat: Combat, o: { engines: () => [string, C
     },
     /** A player of this browser, before the combat's step: on the neck, Usar plays the note she is at; under it, it
      *  presses the button. key: what her Usar is called. */
-    player(eng: ChickenEngine, input: Input, key: string) {
+    player(eng: ChickenEngine, input: Input, key: string, by: string) {
       if (!fretboardsSeen().length || o.editing() || combat.seated || combat.hover || combat.hoverOwned || combat.chestNear || combat.seatNear) return
       const me = bodyOf(eng)
       if (me.busy) return
@@ -112,7 +112,7 @@ export function bindFretboardPlay(combat: Combat, o: { engines: () => [string, C
         const note = canPlay(b.state) && x > NECK.l - 30 && x < NECK.r + 30 ? noteAt(b.params, Math.max(stringX(0), Math.min(stringX(5), x)), y - 62 * me.scale, 46) : -1
         if (note < 0 && !(buttonShown(b.state) && Math.abs(x - HOLE.x) < BUTTON_REACH && y > NECK.end - 40 && y < FRETBOARD_SIZE.h + 60)) continue
         const list = fretboardMarks.get(b.id) ?? []
-        list.push({ note, key }); fretboardMarks.set(b.id, list)
+        list.push({ note, key, by }); fretboardMarks.set(b.id, list)
         if (input.grab) use({ b, note })
         input.grab = false; input.grabReleased = false; if (input.grabHeld !== undefined) input.grabHeld = false
         return

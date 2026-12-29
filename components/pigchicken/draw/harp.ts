@@ -2,12 +2,13 @@
 // stool. The column stands on the far side, the soundbox leans from the base up to the player's shoulder and the
 // neck curves between their tops; the strings hang from the neck to the soundbox, the Dó ones red and the Fá ones
 // blue, like a real harp's. Free and with a player next to it, the hint to sit shows under it.
+import { addTextTag } from "@/lib/pigchicken/use-tags"
 import { FIXED_INSTRUMENTS, type Seat } from "@/lib/pigchicken/fixed-instruments"
 import { type Ctx } from "./shared"
 import { t } from "@/lib/i18n"
 
 // the hint under the fixed instrument (the Harpa, the Bateria) a local player is next to (set every frame): key is their grab bind's name
-export const seatMarks = new Map<Seat, { key: string }>()
+export const seatMarks = new Map<Seat, { key: string; by: string }>()
 
 const GOLD = "#d9a441", GOLD_DARK = "#9a6a1c", WOOD = "#8a5a2b", WOOD_DARK = "#5e3a17", STRING = "rgba(244,236,216,0.55)"
 const STRINGS = 22
@@ -80,4 +81,5 @@ export function drawSeatHint(ctx: Ctx, seat: Seat, x: number) {
   ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"
   ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.strokeText(text, x, seat.y + 16)
   ctx.fillStyle = GOLD; ctx.fillText(text, x, seat.y + 16)
+  addTextTag(ctx, mark.by, text, seat.x, seat.y + 16)
 }

@@ -2,6 +2,7 @@
 // components/pigchicken/fretboard-art.tsx): its pieces with their cracks, the strings, the notes, the glint round their
 // borders, the rounds done round the sound hole and the button. Each one is painted once in a small canvas, and laid in
 // WebGL or, where there is none (Desenho: Clássico), by the 2D canvas, from the same list.
+import { addUseTag } from "@/lib/pigchicken/use-tags"
 import { t } from "@/lib/i18n"
 import {
   BLOCK_COLORS, BUTTON, CRACKS, FRETBOARD_SIZE, FRETS, HINT_TIME, HOLE, NECK, PIECES,
@@ -167,7 +168,7 @@ const pieceOf = new WeakMap<BoardNote, number>()
 const notePiece = (n: BoardNote) => { let i = pieceOf.get(n); if (i === undefined) pieceOf.set(n, i = pieceAt(stringX(n.string), fretY(n.fret))); return i }
 const STRINGS = [["#d9a441", 4], ["#d9a441", 3.4], ["#d9a441", 2.8], ["#e8e2d2", 2.6], ["#e8e2d2", 2.1], ["#e8e2d2", 1.7]] as const
 /** The note each player who climbed the neck would play with Usar, and the button in reach (fretboard-play.ts). */
-export type FretboardMark = { note: number; key: string }
+export type FretboardMark = { note: number; key: string; by: string }
 export const fretboardMarks = new Map<string, FretboardMark[]>()
 /** The note or the button under the mouse. */
 export const fretboardHover: { id: string; note: number } = { id: "", note: -1 }
@@ -240,7 +241,10 @@ function shapes(b: FretboardSeen): Shape[] {
   for (const m of fretboardMarks.get(b.id) ?? []) {
     const p = m.note < 0 ? buttonAt(s) : at(m.note)
     if (m.note >= 0) out.push({ arc: "#7bdff2", x: b.x + p.x, y: b.y + p.y, r: DOT + 5, from: 0, till: Math.PI * 2, width: 3, alpha: 1 })
-    if (m.key) img(m.note < 0 ? { x: p.x, y: p.y - BUTTON.h / 2 - 14 } : { x: p.x + DOT + 24, y: p.y }, keyImage(m.key), 60, 24)
+    if (!m.key) continue
+    const k = m.note < 0 ? { x: p.x, y: p.y - BUTTON.h / 2 - 14 } : { x: p.x + DOT + 24, y: p.y }
+    img(k, keyImage(m.key), 60, 24)
+    addUseTag(m.by, b.x + k.x, b.y + k.y, Math.max(20, m.key.length * 8.5), 20)
   }
   return out
 }

@@ -82,6 +82,7 @@
 | Pátio online: itens no chão e bonecos de treino compartilhados | [online-share.md](docs/mechanics/patio/online-share.md) |
 | Pátio: itens, inventário, roda, consumíveis e explosões | [items.md](docs/mechanics/patio/items.md) |
 | Pátio: pegar itens do chão (Pegar, Correr, Golpe, Bicada) | [pickup.md](docs/mechanics/patio/pickup.md) |
+| Pátio: plaquinhas de Usar clicáveis e tocáveis | [use-labels.md](docs/mechanics/patio/use-labels.md) |
 | Pátio: barra do inventário, munição, recarga, desgaste e trocas | [inventory-bar.md](docs/mechanics/patio/inventory-bar.md) |
 | Pátio: almas capturadas (raridade, abdução, Callback, online) | [souls.md](docs/mechanics/patio/souls.md) |
 | Pátio: Piks, saco de dinheiro, ovos de ouro, cesto e Cofre do globo | [piks.md](docs/mechanics/patio/piks.md) |

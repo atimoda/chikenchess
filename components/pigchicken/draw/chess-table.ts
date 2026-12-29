@@ -8,6 +8,7 @@
 // The pieces on the table follow the table: seen from the side (the white pieces at the left stool, the a-file at the
 // back), messed up with no match; the side of a player who sits down sets itself up, and during the match they
 // stand where the match has them, the taken ones lying beside the board. They slide from one place to the next.
+import { addTextTag } from "@/lib/pigchicken/use-tags"
 import { cities, getCityById } from "@/lib/cities-data"
 import { CHESS_RANDOM, CHESS_START_FEN, CHESS_TAG_H, CHESS_MODE_W, CHESS_PROMPT_LABELS, chessRadiusLabel, chessStool, chessTop, chessWhoParts, isBot, npcOf, whoOf, type ChessOption, type ChessSide, type ChessTableState } from "@/lib/pigchicken/chess-table"
 import { CHESS_BOARD_W, CHESS_DZ, CHESS_SQ, PIECE_H, messPlaces, pieceSize, takenPlace, type PieceKind, type PiecePlace } from "@/lib/pigchicken/chess-pieces"
@@ -379,6 +380,7 @@ function drawSeats(ctx: Ctx, b: ChessTableBox, camX: number, people: { names?: R
       ctx.font = "bold 11px ui-monospace, monospace"
       ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.strokeText(text, x, s.floor + 16)
       ctx.fillStyle = GOLD; ctx.fillText(text, x, s.floor + 16)
+      addTextTag(ctx, hint.by, text, s.cx, s.floor + 16)
     }
   }
 }

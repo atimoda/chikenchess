@@ -144,7 +144,8 @@ import { setPlatformWorldOcclusion, setPlatformWorldOffset } from "@/lib/chicken
 import { needsTrajectory, patioPixelRatio, trajectoryVisible, zoomedView, type ViewRect } from "@/lib/pigchicken/viewport"
 import { cameraGroups, frameGroup, paneCamera, paneView, type CameraPane, type CameraPlayer, type CameraPoint } from "@/lib/pigchicken/split-camera"
 import { paneCanvas, projectPane, type SplitViews } from "./split-view"
-import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, screenToWorld, setCameraRestY, worldToScreen, worldTransform } from "@/lib/pigchicken/live-camera"
+import { addUseTag, clearUseTags, useTagAt } from "@/lib/pigchicken/use-tags"
+import { holdLayer, liveCamera, moveLiveCamera, moveSplitCameras, paneToWorld, screenToWorld, setCameraRestY, worldToScreen, worldTransform } from "@/lib/pigchicken/live-camera"
 import { FollowLayer, LayoutColliders, LayoutLayerView, LightGlowLayer, lightOf, PatioTreeStyles, WorldLayer } from "@/components/pigchicken/patio-layout"
 import { houseRooms, roomShotWalls, roomWays, type RoomRect } from "@/lib/pigchicken/house-rooms"
 import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
@@ -793,6 +794,25 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       e.preventDefault(); e.stopImmediatePropagation()
       closeTaps.push(key)
     }
+    // the labels that say what Usar does (lib/pigchicken/use-tags.ts) are buttons: a press on one holds that player's
+    // Usar until it is let go (and for two frames at least), and neither fires nor walks
+    const plates = new Map<ChickenEngine, { pointer: number; up: boolean; frames: number }>()
+    let tagHover: { clientX: number; clientY: number } | null = null
+    const tagAt = (e: { clientX: number; clientY: number }, finger: boolean) => {
+      if (wh.open || ghostSessionRef.current) return null
+      const p = paneToWorld(e.clientX, e.clientY)
+      return useTagAt(p.x, p.y, p.zoom, finger)
+    }
+    const onTagDown = (e: PointerEvent) => {
+      if (e.button !== 0 || cameraKey || overUi(e.target) || (e.target as Element | null)?.closest?.("[data-patio-editor]")) return
+      const tag = tagAt(e, e.pointerType !== "mouse"), eng = !tag ? null : tag.by === "p1" ? engine : extras?.current?.get(tag.by)
+      if (!tag || !eng || eng.getMotionState().held) return
+      e.preventDefault(); e.stopImmediatePropagation()
+      eng.setPlate(tag.action)
+      plates.set(eng, { pointer: e.pointerId, up: false, frames: 0 })
+    }
+    const onTagUp = (e: PointerEvent) => plates.forEach(p => { if (p.pointer === e.pointerId) p.up = true })
+    const dropPlates = () => { plates.forEach((_, eng) => eng.setPlate(null)); plates.clear() }
     // what an NPC hands over and is still lying this near it (px) is not handed over again
     const GIFT_NEAR = 700
     // a note (or the button) of a Braço do violão: a press plays it, and neither fires nor walks
@@ -820,6 +840,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const overNeck = !!fretboardPlay?.hover(under), overLesson = !!lessonPlay?.hover(under)
       fretHover = overNeck || overLesson
       if (fretHover) { document.body.classList.add("pigchicken-bag-hover"); mouseOverUi = true }
+      // (in the other panes too)
+      tagHover = !cageHover && !closeHover && !fretHover && !pouchHover && !cameraKey && !overUi(e.target) && tagAt(e, false) ? { clientX: e.clientX, clientY: e.clientY } : null
+      if (tagHover) { document.body.classList.add("pigchicken-bag-hover"); mouseOverUi = true }
       if (cameraKey) {
         if (e.button === 1 && (e.buttons & 4)) resetView()
         if (panPointer === e.pointerId && (e.buttons & 1) && mouse) {
@@ -935,7 +958,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     window.addEventListener("pointerdown", onArpDown, true)
     window.addEventListener("pointerdown", onCloseDown, true)
     window.addEventListener("pointerdown", onCageDown, true)
+    window.addEventListener("pointerdown", onTagDown, true)
     window.addEventListener("pointerdown", onFretDown, true)
+    window.addEventListener("pointerup", onTagUp, true)
+    window.addEventListener("pointercancel", onTagUp, true)
+    window.addEventListener("blur", dropPlates)
     window.addEventListener("pointermove", onLessonMove)
     window.addEventListener("pointerup", onLessonUp, true)
     window.addEventListener("pointercancel", onLessonUp, true)
@@ -1695,6 +1722,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
           view: { l: camX + viewW / 2 - viewW / 2 / zoom, r: camX + viewW / 2 + viewW / 2 / zoom },
           leader: door ? { x: (door.l + door.r) / 2, y: door.b, vx: 0, grounded: true, scale: st.scale } : { x: st.x + camX, y: st.y - camY, vx: st.vx, grounded: st.grounded, scale: st.scale },
         }) }
+      clearUseTags()
       npcs?.frame({
         elements: ghostElements, camX, camY, zoom, dt, walls, boxes: worldBoxes, editing: editingRef.current, first: engine,
         seat: (id, from) => chessPlay.npcSeat(id, from, now),
@@ -1729,6 +1757,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       // ---------- aim ----------
       // picked up by the pointer: every action but Throw waits until she is let go
       const dragged = st.held
+      plates.forEach((p, eng) => { if (p.up && p.frames >= 2) { eng.setPlate(null); plates.delete(eng) } else p.frames++ })
       const actNow = dragged ? onlyThrow(engine.getActions()) : engine.getActions()
       // a click or a tap on what Pegar offers: Pegar pressed for this frame (let go on the next)
       const act = grabTap && !dragged ? { ...actNow, grab: true } : actNow
@@ -2324,7 +2353,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       matchPlay.player("p1", engine, input, grabLabel(controls, devs))
       tractorPlay.player("p1", engine, input, grabLabel(controls, devs))
       playgroundPlay.player("p1", engine, input, grabLabel(controls, devs))
-      fretboardPlay!.player(engine, input, grabLabel(controls, devs))
+      fretboardPlay!.player(engine, input, grabLabel(controls, devs), "p1")
       lessonPlay!.player("p1", engine, input, grabLabel(controls, devs), meleeLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
@@ -2382,7 +2411,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (input.variation) ammoWake.set("p1", true)
       // the items each local player stands on: a blue (take / swap) or grey (equip) outline with that player's grab key
       pickupMarks.clear(); chestMarks.clear(); seatMarks.clear()
-      markHover(combat, grabLabel(controls, devs))
+      markHover(combat, grabLabel(controls, devs), "p1")
 
       // ---------- the other local players: their own items (a loadout each), in the same world ----------
       const extraList = extras?.current ? [...extras.current.entries()] : []
@@ -2510,14 +2539,14 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         matchPlay.player(id, eng, xin, grabLabel(controls, devs))
         tractorPlay.player(id, eng, xin, grabLabel(controls, devs))
         playgroundPlay.player(id, eng, xin, grabLabel(controls, devs))
-        fretboardPlay!.player(eng, xin, grabLabel(controls, devs))
+        fretboardPlay!.player(eng, xin, grabLabel(controls, devs), id)
         lessonPlay!.player(id, eng, xin, grabLabel(controls, devs), meleeLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
         if (!xTalking) npcs?.player(id, eng, xin, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat(id) || !!tractorPlay.seat(id) || !!playgroundPlay.seat(id))
         if (xin.grab && canUseSequencer(id, eng)) sequencerPresses.add(id)
         combat.step(dt, xbody, { x: xo.x + camX, y: xo.y - camY }, { x: xm.x + camX, y: xm.y - camY }, extraClave.get(id)?.angle ?? angle, xin, boxes, G, (vx, vy) => eng.impulse(vx, vy), { world: false, lunge: (vx, vy) => eng.lunge(vx, vy), peckOrigin: (() => { const p = eng.rigPoint("neck"); return { x: p.x + camX, y: p.y - camY } })(), hand: (() => { const p = eng.rigPoint("hand"); return { x: p.x + camX, y: p.y - camY } })(), throwOrigin: (() => { const p = eng.heldPoint(angle, 0, 0); return { x: p.x + camX, y: p.y - camY } })() })
-        markHover(combat, grabLabel(controls, devs))
+        markHover(combat, grabLabel(controls, devs), id)
         scalePlaying.set(id, xin.fire || xin.melee)
         if (xin.variation) ammoWake.set(id, true)
         { const seat = combat.seated, at = seat && seatSpot(seat); if (seat) extraSeated.add(id); else extraSeated.delete(id); const cs = at ? null : chessPlay.seat(id); chessSeats.set(id, cs?.cards ? cs.face : 0); const ts = at || cs ? null : tractorPlay.seat(id); const ps = at || cs || ts ? null : playgroundPlay.seat(id); eng.setGame({ seat: at ? { x: at.x - camX, y: at.y + camY, face: seat!.face, keepJump: seatKeepsJump(seat!.kind) } : cs ? { ...cs, x: cs.x - camX, y: cs.y + camY } : ts ? { ...ts, x: ts.x - camX, y: ts.y + camY } : ps ? { ...ps, x: ps.x - camX, y: ps.y + camY } : null }) }
@@ -3415,6 +3444,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
             const x = cx + (hint.x + camX - camera.x - cx) * z
             const y = cy + (hint.y + camera.y - camY - cy) * z + 7
             ctx.strokeText(hint.text, x, y); ctx.fillText(hint.text, x, y)
+            addUseTag(hint.player, hint.x + camX, hint.y - camY + 13 / z, ctx.measureText(hint.text).width / z, 16 / z)
           }
           ctx.restore()
         }
@@ -3443,6 +3473,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         if (st.active) stageTop += 66
       }
       // the X under the mouse went away (its song ended): the reticle comes back
+      // (the label under a still mouse is gone: she walked away, or it did what it said)
+      if (tagHover && !tagAt(tagHover, false)) { tagHover = null; if (!cageHover && !closeHover) { document.body.classList.remove("pigchicken-bag-hover"); mouseOverUi = false } }
       if (closeHover && !closeBoxes.some(b => b.key === closeHover)) { closeHover = null; if (!cageHover) { document.body.classList.remove("pigchicken-bag-hover"); mouseOverUi = false } }
       // the other browsers' songs, each under a small panel with whose it is
       if (netStageStore.size) {
@@ -3524,7 +3556,12 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       window.removeEventListener("pointerdown", onArpDown, true)
       window.removeEventListener("pointerdown", onCloseDown, true)
       window.removeEventListener("pointerdown", onCageDown, true)
+      window.removeEventListener("pointerdown", onTagDown, true)
       window.removeEventListener("pointerdown", onFretDown, true)
+      window.removeEventListener("pointerup", onTagUp, true)
+      window.removeEventListener("pointercancel", onTagUp, true)
+      window.removeEventListener("blur", dropPlates)
+      dropPlates()
       window.removeEventListener("pointermove", onLessonMove)
       window.removeEventListener("pointerup", onLessonUp, true)
       window.removeEventListener("pointercancel", onLessonUp, true)

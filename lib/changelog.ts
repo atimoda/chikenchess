@@ -9,6 +9,10 @@ const RECENT = [
     date: '29/12/2026',
     title: 'Treze jogos musicais na campanha, a fábrica de mostarda pronta, portais em Ovo e Níveis de habilidade',
     groups: [
+      { title: 'Pátio · Plaquinhas de Usar', items: [
+        'Os avisos com a tecla de Usar agora são botões: clicar ou tocar neles faz o que está escrito. Vale para entrar e sair das casas, falar com NPCs, pegar itens, abrir baús, sentar nos instrumentos, no balanço e no trator, usar a mesa de xadrez e o jukebox e jogar os jogos musicais.',
+        'No toque, a área em volta da plaquinha também conta. Na tela dividida, a plaquinha de cada jogador age por ele.',
+      ] },
       { title: 'Campanha · Treze fases novas', items: [
         'Havana 1950: a roda gira e você bate nas cinco lâmpadas da clave. Uma contagem mostra a hora de entrar, a lâmpada pisca verde no acerto e vermelha no erro, e cada erro irrita um casal, que sai correndo do salão.',
         'Nova York 1961: um piano na calçada. Escute o acorde e pise nas teclas dele até as quatro vozes fecharem.',

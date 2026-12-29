@@ -122,6 +122,8 @@ export type ChickenEngine = {
   // one press of an action that has no button to hold (the mouse wheel's bind, components/pigchicken/parquinho.tsx):
   // it counts in the next getActions and in the next physics step, like a key pressed and let go between two reads
   tapAction: (action: ChickenAction) => void
+  /** A label of the Pátio pressed with the pointer holds this action, whatever this player plays with (null: let go). */
+  setPlate: (action: ChickenAction | null) => void
   // Freeze gameplay and shrink/fade the drawn rig into a screen-space portal centre.
   // Repeated calls update the target without restarting; null cancels the transition.
   setPortalEntry: (entry: { x: number; y: number; durationMs: number } | null) => void
@@ -690,6 +692,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   const held = new Set<string>(), pressed = new Set<string>(), gameTaps = new Set<string>()
   const shifts = new Set<string>()
   const virt: Partial<Record<ChickenAction, boolean>> = {}, virtTapped = new Set<ChickenAction>(), actionTaps = new Set<ChickenAction>()
+  let plate: ChickenAction | null = null
   let pad: Partial<Record<ChickenAction, boolean>> = {}, padOwnGrab = false, grabRunOnly = false, runStoreSrc = false
   // the devices she listens to (null: all of them) and, from them, the keys of each action
   let devices: InputDeviceId[] | null = null
@@ -704,7 +707,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   let bot: ((dt: number) => Partial<Record<ChickenAction, boolean>>) | null = null, botNow: Partial<Record<ChickenAction, boolean>> = {}
   // crushed: s left as flat as a sheet (she does nothing), and s since she got up (the spring back)
   let flatLeft = 0, sprung = 9
-  const input = (a: ChickenAction) => flatLeft > 0 ? false : bot ? !!botNow[a] : keyBinds[a].some(t => held.has(t)) || !!pad[a] || (virtOk() && !!virt[a])
+  const input = (a: ChickenAction) => flatLeft > 0 ? false : bot ? !!botNow[a] : keyBinds[a].some(t => held.has(t)) || !!pad[a] || plate === a || (virtOk() && !!virt[a])
   const tapped = (a: ChickenAction) => !bot && flatLeft <= 0 && (keyBinds[a].some(t => pressed.has(t)) || (virtOk() && virtTapped.has(a)))
   const usedKey = (tok: string) => usedKeys.has(tok)
   const onKeyDown = (e: KeyboardEvent) => {
@@ -723,7 +726,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     held.add(tok)
   }
   const onKeyUp = (e: KeyboardEvent) => { if (!e.isTrusted) return; held.delete('Key:' + e.code); shifts.delete(e.code) }
-  const onBlur = () => { goal = null; tap = null; cancelJumpPreparation(); pressed.clear(); virtTapped.clear(); held.clear(); shifts.clear(); Object.keys(virt).forEach(k => { virt[k as ChickenAction] = false }) }
+  const onBlur = () => { plate = null; goal = null; tap = null; cancelJumpPreparation(); pressed.clear(); virtTapped.clear(); held.clear(); shifts.clear(); Object.keys(virt).forEach(k => { virt[k as ChickenAction] = false }) }
   let pointer: { x: number; y: number } | null = null
   const onPointerMove = (e: PointerEvent) => { pointer = { x: e.clientX, y: stageY(e.clientY) }; moveDrag(e) }
   window.addEventListener('keydown', onKeyDown)
@@ -3214,6 +3217,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       if (cancelsAutoWalk(action)) goal = null
       virtTapped.add(action); actionTaps.add(action)
     },
+    setPlate(action) { plate = bot ? null : action },
     setVirtual(action, on) {
       if (on && cancelsAutoWalk(action)) goal = null
       ensureAudio()
@@ -3258,7 +3262,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       // a key pressed and let go between two reads still counts once
       CHICKEN_ACTIONS.forEach(a => { out[a.key] = !portalEntry && !isChickenControlsListening() && (input(a.key) || keyBinds[a.key].some(t => gameTaps.has(t)) || actionTaps.has(a.key)) })
       // Pegar with none of its own sources: only keys/buttons shared with Correr
-      grabRunOnly = out.grab && !bot && !padOwnGrab && !(virtOk() && virt.grab)
+      grabRunOnly = out.grab && !bot && !padOwnGrab && plate !== 'grab' && !(virtOk() && virt.grab)
         && !keyBinds.grab.some(t => !keyBinds.run.includes(t) && (held.has(t) || gameTaps.has(t)))
       // Correr from anything but the on-screen button, or from it with its store on
       runStoreSrc = out.run && !bot && (!!pad.run || actionTaps.has('run') || keyBinds.run.some(t => held.has(t) || gameTaps.has(t))
