@@ -8,12 +8,12 @@ Código: `lib/pigchicken/spawn-portals.ts` (puro: chances, redistribuição e so
 
 - **O elemento.** “Portal de nascimento” fica no grupo Portais da paleta do Modo editor. Tem 150 × 150 unidades, o mesmo anel do Portal de entrada, não colide com nada, não gira nem redimensiona. Pode ser movido, trancado, ter gravidade, ser duplicado e apagado (Del também). Um Pátio pode ter vários. No jogo ele não leva a lugar nenhum: não mostra instrução e Usar não faz nada nele.
 - **Quem participa do sorteio.** O Portal de entrada (sempre um por Pátio) e todos os Portais de nascimento que estão dentro do mundo. Um portal além do fim de um mundo mais estreito fica de fora, e os outros dividem os 100% na proporção do que tinham.
-- **Chance de nascer aqui.** Com dois ou mais portais, o Editar de cada um (inclusive o de entrada, que só então ganha o lápis) mostra o slider “Chance de nascer aqui”, de 0 a 100%, em números inteiros. A soma de todos é sempre 100%.
+- **Chance de nascer aqui.** Com dois ou mais portais, o Editar de cada um (inclusive o de entrada) mostra o slider “Chance de nascer aqui”, de 0 a 100%, em números inteiros. A soma de todos é sempre 100%.
   - *Mexer num slider*: a diferença vai para os outros (ou sai deles) na proporção do que cada um tinha; se todos os outros estavam em 0%, ela é dividida igualmente. Exemplo: em 50 / 30 / 20, subir o primeiro para 80 dá 80 / 12 / 8.
   - *Portal novo* (arrastado da paleta ou duplicado): entra com a parte igual (100% dividido pelo total de portais) e os outros encolhem na proporção.
   - *Portal apagado*: a parte dele volta para os outros na proporção; se todos estavam em 0%, igualmente.
   - *Arredondamento*: as sobras do arredondamento vão para quem tem a maior fração; no empate, para o primeiro da lista.
-  - *Um portal só*: nada é guardado e nada aparece no Editar; o Pátio se comporta como antes.
+  - *Um portal só*: nada é guardado e o slider não aparece no Editar; o Pátio se comporta como antes.
   - Desfazer e refazer (Ctrl+Z) levam as chances junto, porque elas fazem parte do layout. Um layout que chega com chances incompletas é lido assim: quem tem chance guardada mantém a proporção, e quem não tem recebe a parte igual.
 - **O sorteio.** *Gatilho*: um Pátio abre neste navegador (chegada do globo, troca de Pátio por portal, painel ou passador de lobby, página recarregada). *Efeito*: um portal é sorteado pelas chances; portal em 0% nunca sai. O sorteio vale enquanto o Pátio está aberto; se o portal sorteado for apagado no Modo editor, outro é sorteado, sem mover ninguém. Mudar as chances com o Pátio aberto só vale para a próxima entrada.
 - **Onde ela aparece.**

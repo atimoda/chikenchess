@@ -7,6 +7,7 @@
 // where they stand. Only the Alvo de treino turns (its hit box is the box around the turned one).
 import { CAGE_SOULS_MAX, CONSUMABLE_IDS, INSTRUMENT_IDS, PLACED_ITEM_IDS, WEAPON_IDS, isCage, isPiks, type ItemId } from './items'
 import { PIKS_REWARD, cleanPiks } from './piks'
+import { storedPortalLook, type PortalLook } from './portal-look'
 import { BOSS_WEATHER, isWeatherEvent, type WeatherEvent } from './weather'
 import { DUMMY_DEFAULTS, DUMMY_HP_RANGE, dummyTip } from './dummies'
 import { SCENE_PLATFORMS, SCENE_W, SHELF_TOP, WORLD_GROUND_Y, templeScene, villageScene, worldScenes } from './world'
@@ -146,6 +147,8 @@ export type ElementParams = {
   // a portal to another Pátio (lib/pigchicken/portal-links.ts): its lobby id or "default"; '' not chosen yet; absent:
   // it leads to its pair. portalTargetName: that Pátio's name when it was chosen (shown even after it is gone)
   portalTarget?: string; portalTargetName?: string
+  // how the portal looks (portal, entry and spawn), only what differs from the game's look (lib/pigchicken/portal-look.ts)
+  portalLook?: Partial<PortalLook>
   // the entry portal and the Portais de nascimento: the chance of being born at this one, in whole percents
   // (lib/pigchicken/spawn-portals.ts; kept only while the Pátio has more than one of them)
   spawnChance?: number
@@ -293,7 +296,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   streetlamp: { label: msg('Poste de luz'), group: 'Iluminação', ...STREET_LAMP_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 24, minH: 60 },
   portal: { label: msg('Par de portais'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 150, minH: 150 },
   // the lobby's entry (and way back to the globe): exactly one per Pátio, moved but never deleted or duplicated
-  entry: { label: msg('Portal de entrada'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: false, minW: 150, minH: 150 },
+  entry: { label: msg('Portal de entrada'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 150, minH: 150 },
   // a Portal de nascimento: one more place to be born at, by its chance (spawn-portals.ts); it leads nowhere
   spawn: { label: msg('Portal de nascimento'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 150, minH: 150 },
   zone: { label: msg('Zona'), group: 'Música', w: 720, h: 520, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 80, minH: 80 },
@@ -821,6 +824,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.portalPairId = typeof p.portalPairId === 'string' ? p.portalPairId.slice(0, 64) : ''
     params.portalLabel = String(p.portalLabel ?? msg('Entrar no portal?')).slice(0, 100)
     params.portalInstruction = p.portalInstruction === 'always' ? 'always' : 'hover'
+    const look = storedPortalLook(p.portalLook)
+    if (look) params.portalLook = look
     const target = normalizePortalTarget(p.portalTarget)
     if (target !== undefined) {
       params.portalTarget = target
@@ -829,6 +834,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
   } else if (kind === 'entry' || kind === 'spawn') {
     if (typeof p.spawnChance === 'number' && Number.isFinite(p.spawnChance)) params.spawnChance = Math.round(clamp(p.spawnChance, 0, 100))
     if (typeof p.freeBlock === 'boolean') params.freeBlock = p.freeBlock
+    const look = storedPortalLook(p.portalLook)
+    if (look) params.portalLook = look
     if (kind === 'spawn' && isMatchTeam(p.team)) params.team = p.team
   } else if (kind === 'pine' || kind === 'blossom') {
     params.seed = Math.floor(clamp(num(p.seed, 1), 0, 2 ** 31))

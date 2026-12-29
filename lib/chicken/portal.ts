@@ -1,6 +1,9 @@
 // Portal interaction is per character and per entrance, independent of render rate.
 export type PortalBody = { x: number; y: number; scale: number; state: string }
-export type PortalCircle = { x: number; y: number; r: number }
+// top: how many times as tall its upper half is (an egg; absent: a circle)
+export type PortalCircle = { x: number; y: number; r: number; top?: number }
+/** How far a point is from a portal's middle, measured so that its edge is always at r. */
+export const portalReach = (dx: number, dy: number, top = 1) => Math.hypot(dx, dy < 0 ? dy / top : dy)
 export const PORTAL_TRANSITION_MS = 950
 const ARRIVAL_KEY = 'chickenchess:portal-arrival'
 
@@ -9,11 +12,11 @@ export function overlapsPortal(body: PortalBody, portal: PortalCircle) {
   // still touching the ring must not re-arm the destination.
   const x = Math.max(body.x - 90 * body.scale, Math.min(portal.x, body.x + 100 * body.scale))
   const y = Math.max(body.y - 220 * body.scale, Math.min(portal.y, body.y + 16 * body.scale))
-  return Math.hypot(x - portal.x, y - portal.y) <= portal.r
+  return portalReach(x - portal.x, y - portal.y, portal.top) <= portal.r
 }
 
 export function touchesPortal(body: PortalBody, circle: PortalCircle, alreadyTouching: boolean) {
-  const dx = body.x - circle.x, dy = body.y - 80 * body.scale - circle.y
+  const dx = body.x - circle.x, down = body.y - 80 * body.scale - circle.y, dy = down < 0 ? down / (circle.top ?? 1) : down
   const k = alreadyTouching ? 1.15 : 1
   return Math.abs(dx) < circle.r * .55 * k && Math.abs(dy) < circle.r * .95 * k && Math.hypot(dx, dy) < circle.r
 }

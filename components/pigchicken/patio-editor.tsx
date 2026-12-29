@@ -15,6 +15,8 @@ import { ArrowDownToLine, Backpack, Copy, Ghost, Layers, Lock, LockOpen, Music, 
 import { FloatingPanel, PanelInline } from "@/components/ui/floating-panel"
 import { stageY } from "@/lib/stage-size"
 import { PortalTargetFields } from "./portal-target-fields"
+import { PortalLookFields, PortalOutline } from "./portal-look-fields"
+import { portalLook, portalRise } from "@/lib/pigchicken/portal-look"
 import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spawnChances, spawnPortalsOf } from "@/lib/pigchicken/spawn-portals"
 import { cn } from "@/lib/utils"
 import {
@@ -379,7 +381,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     setDraft(next)
   }
   const edit = (el: LayoutElement) => {
-    if (el.locked || !(el.kind === 'entry' ? spawnPortalsOf(layoutRef.current.elements).length > 1 || !!layoutRef.current.settings?.mineGrid?.on : ELEMENT_DEFS[el.kind].editable)) return
+    if (el.locked || !ELEMENT_DEFS[el.kind].editable) return
     setDraft(null)
     select(el.id)
     setPanel('edit')
@@ -732,7 +734,6 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
               canRotate={unlocked.some(el => ELEMENT_DEFS[el.kind].rotatable)}
               canDuplicate={unlocked.some(el => el.kind !== "entry")}
               pair={selection.length === 1 && !!portalPartner(sel, layout.elements)}
-              editable={sel.kind === "entry" ? spawnPortals.length > 1 || gridOn : undefined}
             /></DepthLayer>
           )}
         </div>
@@ -772,6 +773,8 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
   through: (el: LayoutElement, x: number, y: number) => LayoutElement; peek: (el: LayoutElement, e: React.PointerEvent | null) => void
 }) {
   const d = ELEMENT_DEFS[el.kind]
+  // (an egg stands taller than the box it is placed by)
+  const rise = el.kind === "portal" || isSpawnPortal(el) ? portalRise(portalLook(el.params.portalLook).shape, el.w) : 0
   return (
     <div
       data-chicken-ignore
@@ -781,7 +784,7 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
       data-link={link}
       aria-label={elementLabel(el)}
       className="pointer-events-auto absolute touch-none"
-      style={{ left: el.x, top: el.y, width: el.w, height: el.h, transform: el.rot ? `rotate(${el.rot}deg)` : undefined }}
+      style={{ left: el.x, top: el.y - rise, width: el.w, height: el.h + rise, transform: el.rot ? `rotate(${el.rot}deg)` : undefined }}
       onPointerDown={begin("move", el)}
       onPointerMove={e => { onMove(e); if (el.locked) peek(el, e) }}
       onPointerLeave={() => peek(el, null)}
@@ -818,21 +821,20 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
 const TOOL = "inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#101713]/95 text-[#dfe8df] transition-colors hover:border-primary hover:text-white disabled:opacity-40"
 
 // the selected element's bar, over its top-right corner
-function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onRotateKey, currentAngle, onMove, onUp, onDuplicate, onDelete, deleteBlocked, pair, editable, count, locked, gravity, canGravity, canRotate, canDuplicate }: {
+function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onRotateKey, currentAngle, onMove, onUp, onDuplicate, onDelete, deleteBlocked, pair, count, locked, gravity, canGravity, canRotate, canDuplicate }: {
   el: LayoutElement; panel: string; setPanel: (p: "" | "layers" | "edit" | "delete") => void
   onLock: () => void; onGravity: () => void; onRotate: (e: React.PointerEvent) => void; onMove: (e: React.PointerEvent) => void; onUp: (e: React.PointerEvent) => void
   onDuplicate: () => void; onDelete: () => void
   deleteBlocked: boolean; pair: boolean
   count: number; locked: boolean; gravity: boolean; canGravity: boolean; canRotate: boolean; canDuplicate: boolean
   onRotateKey: () => void; currentAngle?: number
-  // the entry portal has something to edit only while the Pátio has Portais de nascimento (its chance)
-  editable?: boolean
 }) {
   const tr = useT()
   const d = ELEMENT_DEFS[el.kind]
   const b = elementBounds(el)
   // Leave room outside the corners for the turn handles, including on a tilted element.
-  const top = Math.max(b.y - (d.rotatable ? 80 : 46), -2990)
+  const rise = el.kind === "portal" || isSpawnPortal(el) ? portalRise(portalLook(el.params.portalLook).shape, el.w) : 0
+  const top = Math.max(b.y - rise - (d.rotatable ? 80 : 46), -2990)
   return (
     <div data-chicken-ignore className="pointer-events-auto absolute z-[2] flex items-center gap-1 font-mono text-[11px]" style={{ left: b.x + b.w, top, transform: "translateX(-100%)" }} onPointerDown={e => e.stopPropagation()}>
       {count === 1 && <span className="mr-1 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-white/80">{elementLabel(el)}</span>}
@@ -855,7 +857,7 @@ function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onRotateKey
               <Layers className="h-4 w-4" />
             </button>
           )}
-          {count === 1 && (editable ?? d.editable) && (
+          {count === 1 && d.editable && (
             <button type="button" className={cn(TOOL, panel === "edit" && "border-primary text-white")} title={tr("Editar parâmetros")} aria-label={tr("Editar")} aria-pressed={panel === "edit"} onClick={() => setPanel(panel === "edit" ? "" : "edit")}>
               <Pencil className="h-4 w-4" />
             </button>
@@ -1057,6 +1059,7 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
             onChange={v => set({ maxHp: v }, `hp:${el.id}`)} />
         </>
       )}
+      {(el.kind === "portal" || isSpawnPortal(el)) && <PortalLookFields value={el.params.portalLook} id={el.id} onChange={(look, step) => set({ portalLook: look }, step)} />}
       {spawn && <PatioRange label={tr("Chance de nascer aqui")} min={0} max={100} value={spawn.chance} display={`${spawn.chance}%`}
         hint={tr("A soma das chances de todos os portais de nascimento é sempre 100%: mexer nesta redistribui a diferença entre os outros.")} onChange={spawn.onChance} />}
       {freeBlock && <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={freeBlock.last ? tr("Pelo menos um portal precisa ter o bloco liberado.") : tr("O bloco onde este portal está nunca tem bomba, começa aberto e não fecha de novo: quem nasce aqui começa do lado aberto.")}>
@@ -1877,7 +1880,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "grandpiano") return <GrandPianoThumb />
   if (entry.kind === "clavemusicum") return <ClavemusicumThumb />
   if (entry.kind === "chest") return <ChestThumb rarity={entry.params?.chest?.rarity ?? "simple"} />
-  if (entry.kind === "spawn") return <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#7cc4ff] bg-blue-950/60 shadow-[0_0_6px_#408cff]"><span className="h-2 w-2 rounded-full bg-[#ffd166]" /></span>
+  if (entry.kind === "spawn") return <span aria-hidden="true" className="relative mt-2 grid h-7 w-7 place-items-center"><PortalOutline look={entry.params?.portalLook} className="border-2 shadow-[0_0_6px_#408cff]" /><span className="relative h-2 w-2 rounded-full bg-[#ffd166]" /></span>
   if (entry.kind === "chalkboard" && entry.params?.chalkboard?.frame === false) return <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center font-bold text-[15px] tracking-tight text-[#f4f1e6]">Aa</span>
   if (entry.kind === "chalkboard") return <span aria-hidden="true" className="block h-7 w-11 rounded-[3px] border-[3px] border-[#7a4f27] bg-[#2f5b3f]" />
   if (entry.kind === "goldbird") return <GoldBirdThumb />

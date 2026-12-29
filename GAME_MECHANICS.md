@@ -46,6 +46,7 @@
 | Pátio: seleção múltipla, atalhos, duplicação, giro e câmera no editor | [editor-camera.md](docs/mechanics/patio/editor-camera.md) |
 | Pátio: abas e painel fixo do Modo editor | [editor-tabs.md](docs/mechanics/patio/editor-tabs.md) |
 | Pátio: Portais de nascimento e sorteio de chances | [spawn-portals.md](docs/mechanics/patio/spawn-portals.md) |
+| Pátio e globo: formato (Ovo ou Redondo) e estilo visual dos portais | [portal-look.md](docs/mechanics/patio/portal-look.md) |
 | Pátio: Grade de blocos do Campo minado | [mine-grid.md](docs/mechanics/patio/mine-grid.md) |
 | Pátio: Ativador de grid de campo minado | [mine-activator.md](docs/mechanics/patio/mine-activator.md) |
 | Pátio: rodada do Campo minado (gangorra, bandeira, bombas, Filhote, online) | [mine-round.md](docs/mechanics/patio/mine-round.md) |

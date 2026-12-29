@@ -44,7 +44,9 @@ export function RankingBoard() {
   const drag = useRef<{ id: number; x: number; y: number; left: number; bottom: number; to: BoardPlace | null } | null>(null)
   const [dragging, setDragging] = useState(false)
   if (!width) return null
-  const spot = place ? placedSpot(width, height, place) : homeSpot(width, height, globePortalBox(width))
+  // (the egg is taller than it is wide: homeSpot measures from the top of a round portal)
+  const portal = globePortalBox(width)
+  const spot = place ? placedSpot(width, height, place) : homeSpot(width, height, { ...portal, bottom: portal.bottom + portal.h - portal.d })
   if (!spot) return null
   const { left, bottom, k } = spot
   const grab = (e: React.PointerEvent) => {
