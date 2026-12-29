@@ -1,9 +1,8 @@
-// Destreza nos instrumentos (docs/mechanics/chicken/character-select.md): the share of Destreza a player gave the
+// Destreza nos instrumentos (docs/mechanics/chicken/character-select.md): the level of Destreza a player gave the
 // category of the instrument in hand (Sopros, Cordas, Teclas, Percussão) sets how well it plays. Avançado is the
 // instrument as configured; below it the numbers get worse step by step and it plays out of tune (every press of Atirar
 // still sounds); above it they get better up to Virtuoso, the instrument's whole potential. Pure rules, no sound.
 import type { ItemDef } from './items'
-import { dexLevel } from '../chicken/dexterity'
 import type { SoulShot } from './souls'
 
 // the instruments diagram's categories, in its order (lib/chicken/character-pick.ts)
@@ -33,10 +32,10 @@ export const SKILL_LEVELS: readonly InstrumentSkill[] = [
 ]
 
 /** The level (DEX_LEVELS index) a player plays an instrument of this category at; null: no choice made, or no category. */
-export function skillLevel(shares: readonly number[] | null | undefined, cat: SoulShot | null): number | null {
-  if (!shares || !cat) return null
+export function skillLevel(levels: readonly number[] | null | undefined, cat: SoulShot | null): number | null {
+  if (!levels || !cat) return null
   const i = SKILL_CATS.indexOf(cat)
-  return i < 0 || typeof shares[i] !== 'number' ? null : dexLevel(shares[i])
+  return i < 0 || typeof levels[i] !== 'number' ? null : levels[i]
 }
 
 /** The instrument with a level's numbers (the same object at Avançado). */

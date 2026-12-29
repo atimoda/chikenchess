@@ -2,14 +2,14 @@
 
 // Character selection, shown when the globe's portal takes her to the Pátio (components/chicken/chicken-portal.tsx):
 // Classe, Raça and Especialidade, the last as three diagrams where each category's distance from the centre is its
-// share of the Destreza (lib/chicken/dexterity.ts). Rules and storage in lib/chicken/character-pick.ts; the
+// level of Destreza (lib/chicken/dexterity.ts). Rules and storage in lib/chicken/character-pick.ts; the
 // abilities' influence on the body in lib/chicken/roles.ts.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Crosshair, Drum, Guitar, HeartPulse, Lock, Magnet, Shield, X } from "lucide-react"
 import { LOOK_ART } from "@/lib/chicken/look-art"
 import { lookOwned, unlockAllSaved } from "@/lib/chicken/unlocks"
 import { CHAR_CLASSES, SPECIALTIES, charClass, raceRowShift, classRaces, classDex, defaultDex, raceTitle, confirmCharacterPick, type CharClassId, type SpecialtyId } from "@/lib/chicken/character-pick"
-import { DEX_LEVELS, DEX_MAX, dexLevel, distanceOfShare, setShare, shareAtDistance } from "@/lib/chicken/dexterity"
+import { DEX_LEVELS, DEX_MAX, DEX_TOTAL, distanceOfLevel, levelAtDistance, setLevel } from "@/lib/chicken/dexterity"
 import { fullView } from "./chicken-vestiario"
 import { BazookaIcon, CardIcon, KeysIcon, PistolIcon, TrumpetIcon } from "./dex-icons"
 import { SaveToGameButton, useIsAdmin } from "@/components/admin/save-to-game-button"
@@ -28,9 +28,8 @@ const ICONS: Record<string, React.ComponentType<{ className?: string; style?: Re
 // from Desastre (grey) to Virtuoso (gold)
 const LEVEL_COLOR = ["#7d858c", "#b9c2c9", "#7fe0b3", "#3fcf6b", "#3d8bff", "#b45cff", "#ffbf3a"]
 
-// the diamond's clip: a square turned on its point; the diagrams' categories are circles
+// the diamond's clip: a square turned on its point
 const DIAMOND = "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"
-const CIRCLE = "circle(50% at 50% 50%)"
 
 function Figure({ breed }: { breed: string }) {
   const html = useMemo(() => {
@@ -48,20 +47,20 @@ const TILE = 77
 const GAP = 10, STEP = TILE + GAP, DROP = TILE + GAP * Math.SQRT2 - STEP / 2
 
 // the diamond's look: a border, the inside and what goes in it; on hover a light runs round the border with a glow
-// that follows it (`lit`: the light can run; locked characters stay still). `clip`: the shape (a diamond, or a circle)
-function Diamond({ border, inside, lit, clip = DIAMOND, children }: { border: string; inside: string; lit: boolean; clip?: string; children: React.ReactNode }) {
+// that follows it (`lit`: the light can run; locked characters stay still)
+function Diamond({ border, inside, lit, children }: { border: string; inside: string; lit: boolean; children: React.ReactNode }) {
   const sweep = <span className="absolute -inset-1/4 animate-spin" style={{ background: "conic-gradient(from 0deg, transparent 0 68%, rgba(255,255,255,0.95) 84%, transparent 100%)", animationDuration: "1.6s" }} />
   return (
     <>
       {lit && (
         <span aria-hidden="true" className="pointer-events-none absolute -inset-[6px] opacity-0 blur-[5px] transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[pad-focus]:opacity-100">
-          <span className="absolute inset-[6px] overflow-hidden" style={{ clipPath: clip }}>{sweep}</span>
+          <span className="absolute inset-[6px] overflow-hidden" style={{ clipPath: DIAMOND }}>{sweep}</span>
         </span>
       )}
-      <span className="absolute inset-0 overflow-hidden" style={{ clipPath: clip, background: border }}>
+      <span className="absolute inset-0 overflow-hidden" style={{ clipPath: DIAMOND, background: border }}>
         {lit && <span className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[pad-focus]:opacity-100">{sweep}</span>}
       </span>
-      <span className="absolute inset-[3px] overflow-hidden" style={{ clipPath: clip, background: inside }}>{children}</span>
+      <span className="absolute inset-[3px] overflow-hidden" style={{ clipPath: DIAMOND, background: inside }}>{children}</span>
     </>
   )
 }
@@ -124,24 +123,29 @@ function DragRow({ still = false, rowRef, className, innerClassName = "flex gap-
 }
 
 // ---------- a Destreza diagram ----------
-// R: the distance of 0%; R0: of Virtuoso, a ring around the centre so two Virtuosos stand side by side
-// (room above and below for the names of the nodes at 0%)
+// R: the distance of Desastre; R0: of Virtuoso, a ring around the centre; the levels between are evenly spaced rings
+// (room above and below for the names of the nodes at the edge)
 const BOX = 360, CX = BOX / 2, CY = 214, H = 394, R = 150, R0 = 58, NODE = TILE
 
-// a category's circle: the size of a tile at the centre (Virtuoso), half of it at the edge (0%)
-const nodeSize = (share: number) => NODE * (0.5 + 0.5 * (R - distanceOfShare(share, R0, R)) / (R - R0))
+// a category's diamond: the size of a tile at the centre (Virtuoso), half of it at the edge (Desastre)
+const nodeSize = (level: number) => NODE * (0.5 + 0.5 * level / DEX_MAX)
 
-// `off`: shown grey and faded, not to be moved (no class picked yet)
-function DexDiagram({ label, cats, shares, onChange, off = false }: { label: string; cats: { id: string; label: string }[]; shares: number[]; onChange: (shares: number[]) => void; off?: boolean }) {
+// `off`: no class picked yet: grey and faded, all the categories as far from the centre, not to be moved, and their
+// names and levels hidden (they fade in with the first class and out when there is none again)
+function DexDiagram({ label, cats, levels, onChange, off = false }: { label: string; cats: { id: string; label: string }[]; levels: number[]; onChange: (levels: number[]) => void; off?: boolean }) {
   const t = useT()
   const boxRef = useRef<HTMLDivElement>(null)
-  // the drag: which category, and the shares when it began (the others rescale from those, so going back restores them)
+  // where each category stands, and what its text says: while it fades out, still the levels it had
+  const stand = off ? cats.map(() => DEX_TOTAL / cats.length) : levels
+  const [said, setSaid] = useState(levels)
+  if (!off && said !== levels) setSaid(levels)
+  // the drag: which category, and the levels when it began (the others change from those, so going back restores them)
   const drag = useRef<{ i: number; base: number[]; pointer: number } | null>(null)
   const [dragging, setDragging] = useState<number | null>(null)
   // an even count stands on the diagonals (four: two up, two down), so no two neighbours' names meet in the middle
   const angle = (i: number) => -Math.PI / 2 - (cats.length % 2 ? 0 : Math.PI / cats.length) + (i * Math.PI * 2) / cats.length
   const at = (i: number) => {
-    const d = distanceOfShare(shares[i], R0, R), a = angle(i)
+    const d = distanceOfLevel(stand[i], R0, R), a = angle(i)
     return { x: CX + Math.cos(a) * d, y: CY + Math.sin(a) * d }
   }
   const move = (e: React.PointerEvent) => {
@@ -150,17 +154,17 @@ function DexDiagram({ label, cats, shares, onChange, off = false }: { label: str
     const rect = box.getBoundingClientRect(), k = rect.width / BOX || 1
     const px = (e.clientX - rect.left) / k - CX, py = (e.clientY - rect.top) / k - CY
     const a = angle(g.i)
-    // along its own spoke: the nearer the centre, the bigger its share
-    onChange(setShare(g.base, g.i, shareAtDistance(px * Math.cos(a) + py * Math.sin(a), R0, R)))
+    // along its own spoke, from ring to ring: the nearer the centre, the higher its level
+    onChange(setLevel(g.base, g.i, levelAtDistance(px * Math.cos(a) + py * Math.sin(a), R0, R)))
   }
   const end = (e: React.PointerEvent) => { if (drag.current?.pointer === e.pointerId) { drag.current = null; setDragging(null) } }
   // the gamepad (components/pad-nav.tsx): A grabs the focused category and A again lets go of it, B lets go with the
-  // shares it had back; while grabbed ↑/↓ give it 1% more or less, LT/RT 5%, and the left stick pulled toward the
-  // centre gives it more (away, less), the further it is pushed the faster; like a drag the others rescale from the
-  // shares at the grab
+  // levels they had back; while grabbed ↑/↓ take it a level up or down, LT/RT two, and the left stick pulled toward
+  // the centre takes it up (away, down), the further it is pushed the faster; like a drag the others change from the
+  // levels at the grab
   const groupRef = useRef<HTMLDivElement>(null)
   const padGrab = useRef<{ i: number; base: number[]; value: number } | null>(null)
-  const padSet = (g: { i: number; base: number[]; value: number }, v: number) => { g.value = Math.max(0, Math.min(DEX_MAX, v)); onChange(setShare(g.base, g.i, Math.round(g.value))) }
+  const padSet = (g: { i: number; base: number[]; value: number }, v: number) => { g.value = Math.max(0, Math.min(DEX_MAX, v)); onChange(setLevel(g.base, g.i, g.value)) }
   const letGo = (restore: boolean) => { const g = padGrab.current; if (!g) return; padGrab.current = null; setDragging(null); if (restore) onChange(g.base) }
   usePadEvents(groupRef, {
     press: (d, target) => {
@@ -168,14 +172,14 @@ function DexDiagram({ label, cats, shares, onChange, off = false }: { label: str
       if (!g) {
         const i = Number(target.closest("[data-dex-cat]")?.getAttribute("data-dex-cat"))
         if (d.action !== "a" || off || !Number.isInteger(i)) return false
-        padGrab.current = { i, base: shares.slice(), value: shares[i] }
+        padGrab.current = { i, base: levels.slice(), value: levels[i] }
         setDragging(i)
         return true
       }
       if (d.action === "a" || d.action === "b") { letGo(d.action === "b"); return true }
       // (Start lets go and plays)
       if (d.action === "start") { letGo(false); return false }
-      const step = d.source === "button" ? ({ up: 1, down: -1, lt: -5, rt: 5 } as Partial<Record<string, number>>)[d.action] : undefined
+      const step = d.source === "button" ? ({ up: 1, down: -1, lt: -2, rt: 2 } as Partial<Record<string, number>>)[d.action] : undefined
       if (step) padSet(g, Math.round(g.value) + step)
       return true
     },
@@ -183,45 +187,45 @@ function DexDiagram({ label, cats, shares, onChange, off = false }: { label: str
       const g = padGrab.current
       if (!g || d.stick !== "l") return false
       const a = angle(g.i)
-      padSet(g, g.value - (d.x * Math.cos(a) + d.y * Math.sin(a)) * d.mag * 40 * d.dt)
+      padSet(g, g.value - (d.x * Math.cos(a) + d.y * Math.sin(a)) * d.mag * 5 * d.dt)
       return true
     },
   })
   const key = (i: number) => (e: React.KeyboardEvent) => {
     if (off) return
-    const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5 }[e.key]
-    const to = e.key === "Home" ? 0 : e.key === "End" ? DEX_MAX : step !== undefined ? shares[i] + step : null
+    const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 2, PageDown: -2 }[e.key]
+    const to = e.key === "Home" ? 0 : e.key === "End" ? DEX_MAX : step !== undefined ? levels[i] + step : null
     if (to === null) return
     e.preventDefault()
-    onChange(setShare(shares, i, to))
+    onChange(setLevel(levels, i, to))
   }
   return (
     <div ref={groupRef} role="group" aria-label={label} className={cn("grid justify-items-center transition-[opacity,filter] duration-300", off && "opacity-40 grayscale")}>
       <div ref={boxRef} className="relative touch-none select-none" style={{ width: BOX, height: H }}>
         <svg className="absolute inset-0" width={BOX} height={H} aria-hidden="true">
-          {/* a ring where each level begins (Iniciante outermost, Virtuoso innermost) */}
-          {DEX_LEVELS.slice(1).map(l => <circle key={l.min} cx={CX} cy={CY} r={distanceOfShare(l.min, R0, R)} fill="none" stroke="rgba(255,255,255,0.07)" />)}
+          {/* a ring for each level (Desastre's is the dashed one, Virtuoso's the innermost) */}
+          {DEX_LEVELS.slice(1).map((l, i) => <circle key={l} cx={CX} cy={CY} r={distanceOfLevel(i + 1, R0, R)} fill="none" stroke="rgba(255,255,255,0.07)" />)}
           <circle cx={CX} cy={CY} r={R} fill="none" stroke="rgba(255,255,255,0.12)" strokeDasharray="2 4" />
           {cats.map((c, i) => <line key={c.id} x1={CX} y1={CY} x2={CX + Math.cos(angle(i)) * R} y2={CY + Math.sin(angle(i)) * R} stroke="rgba(255,255,255,0.1)" />)}
           <path d={`M${CX} ${CY - 7} L${CX + 7} ${CY} L${CX} ${CY + 7} L${CX - 7} ${CY} Z`} fill="#ffbf3a" opacity={0.8} />
         </svg>
         {cats.map((c, i) => {
-          const p = at(i), Icon = ICONS[c.id], lv = dexLevel(shares[i]), name = t(c.label), level = t(DEX_LEVELS[lv].label)
-          // (the one dragged follows the pointer at once; the others, and a change of class, glide)
-          const still = dragging !== i, ease = still ? (dragging === null ? "duration-300 ease-out" : "duration-150") : ""
-          const size = nodeSize(shares[i])
-          // the name and level, centred on the circle: above one that points up (away from the others), else below it
+          const p = at(i), Icon = ICONS[c.id], color = LEVEL_COLOR[Math.round(stand[i])], name = t(c.label), level = t(DEX_LEVELS[said[i]])
+          // (dragged, the categories jump from ring to ring; a change of class glides)
+          const ease = dragging === null ? "duration-300 ease-out" : "duration-100 ease-out"
+          const size = nodeSize(stand[i])
+          // the name and level, centred on the diamond: above one that points up (away from the others), else below it
           const up = Math.sin(angle(i)) < -0.3, gap = size / 2 + 2
           return (
-            <div key={c.id} className={cn("absolute", still && "transition-[left,top]", ease)} style={{ left: p.x, top: p.y, zIndex: dragging === i ? 2 : 1 }}>
+            <div key={c.id} className={cn("absolute transition-[left,top]", ease)} style={{ left: p.x, top: p.y, zIndex: dragging === i ? 2 : 1 }}>
               <button
                 type="button"
                 role="slider"
                 aria-label={name}
                 aria-valuemin={0}
                 aria-valuemax={DEX_MAX}
-                aria-valuenow={shares[i]}
-                aria-valuetext={`${level} (${shares[i]}%)`}
+                aria-valuenow={levels[i]}
+                aria-valuetext={level}
                 aria-disabled={off || undefined}
                 tabIndex={off ? -1 : undefined}
                 data-dex-cat={i}
@@ -229,20 +233,20 @@ function DexDiagram({ label, cats, shares, onChange, off = false }: { label: str
                 data-pad-ring="none"
                 onBlur={() => { if (padGrab.current?.i === i) letGo(false) }}
                 onKeyDown={key(i)}
-                onPointerDown={e => { if (off) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus(); drag.current = { i, base: shares.slice(), pointer: e.pointerId }; setDragging(i) }}
+                onPointerDown={e => { if (off) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.focus(); drag.current = { i, base: levels.slice(), pointer: e.pointerId }; setDragging(i) }}
                 onPointerMove={move}
                 onPointerUp={end}
                 onPointerCancel={end}
-                className={cn("group absolute outline-none", off ? "cursor-default" : "cursor-grab active:cursor-grabbing", still && "transition-[width,height,left,top]", ease)}
+                className={cn("group absolute outline-none transition-[width,height,left,top]", off ? "cursor-default" : "cursor-grab active:cursor-grabbing", ease)}
                 style={{ width: size, height: size, left: -size / 2, top: -size / 2 }}
               >
-                <Diamond lit={!off} clip={CIRCLE} border={LEVEL_COLOR[lv]} inside="#101a15">
-                  <span className="absolute inset-0 grid place-items-center">{Icon && <Icon className={cn(still && "transition-[width,height]", ease)} style={{ color: LEVEL_COLOR[lv], width: size * 0.42, height: size * 0.42 }} aria-hidden="true" />}</span>
+                <Diamond lit={!off} border={color} inside="#101a15">
+                  <span className="absolute inset-0 grid place-items-center">{Icon && <Icon className={cn("transition-[width,height]", ease)} style={{ color, width: size * 0.4, height: size * 0.4 }} aria-hidden="true" />}</span>
                 </Diamond>
               </button>
-              <div className={cn("pointer-events-none absolute whitespace-nowrap text-center text-xs leading-tight", still && "transition-[top]", ease)} style={{ left: 0, top: up ? -gap : gap, transform: `translate(-50%, ${up ? "-100%" : "0"})` }}>
+              <div className={cn("pointer-events-none absolute whitespace-nowrap text-center text-xs leading-tight transition-[top,opacity]", ease, off && "opacity-0")} style={{ left: 0, top: up ? -gap : gap, transform: `translate(-50%, ${up ? "-100%" : "0"})` }}>
                 <div className="text-[13px] font-semibold text-white">{name}</div>
-                <div className="whitespace-nowrap" style={{ color: LEVEL_COLOR[lv] }}>{level}</div>
+                <div className="whitespace-nowrap" style={{ color: LEVEL_COLOR[said[i]] }}>{level}</div>
               </div>
             </div>
           )
@@ -300,19 +304,6 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
     Promise.all(anims.map(a => a.finished)).catch(() => {}).then(() => { if (!gone) { comingOut.current = !!klass; setShown(klass); if (!klass) setFlying(false) } })
     return () => { gone = true; anims.forEach(a => a.cancel()) }
   }, [klass, shown])
-  // the Especialidade's diagrams are always on screen: when the races' row opens or closes above them they glide down
-  // or up to their new place (measured without transforms, so a glide under way does not start another)
-  const dexBox = useRef<HTMLDivElement>(null)
-  const dexTop = useRef<number | null>(null)
-  useLayoutEffect(() => {
-    const el = dexBox.current, box = contentRef.current
-    if (!el || !box) return
-    // (from the top of the content: the panel's own re-centring while its height glides does not count)
-    const top = el.offsetTop - box.offsetTop, was = dexTop.current
-    dexTop.current = top
-    if (was === null || Math.abs(was - top) < 1 || calm()) return
-    el.animate([{ transform: `translateY(${was - top}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.7,.3,1)" })
-  })
   useLayoutEffect(() => {
     if (!comingOut.current) return
     comingOut.current = false
@@ -353,7 +344,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   }
   // a race: its own Especialidade de fábrica
   const pickRace = (id: string) => { if (owned(id)) { setDenied(null); setBreed(id); setDexAll(raceDex(id)) } else deny(id) }
-  const setDex = (id: SpecialtyId, shares: number[]) => setDexAll(d => ({ ...d, [id]: shares }))
+  const setDex = (id: SpecialtyId, levels: number[]) => setDexAll(d => ({ ...d, [id]: levels }))
   // the admin saves the diagrams as the class's Especialidade de fábrica (for everyone, lib/game-defaults.ts)
   const admin = useIsAdmin()
   useEffect(() => { void refreshGameDefaults() }, [])
@@ -371,7 +362,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
   const hoverName = peek ? nameOf(peek) : ""
   const title = hoverName || (breed ? nameOf(breed) : klass ? t(charClass(klass).label) : "")
 
-  // the panel follows its content's height smoothly (rows and diagrams opening or closing)
+  // the panel follows its content's height smoothly (the diagrams wrapping, the admin's buttons)
   const contentRef = useRef<HTMLDivElement>(null)
   const [panelH, setPanelH] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -421,7 +412,7 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
                 </span>
               ))}
             </div>
-            {shown && races.length > 0 && (
+            {shown && races.length > 0 ? (
               <div data-pad-row className="relative z-[5] flex" style={{ gap: GAP, marginTop: DROP - TILE, paddingLeft: Math.max(0, rowShift) * 2 * STEP, paddingRight: Math.max(0, -rowShift) * 2 * STEP }}>
                 {races.map(r => (
                   <span key={r.id} ref={el => { if (el) raceEls.current.set(r.id, el); else raceEls.current.delete(r.id) }}>
@@ -429,6 +420,10 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
                   </span>
                 ))}
               </div>
+            ) : (
+              // no class yet: the row's place is already kept, so the panel does not grow when the races come
+              // (built like a row, an empty tile in a span, so it has a row's exact height)
+              <div aria-hidden="true" className="invisible flex" style={{ marginTop: DROP - TILE }}><span><span className="inline-block" style={{ width: TILE, height: TILE }} /></span></div>
             )}
           </DragRow>
           {/* the big figure: under the characters' rows, over the diagrams; Play sits 40 px to its right, centred on it */}
@@ -447,13 +442,14 @@ export function CharacterSelect({ onConfirm, onCancel }: { onConfirm: () => void
               </button>
             </div>
           </div>
-          <div ref={dexBox} className="relative flex flex-wrap justify-center gap-x-6 gap-y-2 sm:-mt-7">
-            {SPECIALTIES.map(s => <DexDiagram key={s.id} label={t(s.label)} cats={s.cats} shares={dex[s.id]} onChange={v => setDex(s.id, v)} off={!klass} />)}
+          <div className="relative flex flex-wrap justify-center gap-x-6 gap-y-2 sm:-mt-7">
+            {SPECIALTIES.map(s => <DexDiagram key={s.id} label={t(s.label)} cats={s.cats} levels={dex[s.id]} onChange={v => setDex(s.id, v)} off={!klass} />)}
           </div>
 
-          {admin && klass && (
-            <footer className="relative flex flex-wrap items-center justify-end gap-3">
-              <SaveToGameButton part="classDex" save={() => breed && !isBaseRace(breed) ? saveDefaultRaceDex(breed, dex) : saveDefaultClassDex(klass, dex)} onRevert={() => setDexAll(factoryDex())} revertDisabled={atFactory}
+          {/* (without a class it is hidden but keeps its place, for the same reason as the races' row) */}
+          {admin && (
+            <footer className={cn("relative flex flex-wrap items-center justify-end gap-3", !klass && "invisible")}>
+              <SaveToGameButton part="classDex" save={async () => { if (klass) await (breed && !isBaseRace(breed) ? saveDefaultRaceDex(breed, dex) : saveDefaultClassDex(klass, dex)) }} onRevert={() => setDexAll(factoryDex())} revertDisabled={atFactory}
                 className="justify-end border-t-0 pt-0" />
             </footer>
           )}
