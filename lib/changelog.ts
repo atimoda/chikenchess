@@ -16,6 +16,9 @@ const RECENT = [
         'A cara de Pig muda com a esteira: medo a caminho da prensa, alegria na volta.',
         'A linha se joga como antes.',
       ] },
+      { title: 'Campanha · Pátios', items: [
+        'O título dos Pátios da campanha agora traz o ano e a cidade: 1913 Paris - Duelo de esgrima, 1960 Rio de Janeiro - Violão na calçada, 1966 Dortmund - Noite na Ópera e 1970 Düsseldorf - A linha.',
+      ] },
     ],
   },
 ]

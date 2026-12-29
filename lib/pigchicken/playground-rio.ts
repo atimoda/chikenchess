@@ -23,7 +23,9 @@ import { treeDraftSize, treePreset } from './trees'
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from './world'
 
 export const RIO_ID = '5e7a0c11-0015-4e5a-9c0d-ec5a3b1e0015'
-export const RIO_NAME = 'Violão na calçada'
+/** The game played here. The Pátio's title is "year city - game", as in every campaign phase. */
+export const RIO_GAME = 'Violão na calçada'
+export const RIO_NAME = `1960 Rio de Janeiro - ${RIO_GAME}`
 export const RIO_CITY = 'rio-1960'
 export const RIO_SCREENS = 1
 const G = WORLD_GROUND_Y
@@ -83,7 +85,7 @@ export function rioLayout(): PatioLayout {
   out.push(patioPortal('portal-rio-back2', width - 260, G, DEFAULT_PATIO_TARGET, MENU_NAME))
 
   // the brushes and the bass, soft, on one chord
-  add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: RIO_NAME, root: 65, scale: 'major', chordScale: 'major', bpm: 116, feel: 'straight', progression: [0], color: '#80c9d2', ambienceOn: true, ambience: { beat: 'bossa', bass: 'bossa' } } } })
+  add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: RIO_GAME, root: 65, scale: 'major', chordScale: 'major', bpm: 116, feel: 'straight', progression: [0], color: '#80c9d2', ambienceOn: true, ambience: { beat: 'bossa', bass: 'bossa' } } } })
 
   const elements = out.map(e => normalizeElement(storeElementPosition(e, RIO_SCREENS))!)
   const row = skylineRowFrom('cidade', 60)

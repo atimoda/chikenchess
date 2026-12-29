@@ -27,6 +27,14 @@ test('each campaign playground is an example Pátio with a table set to its city
   }
 })
 
+test('a phase is titled "year city - game", within the database\'s 60 characters', () => {
+  for (const id of Object.values(pg.CAMPAIGN_PLAYGROUNDS)) {
+    const { name } = EXAMPLE_PATIOS.find(e => e.id === id)
+    assert.match(name, /^(1[0-9]|20)\d\d \S.* - \S.*$/)
+    assert.ok(name.length <= 60, name)
+  }
+})
+
 test('only the playground of a city counts as its campaign match', () => {
   const id = pg.cityPlayground('paris-1913')
   assert.equal(pg.isCampaignTable(id, 'paris-1913'), true)
