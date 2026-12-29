@@ -160,16 +160,13 @@ test('instrument skill: Avançado plays as configured, Desastre worse and out of
   // every level is a step: rate and damage grow, the blow's wait shrinks
   for (let i = 1; i < Skill.SKILL_LEVELS.length; i++) {
     const a = Skill.SKILL_LEVELS[i - 1], b = Skill.SKILL_LEVELS[i]
-    assert.ok(b.rate > a.rate && b.damage > a.damage && b.meleeCool < a.meleeCool && b.detune <= a.detune && b.miss <= a.miss, `level ${i}`)
+    assert.ok(b.rate > a.rate && b.damage > a.damage && b.meleeCool < a.meleeCool && b.detune <= a.detune, `level ${i}`)
   }
   // out of tune only below Avançado, drifting within its amount
   const drift = [0, 0.37, 1.1, 2.9, 7.4].map(t => Skill.skillDetune(0, t, 3))
   assert.ok(drift.every(x => Math.abs(x) <= Skill.SKILL_LEVELS[0].detune + 1e-9) && drift.some(x => Math.abs(x) > 0.1))
   assert.equal(Skill.skillDetune(3, 1.5), 0)
   assert.equal(Skill.skillDetune(null, 1.5), 0)
-  // Desastre fails some notes, Intermediário and above never
-  assert.ok(Skill.skillMisses(0, 0.1) && !Skill.skillMisses(0, 0.9))
-  assert.ok(!Skill.skillMisses(2, 0) && !Skill.skillMisses(null, 0))
   // the level of the instrument in hand: its category's share
   assert.equal(Skill.skillLevel([0, 25, 50, 25], 'wind'), 0)
   assert.equal(Skill.skillLevel([0, 25, 50, 25], 'keys'), 6)

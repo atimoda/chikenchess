@@ -63,7 +63,7 @@ A tabela do Synth de mão (Itens → Dinâmica pelo estado). Só aparece o que o
 ### O instrumento
 
 - Família Sintetizadores, ficha da Pistola (som de equipar e de troca de escala da Pistola), as cinco escalas de sempre, notas da escala da zona, arpejador desligado, nota de 0,3 s, 8 por segundo, pente de 48 notas que voltam sozinhas, projétil dano 12, velocidade 950. **Nota sustentada no clique** e **Ligadura** ligadas, sem Fôlego, Slide máximo 2 semitons, sem vibrato, sem Volume pela distância (1 a 1). Recuo no ar 60.
-- Segurado nas duas asas. Mira espacial: anel de teclas. Almas: conta como teclas (item e voz). Rebate: eco pontuado.
+- Segurado nas duas asas, desenhado a 1,6 × (**Tamanho no boneco**, desde 29/12, v2.42.1; [held-items.md](held-items.md)). Mira espacial: anel de teclas. Almas: conta como teclas (item e voz). Rebate: eco pontuado.
 - **Na mira:** o disco em volta da retícula mostra o quanto o filtro está aberto no estado atual (o Corte), no lugar do volume. A marca da dinâmica só aparece quando o estado não é Forte.
 - Não tem suporte no Pátio padrão: entra por Suporte (Modo editor → Instrumentos), Baú (Um instrumento) ou Item solto. Na Sala de armas e instrumentos fica na estante de cordas, teclas e percussão (migração `202612090001_example_layouts.sql`; [lobbies.md](lobbies.md)).
 - **Limite do inventário:** de 43 para 46 itens, com os três instrumentos de 09/12, o Didgeridoo, o Harpejji e o Synth de mão ([items.md](items.md)).

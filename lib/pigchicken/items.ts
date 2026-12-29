@@ -124,6 +124,7 @@ export type ItemDef = {
   lensSize: number
   lensZoom: number
   // art (rig units, on the item's drawing: x forward from the grip, y down)
+  artScale: number // how big it is drawn in her hands (1 = the drawing as it is); its points go with it
   muzzleX: number // where the shot leaves and the aim line starts
   muzzleY: number
   length: number // how far the item reaches past the wing tip in a melee swing
@@ -520,7 +521,7 @@ const PISTOL: ItemDef = {
   spreadBase: 1.5, spreadShot: 2.2, spreadMax: 9, spreadRecover: 14, spreadMove: 1.5, spreadAir: 3, crouchMult: 0.7, broodMult: 0.5,
   recoilKick: 7, recoilPush: 50, weight: 1, turnRate: 0, headStop: 60, hitStop: 0,
   scope: false, scopeTime: 0.3, scopeReach: 2, scopePan: 420, scopeView: 1.3, lensSize: 64, lensZoom: 2.5,
-  muzzleX: 54, muzzleY: -7, length: 56,
+  artScale: 1, muzzleX: 54, muzzleY: -7, length: 56,
   meleeDamage: 18, meleeRange: 95, meleeArc: 110, meleeCooldown: 0, meleeInterrupt: true, pointClick: true, drawnMinArc: 60, drawnFollow: true, drawnMode: 'flick' as DrawnMode, drawnFlickMin: 0.08, drawnFlickMax: 0.5, drawnWeight: 1, drawnFat: 20, drawnSimple: false, meleeTime: 0.2, durability: 0, meleePush: 260,
   combo: swingCombo(110), comboWindow: COMBO_WINDOW, heavyDrawnMode: 'replay' as DrawnMode, heavyCombo: [] as ComboStep[], heavyComboWindow: COMBO_WINDOW,
   trailWidth: 24, trailColor: TRAIL_CREAM, trailTime: 0.2, trailWisps: 4, trailOpacity: 0.7,
@@ -1113,7 +1114,7 @@ const SYNTH_STANCES: Partial<Record<Stance, Partial<SynthNumbers>>> = {
 const HANDSYNTH: ItemDef = {
   ...PISTOL, ...MUSIC_MELEE, id: 'handsynth', name: msg("Synth de mão"), family: msg("Sintetizadores"), reticle: 'dot',
   fireMode: 'semi', rate: 8, mag: 48, reloadTime: 0.4, refillTime: 0.3, speed: 950, damage: 12, size: 10, range: 1000, spreadBase: 1, spreadShot: 0.5,
-  recoilKick: 1, muzzleX: 30, muzzleY: -2, length: 34,
+  recoilKick: 1, artScale: 1.6, muzzleX: 30, muzzleY: -2, length: 34,
   instrument: true, voice: 'handSynth', vibratoDepth: 0, vibratoDelay: 0.2, pitchSet: 'scale', octave: 0, span: 2, arp: 'off', noteLen: 0.3, wave: 6, tremolo: 0.3, volMin: 1, volMax: 1,
   sustain: true, legato: true, breath: 0, slideMax: 2,
   stances: defaultStances(SYNTH_STANCES),
@@ -1476,6 +1477,7 @@ export const ITEM_PARAM_META: Meta[] = [
   { key: 'scopeReach', label: msg("Distância da retícula"), min: 1, max: 4, step: 0.1, unit: '×', group: msg("Luneta"), hint: msg("No analógico e nas setas, quantas vezes mais longe a retícula fica mirando; com o mouse ela fica no cursor") },
   { key: 'lensSize', label: msg("Lupa: tamanho"), min: 0, max: 200, step: 2, unit: 'px', group: msg("Luneta"), hint: msg("Raio da lupa na ponta da mira; 0 = sem lupa") },
   { key: 'lensZoom', label: msg("Lupa: aumento"), min: 1, max: 8, step: 0.1, unit: '×', group: msg("Luneta"), hint: msg("Quantas vezes a lupa aumenta o que está na ponta da mira; 1 = sem aumento") },
+  { key: 'artScale', label: msg("Tamanho no boneco"), min: 0.4, max: 3, step: 0.05, unit: '×', group: msg("Desenho"), hint: msg("O desenho na mão do boneco; a Saída do tiro e as mãos acompanham. Não muda o dano nem o alcance") },
   { key: 'muzzleX', label: msg("Saída do tiro X"), min: -20, max: 160, step: 1, unit: 'u', group: msg("Desenho"), hint: msg("Ponto de onde sai o tiro e começa a mira, a partir da empunhadura") },
   { key: 'muzzleY', label: msg("Saída do tiro Y"), min: -60, max: 60, step: 0.5, unit: 'u', group: msg("Desenho"), hint: msg("Negativo sobe") },
   { key: 'length', label: msg("Comprimento no golpe"), min: 0, max: 200, step: 1, unit: 'u', group: msg("Desenho"), hint: msg("Quanto a arma estende o golpe além da ponta da asa") },

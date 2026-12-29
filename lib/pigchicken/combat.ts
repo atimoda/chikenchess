@@ -10,7 +10,7 @@ import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule,
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
-import { MISS_LOCK, skillDetune, skillLevel, skillMisses, skilledDef } from './instrument-skill'
+import { skillDetune, skillLevel, skilledDef } from './instrument-skill'
 import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, isWind, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
@@ -4747,7 +4747,7 @@ export function createCombat() {
   function stepFields() {
     const carriers = bullets.filter(b => {
       if (b.note && b.field === undefined) b.field = b.orbit || b.float ? null : forceFieldOf(items[b.item], b.note.midi, b.note.voice)
-      if (b.field && !b.field.round && STRIKES[b.note?.voice ?? '']?.round) b.field.round = roundMiddle(b, items[b.item].muzzleX)
+      if (b.field && !b.field.round && STRIKES[b.note?.voice ?? '']?.round) b.field.round = roundMiddle(b, items[b.item].muzzleX * items[b.item].artScale)
       return !!b.field
     })
     for (const b of carriers) {
@@ -6306,11 +6306,6 @@ export function createCombat() {
       }
       // pecked by a soul (lib/pigchicken/soul-acts.ts): her item does not answer for a moment
       if (locks.has(active)) input = { ...input, fire: false, firePressed: false, melee: false }
-      // an instrument played as a Desastre (or Iniciante) sometimes fails the note: a squeak and a moment without answer
-      if (input.firePressed && skillMisses(levelFor(def()), Math.random())) {
-        locks.set(active, MISS_LOCK); sound('dry')
-        input = { ...input, fire: false, firePressed: false }
-      }
       // her hammer is out flying: the wing waits for it (she can still change items). With one of two Boomerangs or
       // some of a deck's cards away she still hits and throws the rest, but the item itself is not thrown (Arremesso)
       // the Corrente-gancho out: a press on Atirar lets go of it and the chain comes back

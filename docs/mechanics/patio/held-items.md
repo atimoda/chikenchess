@@ -14,6 +14,16 @@ Código: campos `pivotAt`, `pivotX/Y`, `handOn`, `handX/Y`, `backOn`, `backX/Y` 
 - **Mira e saída:** `heldPoint` usa o mesmo eixo: a Saída e a linha da mira saem do item girado em volta da boca/ombro. O ajuste da mira pelo cursor (a linha passa pela altura da Saída) mede a partir do eixo. Players locais extras usam o mesmo `heldItemPose`. Desde 24/12 (v2.38.1) a conta é `aimThrough` (`lib/pigchicken/aim.ts`) e vale para todo item na mão, também os presos na boca com a Saída na altura do eixo (Flauta, Oboé, Clarinete, Harmônica, Vuvuzela, Didgeridoo), que antes miravam a partir do ombro e atiravam ao lado do cursor. Com o cursor a menos de 1,5 vez a distância do eixo à Saída (`AIM_NEAR`), o item não gira além do que giraria nessa distância: a nota passa um pouco ao lado, em vez de a campana dar meia-volta.
 - **Pátio online:** as galinhas dos outros navegadores mostram o item com os pontos da ficha padrão do jogo (`DEFAULT_ITEMS`), apontando para o lado em que olham.
 
+## Tamanho no boneco — 29/12, v2.42.1
+
+Código: `artScale` em `ItemDef` (`lib/pigchicken/items.ts`, grupo Desenho de `ITEM_PARAM_META`); `heldItemPose` passa `size` ao `setHeld`; o engine aplica a escala no desenho, nos pontos e em `heldPoint`.
+
+- **Onde muda:** Itens → escolha o item → **Desenho → Tamanho no boneco**, de 0,4 a 3 ×, um valor por item (instrumentos e armas). Vale na hora e entra no Salvar no game, no Salvar no Pátio e no Reverter para o padrão. Os grupos Desenho e Pontos não aparecem nos consumíveis nem nos instrumentos fixos.
+- **Efeito:** o item cresce em volta do Eixo de giro (nos bastões, da mão). A Saída do tiro, o Eixo, as mãos, a corda do Arco e o arco do violino acompanham: os números de Pontos continuam em unidades do desenho e o editor de pontos não muda. Vale mirando, no golpe, no arremesso carregado e no segundo Boomerang.
+- **Não muda:** dano, alcance do tiro e do golpe (Comprimento no golpe é outro número), o tamanho da nota em voo, o item no chão, no suporte, no inventário e voando depois de arremessado.
+- **Padrão:** 1, menos o Synth de mão, 1,6.
+- **Pátio online:** os outros navegadores mostram o tamanho da ficha padrão do jogo, como os Pontos.
+
 ## Arco e Flecha — 15/11, v2.11.0
 
 Código: campos `archery` e `drawLen` em `ItemDef` (`lib/pigchicken/items.ts`); `ARCHERY_ART` em `lib/pigchicken/art.ts` (por item: `body`, o arco sem corda nem flecha; `arrow`, a flecha com o encaixe em (0, 0); `string`, as duas pontas da corda no arco); pose em `heldItemPose` (`lib/pigchicken/held-pose.ts`); desenho em `setHeld(... archery)` do engine (`heldString`, `heldArrow`).

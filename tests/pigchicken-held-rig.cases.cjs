@@ -149,3 +149,21 @@ test('a bow saved before Arco e Flecha with untouched points takes the new ones;
     assert.equal(bow.handX, 7); assert.equal(bow.backOn, false); assert.equal(bow.pivotX, 0)
   })
 })
+
+test('Tamanho no boneco: every item has one, saved with the sheet, and the pose takes it to the engine', () => {
+  const { createCombat } = loadTs('lib/pigchicken/combat.ts'), { heldItemPose } = loadTs('lib/pigchicken/held-pose.ts')
+  for (const id of items.ITEM_IDS) assert.ok(items.DEFAULT_ITEMS[id].artScale > 0, id)
+  assert.equal(items.DEFAULT_ITEMS.guitar.artScale, 1)
+  assert.equal(items.DEFAULT_ITEMS.handsynth.artScale, 1.6)
+  const next = structuredClone(items.DEFAULT_ITEMS)
+  next.handsynth.artScale = 2.2
+  const file = items.itemsDefaultsFile(next)
+  assert.equal(file.handsynth.artScale, 2.2)
+  assert.equal(items.itemsFileProblem(file), null)
+  const c = createCombat()
+  c.setItems(next); c.give('handsynth')
+  const pose = heldItemPose(c, 0)
+  assert.equal(pose.size, 2.2)
+  // the points stay in the drawing's own units: the engine scales them with it
+  assert.deepEqual(pose.rig.hand, { x: next.handsynth.handX, y: next.handsynth.handY })
+})
