@@ -21,13 +21,14 @@ import { LOOK_ART } from "@/lib/chicken/look-art"
 import { floorUnder, roofOver } from "@/lib/pigchicken/bot-sense"
 import type { Box } from "@/lib/pigchicken/combat"
 import { layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
-import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcLeader, npcTalkNext, npcTalkStart, npcTalkWay, type NpcParams } from "@/lib/pigchicken/npc"
+import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcLeader, npcTalkNext, npcTalkSaid, npcTalkStart, npcTalkWay, type NpcParams } from "@/lib/pigchicken/npc"
 import { npcNames, takeNpcTalkRequest } from "@/lib/pigchicken/npc-talk-store"
 import { chessStool, chessTop } from "@/lib/pigchicken/chess-table"
 import { chessInMatch, chessNpcOffer, chessNpcs, chessTableNpc, chessTableStore, chessTableUse, chessWaiting } from "@/lib/pigchicken/chess-table-store"
 import { chessHandPose } from "@/lib/pigchicken/held-pose"
 import { operaBoothAt } from "@/lib/pigchicken/opera"
 import type { FrameInput } from "@/lib/pigchicken/combat"
+import type { ItemId } from "@/lib/pigchicken/items"
 import { WORLD_GROUND_Y } from "@/lib/pigchicken/world"
 import { stageHeight, stageTop, stageWidth } from "@/lib/stage-size"
 
@@ -76,7 +77,10 @@ const talked = new Set<string>()
 // and what to do after an answer given with a click, outside the frame
 export type NpcKeys = { has: (local: string) => boolean; hand: (local: string, table: string) => boolean; clicked: () => void }
 
-export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null = null, keys: NpcKeys | null = null) {
+// what it hands over: whether she has one (or one lies near x), and the item tossed from (x, y) to a side
+export type NpcGifts = { has: (local: string, item: ItemId, x: number) => boolean; drop: (item: ItemId, x: number, y: number, side: 1 | -1) => void }
+
+export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null = null, keys: NpcKeys | null = null, gifts: NpcGifts | null = null) {
   const npcs = new Map<string, Npc>()
   const talks = new Map<string, Talk>()
   const pressed = new Map<string, { jump: boolean; up: boolean; crouch: boolean }>()
@@ -127,14 +131,22 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     eng.setBot(() => n.actions)
     return n
   }
+  // the line a talk comes to: past the ones that hand over what she already has; the item of this one jumps to her
+  const worldX = (e: ChickenEngine) => e.getMotionState().x + frame.camX
+  const said = (n: Npc, local: string, id: string | null) => npcTalkSaid(n.npc, id, item => !!gifts?.has(local, item, worldX(n.eng)))
+  const hand = (n: Npc, t: Talk) => {
+    const give = n.npc.lines.find(l => l.id === t.line)?.give, at = n.eng.getMotionState()
+    if (give && gifts && !frame.editing) gifts.drop(give, worldX(n.eng), at.y - frame.camY - 70, t.eng.getMotionState().x < at.x ? -1 : 1)
+  }
   // a talk opens on its start line (none: nothing to say), goes on after a line or an answer, or ends
   const open = (local: string, id: string, eng: ChickenEngine, test: boolean, visit = false) => {
     const n = npcs.get(id)
-    const line = n && ((visit && n.npc.chess.approach) || npcTalkStart(n.npc, talked.has(id)))
+    const line = n && said(n, local, (visit && n.npc.chess.approach) || npcTalkStart(n.npc, talked.has(id)))
     if (!n || !line) return
     talked.add(id)
     for (const [k, t] of talks) if (t.npc === id || k === local) talks.delete(k)
-    talks.set(local, { local, npc: id, eng, line, sel: 0, test, visit, join: false, play: "play" })
+    const t: Talk = { local, npc: id, eng, line, sel: 0, test, visit, join: false, play: "play" }
+    talks.set(local, t); hand(n, t)
     n.bark = null; n.visit = null
   }
   const tablesOf = (n: Npc) => chessTableStore.boxes.filter(b => Math.hypot(b.x + b.w / 2 - n.home.x, b.y + b.h - n.home.y) <= n.npc.radius).map(b => b.id)
@@ -161,10 +173,11 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
     const n = npcs.get(t.npc)
     const way = n && npcTalkWay(n.npc, t.line, choice)
     if (n && (way === "play" || way === "chess")) { play(t, n, way); return }
-    const next = n && npcTalkNext(n.npc, t.line, choice, way === "key" && (!!keys?.has(t.local) || tablesOf(n).some(chessTableStore.isOpen)))
+    const next = n && said(n, t.local, npcTalkNext(n.npc, t.line, choice, way === "key" && (!!keys?.has(t.local) || tablesOf(n).some(chessTableStore.isOpen))))
     if (n && !next && t.join) { play(t, n); return }
     if (!next) { if (n && t.visit) n.refused.add(t.local); talks.delete(t.local); return }
     t.line = next; t.sel = 0
+    if (n) hand(n, t)
   }
   // where a balloon or a label stands: over the head of this chicken, on the screen
   const overHead = (eng: ChickenEngine) => {

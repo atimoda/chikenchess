@@ -4,6 +4,7 @@ import type { ChickenEngine } from '../chicken/engine'
 import { ARCHERY_ART, CHESS_HAND_SVG, HOOK_CUFF_SVG, ITEM_SVG, SLIDE_EXT, SLIDE_STEPS, tromboneSvg } from './art'
 import { classItem, isStaff, itemRig, pointClassOf } from './items'
 import { aimElevation, parryPose, staffPose } from './staff-pose'
+import { sticksSvg, tapShare } from './sticks'
 export function heldItemPose(combat: Combat, now: number, bow?: { x: number; stroke: number } | null, faceHint?: number): Parameters<ChickenEngine['setHeld']>[0] {
   const held = combat.held, eating = combat.consumption
   const id = eating?.item ?? held?.item
@@ -20,7 +21,7 @@ export function heldItemPose(combat: Combat, now: number, bow?: { x: number; str
   // step), the front wing on its brace, and the plunger over the bell while it is shut
   const slide = !eating && !cuffOnly ? combat.slide : null
   const slideOut = slide ? (Math.round(slide.x * SLIDE_STEPS) / SLIDE_STEPS) * SLIDE_EXT : 0
-  const svg = cuffOnly ? HOOK_CUFF_SVG : slide ? tromboneSvg(slideOut, slide.mute > 0.5, id === 'basstrombone') : ITEM_SVG[id]
+  const svg = cuffOnly ? HOOK_CUFF_SVG : slide ? tromboneSvg(slideOut, slide.mute > 0.5, id === 'basstrombone') : d.taps && !eating ? sticksSvg(tapShare(combat.stickTap)) : ITEM_SVG[id]
   if (!svg) return null
   const charge = swinging ? 0 : Math.max(combat.throwCharge, d.fireMode === 'charge' ? combat.fireCharge : 0)
   // "Arco e Flecha": Fire's charge draws the arrow instead of pulling the whole item back. The item stays on its rig,
@@ -42,7 +43,7 @@ export function heldItemPose(combat: Combat, now: number, bow?: { x: number; str
   const elev = aimElevation(combat.aimAngle, face)
   const pair = staff && !!held && d.returnThrow && !d.deck
   return {
-    svg: parts?.body ?? svg, itemKey: id, angle: combat.throwCharge > 0 ? combat.throwAngle : combat.aimAngle,
+    svg: parts?.body ?? svg, itemKey: id, size: d.artScale, angle: combat.throwCharge > 0 ? combat.throwAngle : combat.aimAngle,
     kick: combat.kick + pull, pull,
     throwing: !swinging && combat.throwCharge > 0,
     atHand: isStaff(d) || d.consumable || (d.reticle === 'grenade' && d.fireMode === 'charge') || (charge > 0 && !drawing),

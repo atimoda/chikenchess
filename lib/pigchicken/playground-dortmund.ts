@@ -22,7 +22,9 @@ import { treeDraftSize, treePreset, type TreeStyle } from './trees'
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from './world'
 
 export const DORTMUND_ID = '5e7a0c11-0013-4e5a-9c0d-ec5a3b1e0013'
-export const DORTMUND_NAME = 'Noite na Ópera'
+/** The game played here. The Pátio's title is "year city - game", as in every campaign phase. */
+export const DORTMUND_GAME = 'Noite na Ópera'
+export const DORTMUND_NAME = `1966 Dortmund - ${DORTMUND_GAME}`
 export const DORTMUND_CITY = 'dortmund-1966'
 export const DORTMUND_SCREENS = 3
 const G = WORLD_GROUND_Y
@@ -116,7 +118,7 @@ export function dortmundLayout(): PatioLayout {
   out.push(patioPortal('portal-dortmund-back', width - 420, G, DEFAULT_PATIO_TARGET, MENU_NAME))
 
   // the city without music: the waltz's key, and not a sound
-  add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: DORTMUND_NAME, root: 67, scale: 'major', chordScale: 'major', bpm: 156, feel: 'straight', progression: [0, 3, 1, 4], color: '#c23f4d' } } })
+  add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: DORTMUND_GAME, root: 67, scale: 'major', chordScale: 'major', bpm: 156, feel: 'straight', progression: [0, 3, 1, 4], color: '#c23f4d' } } })
 
   const elements = out.map(e => normalizeElement(storeElementPosition(e, DORTMUND_SCREENS))!)
   return {

@@ -13,7 +13,9 @@ import { defaultSoundZone } from './sound-zones'
 import { SCENE_W, WORLD_GROUND_Y, worldScenes } from './world'
 
 export const DUSSELDORF_ID = '5e7a0c11-0014-4e5a-9c0d-ec5a3b1e0014'
-export const DUSSELDORF_NAME = 'A linha'
+/** The game played here. The Pátio's title is "year city - game", as in every campaign phase. */
+export const DUSSELDORF_GAME = 'A linha'
+export const DUSSELDORF_NAME = `1970 Düsseldorf - ${DUSSELDORF_GAME}`
 export const DUSSELDORF_CITY = 'dusseldorf'
 export const DUSSELDORF_SCREENS = 1
 export const DUSSELDORF_FACTORY_X = 1500
@@ -54,7 +56,7 @@ export function dusseldorfLayout(): PatioLayout {
   add('npc', { x: DUSSELDORF_TABLE_X - 270 - ELEMENT_DEFS.npc.w / 2, y: G - ELEMENT_DEFS.npc.h, params: { npc: drummer() } })
   out.push(patioPortal('portal-dusseldorf-back', width - 420, G, DEFAULT_PATIO_TARGET, MENU_NAME))
   // the line's own key and tempo, its chords under the machines' (factory-score.ts), and not a sound of its own
-  add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: DUSSELDORF_NAME, root: 64, scale: 'dorian', chordScale: 'dorian', bpm: FACTORY_BPM, feel: 'straight', progression: [0, 0, 0, 0, 2, 2, 3, 3], color: '#e0a81e' } } })
+  add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: DUSSELDORF_GAME, root: 64, scale: 'dorian', chordScale: 'dorian', bpm: FACTORY_BPM, feel: 'straight', progression: [0, 0, 0, 0, 2, 2, 3, 3], color: '#e0a81e' } } })
   const elements = out.map(e => normalizeElement(storeElementPosition(e, DUSSELDORF_SCREENS))!)
   return { v: LAYOUT_VERSION, elements, settings: { screens: DUSSELDORF_SCREENS, height: 1500, sky: DUSSELDORF_SKY, temple: false, sceneMusic: false, noteAttack: 50 } }
 }

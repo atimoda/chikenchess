@@ -7,7 +7,8 @@ const { loadTs } = require('./helpers/music.cjs')
 const { buildScore, scoreText } = require('../scripts/score-from-midi.cjs')
 const { perform, secondsAt, scoreProblems, ROLL_STEP, ROLL_MAX, REPEAT_GAP, TRILL_STEP } = loadTs('lib/score/score.ts')
 const { SCORE_INSTRUMENTS, SCORE_INSTRUMENT_IDS } = loadTs('lib/score/instruments.ts')
-const { handsOf, pipeOf } = loadTs('lib/score/fixtures.ts')
+const { FIXTURES, handsOf, outlineShape, pipeOf } = loadTs('lib/score/fixtures.ts')
+const { shapeEdges } = loadTs('lib/chicken/hard-shapes.ts')
 const { performerSpot } = loadTs('lib/score/globe-spot.ts')
 const { STAGES } = loadTs('lib/score/performers.ts')
 const { windSampleOf } = loadTs('lib/pigchicken/wind-samples.ts')
@@ -112,6 +113,18 @@ test('the hands and the pipes follow the keys', () => {
   assert.deepEqual(handsOf([40, 58, 60, 75], 60), { left: [40, 58], right: [60, 75] })
   assert.equal(pipeOf(36, 36, 84, 13), 0)
   assert.equal(pipeOf(84, 36, 84, 13), 12)
+})
+
+test('the outline of an instrument is stood on where it is drawn: the organ goes down from the longest pipe', () => {
+  const organ = FIXTURES.organ
+  for (const [x, y] of organ.outline) assert.ok(x >= organ.from && x <= organ.from + organ.body && y >= organ.h - organ.deck && y <= organ.h)
+  for (const size of [1, 0.4]) {
+    const shape = outlineShape(organ, size).split(' ').map(p => p.split(',').map(Number))
+    const floors = shapeEdges(shape).filter(e => e.kind === 'floor')
+    const [a, b] = floors.map(e => [e.a, e.b]).sort((p, q) => (q[1][0] - q[0][0]) - (p[1][0] - p[0][0]))[0]
+    assert.ok(b[0] - a[0] > organ.body * size * 0.7 && b[1] - a[1] > 40 * size, 'one long slope')
+    near(Math.max(...shape.map(p => p[1])), organ.deck * size, 0.01)
+  }
 })
 
 test('on the globe the set stays between the Cofre and the portal at every width', () => {

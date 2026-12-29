@@ -15,6 +15,9 @@ let mode: "auto" | "always" | "never" = "auto", stage: GlStage | null = null, tr
 /** always: even a WebGL done by the processor; never: the 2D drawing (scripts/render-lab). */
 export function useGl(to: typeof mode) { mode = to; if (!stage) tried = false }
 
+/** Whether WebGL is to be tried now, and whether one done by the processor will do. */
+export const glWanted = () => ({ on: mode === "always" || mode === "auto" && wantedDrawing() !== "classic", real: mode !== "always" })
+
 /** WebGL on this canvas, with nothing behind it; null: this browser has none worth using, or it was not wanted. */
 export function openStage(canvas: HTMLCanvasElement): GlStage | null {
   if (mode === "never") return null

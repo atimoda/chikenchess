@@ -18,6 +18,7 @@
 | Regras, transições e BPM | [states-and-events.md](docs/mechanics/states-and-events.md), [states-and-events-editor.md](docs/mechanics/states-and-events-editor.md) |
 | Piano roll, seções e slides | [editor.md](docs/mechanics/editor.md), [arrangement.md](docs/mechanics/arrangement.md) |
 | Globo, cidades e popups | [map.md](docs/mechanics/map.md) |
+| Cabeçalho do globo: hover dos botões e som | [map-header.md](docs/mechanics/map-header.md) |
 | Galinha: movimento, pulo, shocking jump, super pulo | [movement.md](docs/mechanics/chicken/movement.md) |
 | Galinha: portais globo/Pátio, arraste no celular, scroll lock, clicar em Enter | [portals-and-globe.md](docs/mechanics/chicken/portals-and-globe.md) |
 | Galinha: point and click (andar, escalar, descer, parede) | [point-and-click.md](docs/mechanics/chicken/point-and-click.md) |
@@ -45,6 +46,7 @@
 | Pátio: seleção múltipla, atalhos, duplicação, giro e câmera no editor | [editor-camera.md](docs/mechanics/patio/editor-camera.md) |
 | Pátio: abas e painel fixo do Modo editor | [editor-tabs.md](docs/mechanics/patio/editor-tabs.md) |
 | Pátio: Portais de nascimento e sorteio de chances | [spawn-portals.md](docs/mechanics/patio/spawn-portals.md) |
+| Pátio e globo: formato (Ovo ou Redondo) e estilo visual dos portais | [portal-look.md](docs/mechanics/patio/portal-look.md) |
 | Pátio: Grade de blocos do Campo minado | [mine-grid.md](docs/mechanics/patio/mine-grid.md) |
 | Pátio: Ativador de grid de campo minado | [mine-activator.md](docs/mechanics/patio/mine-activator.md) |
 | Pátio: rodada do Campo minado (gangorra, bandeira, bombas, Filhote, online) | [mine-round.md](docs/mechanics/patio/mine-round.md) |
@@ -91,6 +93,7 @@
 | Pátio: Parquinho (Balanço, Gangorra, Escorregador, Trepa-trepa, Star Flyer, Roda-gigante, Montanha-russa, Peso) | [playground.md](docs/mechanics/patio/playground.md) |
 | Pátio: Quadra de futebol, bola, gols e placar | [football.md](docs/mechanics/patio/football.md) |
 | Pátio: Braço do violão (achar a mesma nota, quebrar, Chave) | [fretboard.md](docs/mechanics/patio/fretboard.md) |
+| Pátio: Jogos musicais (13 jogos: clave, acordes, pauta, blues, timbres, polirritmo, contorno, afinação, intervalos, dinâmica, compasso, escalas, metades) | [lessons.md](docs/mechanics/patio/lessons.md) |
 | Pátio: o que acontece ao vencer um jogo (fogos, prêmio, Piks), para todo jogo e boss novo | [win-event.md](docs/mechanics/patio/win-event.md) |
 | Pátio: Galinheiro (galinhas brasileiras que seguem de longe) e peças de sítio | [farm.md](docs/mechanics/patio/farm.md) |
 | Pátio: Fogos de artifício (motor físico, estilos, gatilhos) | [fireworks.md](docs/mechanics/patio/fireworks.md) |
@@ -130,6 +133,7 @@
 | Pátio: recuo no ar ao atirar | [recoil.md](docs/mechanics/patio/recoil.md) |
 | Pátio: golpe, combo, Golpe desenhado, lâmina em tempo real e golpe a cada flick | [melee.md](docs/mechanics/patio/melee.md) |
 | Pátio: armas de bastão (Taco, Passaguá) | [staffs.md](docs/mechanics/patio/staffs.md) |
+| Pátio: Baquetas (batida, golpe, uso nos jogos) | [sticks.md](docs/mechanics/patio/sticks.md) |
 | Pátio: Martelo de Thor, Cajado de Odin e estado de choque | [lightning.md](docs/mechanics/patio/lightning.md) |
 | Pátio: Boomerang e baralhos de cartas explosivas | [boomerangs.md](docs/mechanics/patio/boomerangs.md) |
 | Pátio: Corrente-gancho | [hook.md](docs/mechanics/patio/hook.md) |

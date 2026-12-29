@@ -371,3 +371,17 @@ test('the Bastão Jedi hums on a plain blow, deeper on the strong one; the Taco 
   step(b, { melee: true }); run(b, 0.6); charge(b, 0.1)
   assert.deepEqual(kinds(b), ['swing:null', 'swing:null'])
 })
+
+test('Baquetas: every click of Atirar knocks them, with no wait and no harm; Golpe is a blow like any other', () => {
+  const { c, d } = holding('sticks'), foe = alien(c), hp = foe.hp
+  let marks = 0
+  for (let i = 0; i < 6; i++) { step(c, { fire: true, firePressed: true }); step(c); marks++; assert.equal(c.stickTaps.length, marks, 'one knock for each click') }
+  assert.equal(c.swing, null); assert.equal(c.heavyCharging, false); assert.equal(foe.hp, hp)
+  run(c, 0.5, { fire: true }); assert.equal(c.stickTaps.length, 0, 'held, it knocks no more'); assert.equal(c.stickTap, null)
+  step(c, { melee: true }); assert.ok(c.swing && !c.swing.heavy); assert.equal(c.swing.damage, d.meleeDamage)
+  run(c, 0.3); assert.ok(foe.hp < hp)
+})
+test('Baquetas: a game that takes the knock makes its sound', () => {
+  const heard = taken => { const { c } = holding('sticks'); c.onStickTap(() => taken); c.sounds.length = 0; step(c, { fire: true, firePressed: true }); return c.sounds.filter(s => s.kind === 'sticks').length }
+  assert.equal(heard(false), 1); assert.equal(heard(true), 0)
+})

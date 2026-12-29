@@ -9,6 +9,9 @@ import SOULS_FILE from '../../data/pigchicken/default-souls.json'
 import BOTS_FILE from '../../data/chicken/default-bots.json'
 import { BOT_FOLLOW_META, BOT_LEVEL_META, botParamsOver, type BotParams } from '../chicken/bot-brain'
 import { botsDefaultsFile } from '../chicken/bot-params'
+import { CODE_SKILLS, SKILL_META, skillsOver, type SkillParams } from '../pigchicken/instrument-skill'
+import { skillsDefaultsFile } from '../pigchicken/skill-params'
+import { DEX_LEVELS } from '../chicken/dexterity'
 import REACTIONS_FILE from '../../data/music/reactions.json'
 import { INSTRUMENT_FILTERS, TRIGGERS, actionSummary, defaultGlobalReactions, type Reactions, type Trigger } from '../music/reactions'
 import { globalReactionsFile, readSet } from '../music/global-reactions'
@@ -97,6 +100,11 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
       return group === 'showAim' ? 'Mostrar a mira dos bots' : group === 'idleNotes' ? 'Musical toca sem inimigo' : [group, a, b, c].filter(Boolean).join(' › ')
     },
   },
+  // "Desastre › Cadência"
+  skills: {
+    read: file => skillsOver(file),
+    label: ([, level, key]) => [DEX_LEVELS[Number(level)] ?? level, SKILL_META.flatMap(g => g.fields).find(m => m.key === key)?.label ?? key].filter(Boolean).join(' › '),
+  },
   // by trigger, whose rules are compared whole: "Regras › Xeque"
   reactions: {
     read: file => {
@@ -121,7 +129,7 @@ const PART_DIFF: Partial<Record<GameDefaultPart, { read?: (file: unknown) => unk
 const FILES: Record<GameDefaultPart, unknown> = {
   settings: PATIO_FILE.settings, layers: PATIO_FILE.layers, camera: PATIO_FILE.camera, volume: PATIO_FILE.volume,
   mineGrid: (PATIO_FILE as { mineGrid?: unknown }).mineGrid, items: ITEMS_FILE, scales: SCALES_FILE, controls: CONTROLS_FILE, souls: SOULS_FILE, aliens: ALIENS_FILE,
-  classDex: CODE_CLASS_DEX, bots: BOTS_FILE, reactions: REACTIONS_FILE,
+  classDex: CODE_CLASS_DEX, bots: BOTS_FILE, reactions: REACTIONS_FILE, skills: CODE_SKILLS,
 }
 
 export class GameDefaultsError extends Error {}
@@ -194,6 +202,8 @@ export const saveDefaultSouls = (entries: readonly SoulEntry[]) => savePart('sou
 export const saveDefaultAliens = (catalog: Catalog) => savePart('aliens', aliensDefaultsFile(catalog))
 /** Saves the Bots editor's numbers (levels, following, general) as the game's default. */
 export const saveDefaultBots = (params: BotParams) => savePart('bots', botsDefaultsFile(params))
+/** Saves the skill levels' numbers (the Níveis de habilidade panel) as the game's default. */
+export const saveDefaultSkills = (params: SkillParams) => savePart('skills', skillsDefaultsFile(params))
 /** Saves these global States & Events rules (Creative) as the ones every kit follows. */
 export const saveDefaultReactions = (value: Reactions) => savePart('reactions', globalReactionsFile(value))
 /** Saves this class's Especialidade (the character selection's diagrams) as its Especialidade de fábrica, keeping the

@@ -60,6 +60,17 @@ test('a round: its note is lit, the others of the degree light as they are playe
   assert.equal(s.round, 1); assert.equal(F.isLit(s, p, other), false)
 })
 
+test('each right note runs the glint again round the ones left, without a blink; or not', () => {
+  const s = F.newFretboard(), p = params(); run(s, p, playing)
+  const left = B.same[F.degreeNow(s)].filter(i => i !== s.start)
+  s.hintT = 5; F.pressNote(s, p, left[0]); assert.equal(s.hintT, 0)
+  // still running: a whole turn back, to the same place; just begun: it goes on
+  s.hintT = 1.5; F.pressNote(s, p, left[1]); assert.ok(Math.abs(s.hintT - (1.5 - F.HINT_TIME / 2)) < 1e-9)
+  s.hintT = 0.3; F.pressNote(s, p, left[2]); assert.equal(s.hintT, 0.3)
+  s.hintT = 5; F.pressNote(s, params({ glintHit: false }), left[3]); assert.equal(s.hintT, 5)
+  assert.equal(F.normalizeFretboard({ glint: true }).glintHit, true, 'a neck saved before it has it on')
+})
+
 test('nobody plays for a while: the note and its glint come again', () => {
   const s = F.newFretboard(), p = params(); run(s, p, playing)
   const out = run(s, p, (_, o) => o.length > 0)
@@ -209,7 +220,10 @@ test('online: the owner decides, the other browser follows, and its player\'s no
   // the follower's note: heard once there, lit in both
   heard.own = []; heard.fol = []
   const i = B.same[F.degreeNow(a())].find(k => k !== a().start)
-  fol.playFretboard('g', i); until(() => b().lit.has(i)); for (let k = 0; k < 10; k++) tick()
+  for (let k = 0; k < 75; k++) tick()
+  assert.ok(a().hintT > F.HINT_TIME && b().hintT > F.HINT_TIME)
+  fol.playFretboard('g', i); assert.equal(b().hintT, 0, 'the glint, at once here'); until(() => b().lit.has(i)); for (let k = 0; k < 10; k++) tick()
+  assert.ok(a().hintT < F.HINT_TIME, 'and in the owner\'s browser')
   assert.equal(heard.fol.filter(e => e.kind === 'note' && e.i === i).length, 1); assert.equal(heard.own.filter(e => e.i === i).length, 1)
   // wrong notes of both break one neck, and either of them mends it
   const bad = wrongNote(a())

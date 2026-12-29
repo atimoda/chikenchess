@@ -10,7 +10,8 @@ import { DEFAULT_RULE, rebateSound, type NoteEnv, type NoteOut, type RebateRule,
 import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zones'
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
-import { MISS_LOCK, skillDetune, skillLevel, skillMisses, skilledDef } from './instrument-skill'
+import { skillDetune, skillLevel, skilledDef } from './instrument-skill'
+import { skillParams } from './skill-params'
 import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, isWind, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
@@ -56,6 +57,7 @@ import { aimVolume } from './aim-volume'
 import { arcAngle, assistPick, blendAngle, magnetSteer, type Magnet } from './aim-assist'
 import { BOLT_HOP, BOLT_LIFE, BOLT_LIFE_SPECIAL, SHOCK_POWER, addShock, shockChain, type Shock } from './shock'
 import { curveSide, launchDir, outPath, steerCurve } from './return-flight'
+import { TAP_MARK_TIME, TAP_TIME, sticksMeet, type StickTap } from './sticks'
 import { BATON_AIR, FLICK_AIR, batonLine, batonTouches, isFlick } from './baton'
 import { LUNGE_AIR, isThrust, isTipTouch, lungePush, newFence, parryProgress, parryStops, startParry, stepFence, thrustContact, thrustEnd, thrustNow, type Fence } from './fencing'
 import { HOOK_ARRIVE, HOOK_ARRIVE_TARGET, HOOK_KEEP, HOOK_REEL, HOOK_STEP, hookCast, hookPullSpeed, pullDelta, pullStep, spinRate, type HookHit } from './grapple'
@@ -678,6 +680,17 @@ export function createCombat() {
   const batons = new Map<string, { angle: number; air: number; blow: Swing | null }>()
   // the fencers (Espada de esgrima, lib/pigchicken/fencing.ts), by player: the parry up now and the answer it opened
   const fences = new Map<string, Fence>()
+  // the Baquetas (sticks.ts): s since each player's last knock, the strokes that show the knocks, and who plays a
+  // game with them (true: the game makes the sound)
+  const knocks = new Map<string, number>(), stickTaps: StickTap[] = []
+  let tapTaken: ((who: string) => boolean) | null = null
+  const addTap = (x: number, y: number, k: number) => { if (stickTaps.length > 40) stickTaps.shift(); stickTaps.push({ x, y, t: 0, k, seed: Math.random() * 99 }) }
+  function tapSticks(d: ItemDef, origin: { x: number; y: number }, body: Body) {
+    const { x, y } = sticksMeet(d, origin, body.face, body.scale), k = body.scale / SCALE_BASE, taken = !!tapTaken?.(active)
+    knocks.set(active, 0); addTap(x, y, k)
+    if (!taken) sounds.push({ kind: 'sticks', item: null })
+    if (netOn) netActs.push({ who: active, act: { k: 'tk', s: -1, x: Math.round(x), y: Math.round(y), z: Math.round(k * 100) / 100, ...(taken ? { q: 1 } : {}) } })
+  }
   const fenceOf = (id: string) => { let f = fences.get(id); if (!f) fences.set(id, f = newFence()); return f }
   const puffs: Puff[] = []
   // note shots (tiros-nota) in flight, what happened to them this frame (the song reads it), and the rule that
@@ -1533,18 +1546,21 @@ export function createCombat() {
   const bareDef = (): ItemDef => lastBody?.species === 'pig' ? items.chainBlow : lastBody?.species === 'fox' ? items.tailBlow : lastBody?.species === 'human' ? items.punchBlow : items.wing
   // the strong blow charged with an empty hand (Pig, Ken) has no item: this stands in for it
   const BARE: Owned = { item: 'wing', ammo: 0, durability: 0 }
-  // Destreza nos instrumentos (lib/pigchicken/instrument-skill.ts): each player's shares of the instruments diagram,
-  // and the instrument in hand with the numbers of its level (cached per instrument and level)
+  // Destreza nos instrumentos (lib/pigchicken/instrument-skill.ts): each player's levels in the instruments diagram,
+  // and the instrument in hand with the numbers of its level (cached per instrument and level,
+  // until the levels' numbers change: lib/pigchicken/skill-params.ts)
   const instrumentDex = new Map<string, number[]>()
-  const skilledDefs = new WeakMap<ItemDef, Map<number, ItemDef>>()
+  let skilledDefs = new WeakMap<ItemDef, Map<number, ItemDef>>(), skilledFrom = skillParams()
   const levelFor = (d: ItemDef) => (d.instrument ? skillLevel(instrumentDex.get(active), shotClass(d.id)) : null)
   const skilled = (d: ItemDef): ItemDef => {
     const level = levelFor(d)
     if (level === null) return d
+    const skills = skillParams()
+    if (skills !== skilledFrom) { skilledFrom = skills; skilledDefs = new WeakMap() }
     let by = skilledDefs.get(d)
     if (!by) skilledDefs.set(d, by = new Map())
     let out = by.get(level)
-    if (!out) by.set(level, out = skilledDef(d, level))
+    if (!out) by.set(level, out = skilledDef(d, level, skills))
     return out
   }
   const def = (): ItemDef => { const h = held(); return h ? skilled(staged(items[h.item])) : bareDef() }
@@ -4747,7 +4763,7 @@ export function createCombat() {
   function stepFields() {
     const carriers = bullets.filter(b => {
       if (b.note && b.field === undefined) b.field = b.orbit || b.float ? null : forceFieldOf(items[b.item], b.note.midi, b.note.voice)
-      if (b.field && !b.field.round && STRIKES[b.note?.voice ?? '']?.round) b.field.round = roundMiddle(b, items[b.item].muzzleX)
+      if (b.field && !b.field.round && STRIKES[b.note?.voice ?? '']?.round) b.field.round = roundMiddle(b, items[b.item].muzzleX * items[b.item].artScale)
       return !!b.field
     })
     for (const b of carriers) {
@@ -4915,7 +4931,7 @@ export function createCombat() {
   const detunes = new Map<string, { semis: number; left: number }>()
   const locks = new Map<string, number>()
   // (and the drift of an instrument played below Intermediário: each player drifts on their own)
-  const detuneNow = () => (detunes.get(active)?.semis ?? 0) + skillDetune(levelFor(def()), performance.now() / 1000, active.length * 7.3 + active.charCodeAt(active.length - 1))
+  const detuneNow = () => (detunes.get(active)?.semis ?? 0) + skillDetune(levelFor(def()), performance.now() / 1000, active.length * 7.3 + active.charCodeAt(active.length - 1), skillParams())
   // Desafinação de fábrica: how far this one of the item sounds out of tune (semitones; its fraction drawn the first
   // time it plays and kept with it)
   function tuneOf(h: Owned | null | undefined, d: ItemDef) {
@@ -5527,7 +5543,7 @@ export function createCombat() {
       if (left && left.piks > 0) dropItem({ id: nextId++, owned: pikPile(left.piks), x: l?.lastBody?.x ?? 0, y: (l?.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 }, shotRooms.get(id)?.id ?? null)
       if (left && left.eggs > 0) dropItem({ id: nextId++, owned: eggPile(left.eggs), x: (l?.lastBody?.x ?? 0) + 24, y: (l?.lastBody?.y ?? floorY) - 40, vy: -220, resting: false, noPick: 0.6 }, shotRooms.get(id)?.id ?? null)
       purses.delete(id)
-      loadouts.delete(id); guards.delete(id); fences.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
+      loadouts.delete(id); guards.delete(id); fences.delete(id); knocks.delete(id); parryZones.delete(id); falls.delete(id); aimSways.delete(id); detunes.delete(id); locks.delete(id); shotRooms.delete(id)
       // (her spinning notes go with her)
       hangBalls.delete(id); scaleFans.delete(id); glissFloats.delete(id); scaleOffsets.delete(id); strumUps.delete(id); strumRings.delete(id); cutRing(id); ringChords.delete(id); dragCells.delete(id); picks.delete(id); endSustain(id, true)
       for (const f of freed) if (f.owner === id && f.away === null) { letGo(f); f.away = 0 }
@@ -5704,6 +5720,11 @@ export function createCombat() {
     /** the Espada de esgrima: how far her parry is (0..1; null: none up), whether the answer to one is open and how
      *  fast she walks (× her speed) while she stands on guard */
     get parryPose() { return parryProgress(fences.get(active)) },
+    /** the Baquetas: s since her last knock (null: at rest); the strokes of the knocks; and who takes one for a game (it
+     *  answers whether it plays its own sound) */
+    get stickTap() { return knocks.get(active) ?? null },
+    stickTaps,
+    onStickTap(fn: ((who: string) => boolean) | null) { tapTaken = fn },
     get riposte() { return (fences.get(active)?.riposte ?? 0) > 0 },
     get footwork() { return heavyItem && heavyItem === held() && def().fencing ? def().guardSpeed : 1 },
     get heavyCharge() { return heavyItem && heavyItem === (held() ?? BARE) ? staffShare(def()) : 0 },
@@ -5845,7 +5866,7 @@ export function createCombat() {
     get converted() { return conv },
     setMusicOut(o: MusicOut) { out = o },
     /** A player's shares of the instruments diagram (Sopros, Cordas, Teclas, Percussão); null: the instruments as configured. */
-    setInstrumentDex(id: string, shares: readonly number[] | null) { if (shares) instrumentDex.set(id, [...shares]); else instrumentDex.delete(id) },
+    setInstrumentDex(id: string, levels: readonly number[] | null) { if (levels) instrumentDex.set(id, [...levels]); else instrumentDex.delete(id) },
     setQuantize(v: boolean) { quantizeAll = v },
     bullets, thrown, targets, pickups, sparks, texts, racks, chests, seats, enemyEffects, headgear,
     /** the share of a frame this browser's players live now: less than 1 in the micropausa of a hit */
@@ -6005,6 +6026,11 @@ export function createCombat() {
       let heard = 0
       for (const a of list) {
         if (a.k === 'hh') { if (a.o && a.x !== undefined && a.y !== undefined) headgear.fly({ id: a.o, x: a.x, y: a.y, k: a.z ?? 0.5, face: a.f ?? 1, dir: a.d }); continue }
+        if (a.k === 'tk') {
+          addTap(a.x, a.y, a.z)
+          if (!a.q && a.x > view.l - 200 && a.x < view.r + 200 && heard++ < 4) sounds.push({ kind: 'sticks', item: null })
+          continue
+        }
         if (a.k === 'vb') {
           const key = `${pid}:${a.s}`, d = items[a.i]
           if (!d) continue
@@ -6245,6 +6271,8 @@ export function createCombat() {
     // a Baú of the layout (x: its middle, y: its floor); the layout sync keeps its place and params up to date
     // a won song's prize (the Jukebox's or Vitrola's): its items jump out of the sequencer's top, with a glint
     // and its Piks with them (side: they are thrown to that side)
+    /** An item somebody hands over: tossed a little way to that side. */
+    handItem(item: ItemId, x: number, y: number, side: 1 | -1) { sound('throw', null); dropItem({ id: nextId++, owned: fresh(item), x, y, vx: side * 130, vy: -360, resting: false, noPick: 0.5 }, null) },
     popPrize(x: number, top: number, loot: ItemId[], piks = 0, side?: 1 | -1) {
       if (!loot.length && !piks) return
       sound('chest', null)
@@ -6306,11 +6334,6 @@ export function createCombat() {
       }
       // pecked by a soul (lib/pigchicken/soul-acts.ts): her item does not answer for a moment
       if (locks.has(active)) input = { ...input, fire: false, firePressed: false, melee: false }
-      // an instrument played as a Desastre (or Iniciante) sometimes fails the note: a squeak and a moment without answer
-      if (input.firePressed && skillMisses(levelFor(def()), Math.random())) {
-        locks.set(active, MISS_LOCK); sound('dry')
-        input = { ...input, fire: false, firePressed: false }
-      }
       // her hammer is out flying: the wing waits for it (she can still change items). With one of two Boomerangs or
       // some of a deck's cards away she still hits and throws the rest, but the item itself is not thrown (Arremesso)
       // the Corrente-gancho out: a press on Atirar lets go of it and the chain comes back
@@ -6414,6 +6437,7 @@ export function createCombat() {
       }
       stepParry(origin, body.scale, dt)
       stepBaton(origin, body, frameDt)
+      { const k = knocks.get(active); if (k !== undefined) { if (k + frameDt > TAP_TIME) knocks.delete(active); else knocks.set(active, k + frameDt) } }
       // the combo window counts from the end of the move, and not while the blow's block still holds the next one
       if ((!swing || swing.t > swing.time) && meleeCool <= 0) swingGap += dt
 
@@ -6613,7 +6637,9 @@ export function createCombat() {
         // interval of the last blow is over) and letting go hits, with whatever charge it has
         // (the item in the wing now: `d` is still the one she held when the frame started)
         const sd = items[h.item]
-        if (sd.deck) {
+        // the Baquetas: each press is a knock, one right after another; there is no strong blow
+        if (sd.taps) { if (input.firePressed && !input.cancelFire && !input.throwHeld) tapSticks(sd, origin, body) }
+        else if (sd.deck) {
           // a deck: a press throws its next card where she aims; held, one more every `deckGap` s
           if (input.firePressed && !heavyCancel && !input.melee && !input.throwHeld) heavyItem = h
           else if (heavyItem === h && !input.fire) heavyItem = null
@@ -7250,6 +7276,7 @@ export function createCombat() {
       for (const o of cages) stepCage(o.cage!, dt)
       loadouts.forEach((l, id) => { if (id === active) return; l.cageDeny = Math.max(0, l.cageDeny - dt); l.fireDeny = Math.max(0, l.fireDeny - dt); for (const o of l.cages) stepCage(o.cage!, dt) })
       for (let i = puffs.length - 1; i >= 0; i--) { puffs[i].t += dt; if (puffs[i].t >= puffs[i].life) puffs.splice(i, 1) }
+      for (let i = stickTaps.length - 1; i >= 0; i--) if ((stickTaps[i].t += dt) > TAP_MARK_TIME) stickTaps.splice(i, 1)
       for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.life -= dt; s.vy += 600 * dt; s.x += s.vx * dt; s.y += s.vy * dt; if (s.life <= 0) sparks.splice(i, 1) }
       for (let i = texts.length - 1; i >= 0; i--) { const t = texts[i]; t.life -= dt; t.y -= 40 * dt; if (t.life <= 0) texts.splice(i, 1) }
     },

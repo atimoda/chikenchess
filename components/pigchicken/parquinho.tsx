@@ -98,6 +98,8 @@ import { CourtFronts } from "./court-art"
 import { createCoopFlock } from "./coop-flock"
 import { bindFootballPlay } from "./football-play"
 import { bindFretboardPlay } from "./fretboard-play"
+import { bindLessonPlay, playStickTap } from "./lesson-play"
+import { lessonsSeen } from "@/lib/pigchicken/lesson-store"
 import { fretboardsSeen } from "@/lib/pigchicken/fretboard-store"
 import { ballsSeen, courtsSeen, setFootball } from "@/lib/pigchicken/football-store"
 import { drawTractorsBack, drawTractorsFront, tractorsInFront } from "./draw/tractor"
@@ -211,7 +213,7 @@ import { drawAbductions, drawFreedSouls, drawPoops, drawPoopStains, drawScares }
 import { COUNT_REVEAL, bagHudBottom, bagHudSpot, basketHudSpot, drawEggCounter, drawHangingBag, drawHangingBasket, drawPikCounter, drawPikFlights, eggCounterWidth, inHudBox, newBagHud, newBasketHud, pikCounterWidth, stepBagHud, stepBasketHud, stepReveal } from "@/components/pigchicken/draw/piks"
 import { SOUL_RARITIES, collectSoul, loadSoulEntries, setSoulEntries, subscribeSoulEntries } from "@/lib/pigchicken/soul-library"
 import { DirectView } from "@/components/pigchicken/draw/gl/layer"
-import { templeDraw, pickupMarks, markHover, grabLabel, groupBindLabels, drawWorld, drawFrontProjectiles, hasFrontProjectiles } from "@/components/pigchicken/draw/world"
+import { templeDraw, pickupMarks, markHover, grabLabel, meleeLabel, groupBindLabels, drawWorld, drawFrontProjectiles, hasFrontProjectiles } from "@/components/pigchicken/draw/world"
 import { chorusField, sayGroove } from "@/lib/pigchicken/groove"
 import { drawChorusField } from "@/components/pigchicken/draw/chorus-field"
 import { chestMarks } from "@/components/pigchicken/draw/chests"
@@ -791,13 +793,19 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       e.preventDefault(); e.stopImmediatePropagation()
       closeTaps.push(key)
     }
+    // what an NPC hands over and is still lying this near it (px) is not handed over again
+    const GIFT_NEAR = 700
     // a note (or the button) of a Braço do violão: a press plays it, and neither fires nor walks
     let fretboardPlay: ReturnType<typeof bindFretboardPlay> | null = null, fretHover = false
+    let lessonPlay: ReturnType<typeof bindLessonPlay> | null = null
     const onFretDown = (e: PointerEvent) => {
       if (e.button !== 0 || cameraKey || overUi(e.target)) return
       const p = screenToWorld(e.clientX, e.clientY)
-      if (fretboardPlay?.press(p.x, p.y)) { e.preventDefault(); e.stopImmediatePropagation() }
+      if (fretboardPlay?.press(p.x, p.y) || lessonPlay?.press(p.x, p.y, e.pointerId, e.pointerType === "mouse")) { e.preventDefault(); e.stopImmediatePropagation() }
     }
+    // (a target of a Jogo musical may be held: its slide follows the pointer that took it)
+    const onLessonMove = (e: PointerEvent) => lessonPlay?.drag(screenToWorld(e.clientX, e.clientY).x, e.pointerId)
+    const onLessonUp = (e: PointerEvent) => lessonPlay?.release(e.pointerId)
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" || noMouse()) return
       mouseOverUi = overUi(e.target) || overOtherPane(e)
@@ -808,7 +816,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       closeHover = mouseOverUi || cameraKey || cageHover ? null : closeBoxAt(e.clientX, stageY(e.clientY))
       if (closeHover) document.body.classList.add("pigchicken-bag-hover")
       if (cageHover || closeHover) mouseOverUi = true
-      fretHover = !!fretboardPlay?.hover(mouseOverUi || cameraKey ? null : screenToWorld(e.clientX, e.clientY))
+      const under = mouseOverUi || cameraKey ? null : screenToWorld(e.clientX, e.clientY)
+      const overNeck = !!fretboardPlay?.hover(under), overLesson = !!lessonPlay?.hover(under)
+      fretHover = overNeck || overLesson
       if (fretHover) { document.body.classList.add("pigchicken-bag-hover"); mouseOverUi = true }
       if (cameraKey) {
         if (e.button === 1 && (e.buttons & 4)) resetView()
@@ -926,6 +936,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     window.addEventListener("pointerdown", onCloseDown, true)
     window.addEventListener("pointerdown", onCageDown, true)
     window.addEventListener("pointerdown", onFretDown, true)
+    window.addEventListener("pointermove", onLessonMove)
+    window.addEventListener("pointerup", onLessonUp, true)
+    window.addEventListener("pointercancel", onLessonUp, true)
     window.addEventListener("pointermove", onMove)
     window.addEventListener("pointerdown", onDown, true)
     window.addEventListener("pointerdown", onTouchDown, true)
@@ -1202,10 +1215,10 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let cameraBeforeGhost: { x: number; y: number } | null = null
     const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
     // the layout's NPCs (patio-npcs.ts), in the same camera
-    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current, { has: id => chessPlay.keys.has(id), hand: (id, table) => chessPlay.keys.hand(id, table), clicked: () => chessPlay.keys.clicked() }) : null
+    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current, { has: id => chessPlay.keys.has(id), hand: (id, table) => chessPlay.keys.hand(id, table), clicked: () => chessPlay.keys.clicked() }, { has: (id, item, x) => { combat.use(id); const mine = combat.inventory.some(q => q?.item === item); combat.use("p1"); return mine || combat.pickups.some(p => p.owned.item === item && Math.abs(p.x - x) < GIFT_NEAR) }, drop: (item, x, y, side) => combat.handItem(item, x, y, side) }) : null
     // the birds of the layout's Galinheiros (coop-flock.ts), beside them
     const flock = npcHostRef.current ? createCoopFlock(npcHostRef.current) : null
-    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen }, __pigchickenFretboards: fretboardsSeen, __worldToScreen: worldToScreen })
+    if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen }, __pigchickenFretboards: fretboardsSeen, __pigchickenLessons: lessonsSeen, __worldToScreen: worldToScreen })
     let ghostElements: LayoutElement[] = []
     // the Templo do Gongo's gong, stone, jukebox and racks are elements of the layout (layout-sync.ts)
     const place = () => { placed = true }
@@ -1280,6 +1293,8 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     const footballPlay = bindFootballPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current })
     // the Braços do violão (fretboard-play.ts): online, the lobby's owner decides
     fretboardPlay = bindFretboardPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current, width: () => SCENE_W * worldScenes(settingsRef.current.screens) })
+    // the Jogos musicais (lesson-play.ts), the same way
+    lessonPlay = bindLessonPlay(combat, { engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])], editing: () => editingRef.current, width: () => SCENE_W * worldScenes(settingsRef.current.screens) })
     // the Parquinho toys (playground-play.ts): swings, seesaws, slides and monkeybars
     const playgroundPlay = bindPlaygroundPlay({
       engines: () => [["p1", engine], ...(extras?.current ? [...extras.current.entries()] : [])],
@@ -1320,7 +1335,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       const groundScreen = st.height - groundHRef.current
       const sidePad = Math.min(edgePadRef.current, viewW * 0.35)
       const topPad = Math.min(edgePadRef.current, Math.max(LIMIT_BORDER, groundScreen * 0.4))
-      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? factoryPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? fretboardPlay!.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen)
+      const flyerCam = playgroundPlay.camera("p1") ?? operaPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? factoryPlay.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen - topPad) ?? fretboardPlay!.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen) ?? lessonPlay!.camera(camX + st.x, st.y - (oy ?? 0), viewW, groundScreen)
       {
         const kFlyer = 1 - Math.exp(-dt / Math.max(0.1, flyerCam?.smooth ?? 1.2))
         flyerZoom += ((flyerCam?.zoomMult ?? 1) - flyerZoom) * kFlyer
@@ -1400,6 +1415,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const nextBoxes = layoutBoxes(shown), rooms = houseRooms(shown)
         footballPlay.set(shown, rooms)
         fretboardPlay!.set(shown)
+        lessonPlay!.set(shown)
         shotRooms = new Map(rooms.map(room => [room.id, { id: room.id, ...roomShotWalls(room), ...roomWays(room), dome: room.dome }]))
         // (a dome's own platforms and walls stop what is fired in there)
         for (const room of shotRooms.values()) if (room.dome) room.boxes.push(...layoutBoxes(shown, room.id))
@@ -2289,6 +2305,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       matchPlay.step(dt)
       footballPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER, t: topRef.current + LIMIT_BORDER, b: G, boxes: worldBoxes })
       fretboardPlay!.step(dt)
+      lessonPlay!.step(dt)
       tractorPlay.step(dt, { l: LIMIT_BORDER, r: worldW - LIMIT_BORDER })
       playgroundPlay.step(dt)
       const sequencerPresses = new Set<string>()
@@ -2308,6 +2325,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       tractorPlay.player("p1", engine, input, grabLabel(controls, devs))
       playgroundPlay.player("p1", engine, input, grabLabel(controls, devs))
       fretboardPlay!.player(engine, input, grabLabel(controls, devs))
+      lessonPlay!.player("p1", engine, input, grabLabel(controls, devs), meleeLabel(controls, devs))
       minePlay.activator("p1", engine, input, grabLabel(controls, devs))
       minePlay.player("p1", engine, input)
       // (near an NPC with something to say, Usar is its talk's)
@@ -2493,6 +2511,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         tractorPlay.player(id, eng, xin, grabLabel(controls, devs))
         playgroundPlay.player(id, eng, xin, grabLabel(controls, devs))
         fretboardPlay!.player(eng, xin, grabLabel(controls, devs))
+        lessonPlay!.player(id, eng, xin, grabLabel(controls, devs), meleeLabel(controls, devs))
         minePlay.activator(id, eng, xin, grabLabel(controls, devs))
         minePlay.player(id, eng, xin)
         if (!xTalking) npcs?.player(id, eng, xin, grabLabel(controls, devs), !!combat.seated || !!chessPlay.seat(id) || !!tractorPlay.seat(id) || !!playgroundPlay.seat(id))
@@ -2863,7 +2882,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
 
       // ---------- sound ----------
       setWeaponVolume(mixGain("weapons"))
-      combat.sounds.splice(0).forEach(e => playWeaponSound(e.kind, e.item))
+      combat.sounds.splice(0).forEach(e => { if (e.kind === "sticks") playStickTap(); else playWeaponSound(e.kind, e.item) })
       // the live Golpe desenhado's air (and a blade of light's hum) while the drag is held
       { const ls = combat.liveSweep; setLiveSweep(ls ? ls.level : null, !!ls?.glow, ls?.gain) }
       // Recarregar with an instrument in the wing: its arpeggiator's next option, saved like a click on its glyph
@@ -2969,10 +2988,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
         drawOperas(ctx, operaPlay.operas.values(), camX, view, glowFrom, now / 1000)
-        drawFactories(ctx, factoryPlay.factories.values(), camX, view, factoryPlay.shots, now / 1000)
+        const begun = drawFactories(ctx, factoryPlay.factories.values(), camX, view, factoryPlay.shots, now / 1000, direct)
+        if (seePrimary && growNotes.notes.length) begun?.paint()
         if (seePrimary) drawGrowNotes(ctx, growNotes.notes, camX, view, combat.music.beat, now / 1000)
         direct.raise = over => { over.setTransform(dpr, 0, 0, dpr, 0, 0); over.save(); projectPane(over, camera, main, pane); over.save(); over.translate(jx, camY + jy) }
-        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct, showsFoe)
+        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct, showsFoe, begun)
         if (after !== ctx) { ctx.restore(); ctx.restore(); ctx = after }
         drawFactoryRooms(ctx, factoryPlay.factories.values(), camX, view)
         for (const ghost of ghosts?.armed() ?? []) {
@@ -3477,6 +3497,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       setTractors([])
       setFootball([], [])
       fretboardPlay?.stop()
+      lessonPlay?.stop()
       setMatchBoxes({ manager: null, buttons: [], signs: [], nests: [] })
       dropScaleStage(combat.music)
       templeDraw.gongs.clear()
@@ -3504,6 +3525,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       window.removeEventListener("pointerdown", onCloseDown, true)
       window.removeEventListener("pointerdown", onCageDown, true)
       window.removeEventListener("pointerdown", onFretDown, true)
+      window.removeEventListener("pointermove", onLessonMove)
+      window.removeEventListener("pointerup", onLessonUp, true)
+      window.removeEventListener("pointercancel", onLessonUp, true)
       window.removeEventListener("pointerdown", onDown, true)
       window.removeEventListener("pointerdown", onTouchDown, true)
       window.removeEventListener("pointerdown", onFingerDown, true)

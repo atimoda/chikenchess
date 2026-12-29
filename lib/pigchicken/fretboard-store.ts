@@ -5,7 +5,7 @@
 // about once a second (the game server's "share" message, lib/pigchicken/net-world-sync.ts, key `gt`), with the notes
 // that sounded since. The other browsers tell the owner what their players play; a note of theirs sounds there at once.
 import {
-  FRETBOARD_PHASES, FRETBOARD_SIZE, boardOf, canPlay, newFretboard, pressButton, pressNote, replayAt, replayOf, showAt, stepFretboard,
+  FRETBOARD_PHASES, FRETBOARD_SIZE, boardOf, canPlay, degreeNow, glintAgain, newFretboard, pressButton, pressNote, replayAt, replayOf, showAt, stepFretboard,
   type FretboardEvent, type FretboardParams, type FretboardState,
 } from './fretboard'
 
@@ -61,6 +61,7 @@ export function playFretboard(id: string, i: number) {
   const b = boards.find(o => o.id === id)
   if (!b || !canPlay(b.state) || !boardOf(b.params).notes[i]) return
   if (role !== 'follower') { tell(b, pressNote(b.state, b.params, i)); return }
+  if (b.state.phase === 'play' && boardOf(b.params).notes[i].degree === degreeNow(b.state)) glintAgain(b.state, b.params)
   b.state.rang.set(i, 0); news.push({ at: b, event: { kind: 'note', i, vel: 0.9 } })
   played.push([id, i]); sounded.push(`${id}:${i}`)
   if (sounded.length > 32) sounded.shift()
@@ -141,6 +142,7 @@ export function receiveFretboardNet(raw: unknown, fromOwner: boolean) {
     if (next !== 'idle' && next !== 'show') s.shown = notes.length
     if (misses > s.misses) s.missT = 0
     if ((fresh && next === 'play') || misses > s.misses) s.hintT = 0
+    else if (next === 'play' && lit.length > s.lit.size) glintAgain(s, b.params)
     s.round = round; s.start = start; s.misses = misses; s.order = order.slice()
     s.lit = new Set(lit)
     if (fresh && next === 'clear') s.replayed = t < 1 ? 0 : replayOf(s, b.params).filter((_, k) => replayAt(b.params, k) <= t).length

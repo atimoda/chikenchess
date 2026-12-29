@@ -22,7 +22,7 @@ export function FretboardFields({ fretboard, onChange, onEnd, onTest }: {
   const range = (key: keyof typeof FRETBOARD_LIMITS, label: string, hint?: string, o: { step?: number; max?: number; value?: number; display?: string } = {}) =>
     <PatioRange label={label} hint={hint} min={FRETBOARD_LIMITS[key][0]} max={o.max ?? FRETBOARD_LIMITS[key][1]} step={o.step} value={o.value ?? fretboard[key]} display={o.display} changed={fretboard[key] !== standard[key]}
       onEnd={onEnd} onReset={() => set({ [key]: standard[key] }, key)} onChange={v => set({ [key]: v }, key)} />
-  const check = (key: "intro" | "glint" | "replay", label: string, hint?: string) => <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={hint}>
+  const check = (key: "intro" | "glint" | "glintHit" | "replay", label: string, hint?: string) => <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={hint}>
     <span>{label}</span>
     <input type="checkbox" checked={fretboard[key]} onChange={e => set({ [key]: e.target.checked }, key)} className="h-5 w-5 accent-[var(--primary)]" />
   </label>
@@ -44,6 +44,7 @@ export function FretboardFields({ fretboard, onChange, onEnd, onTest }: {
       {check("intro", t("Apresentar as notas antes"), t("Quando alguém chega, as notas aparecem tocadas uma a uma, um bloco por vez."))}
       {fretboard.intro && range("introGap", t("Tempo entre as notas"), undefined, { step: 0.01, display: seconds(fretboard.introGap) })}
       {check("glint", t("Brilho nas notas a achar"), t("Desligado, é preciso achar as notas só de ouvido ou de cor."))}
+      {fretboard.glint && check("glintHit", t("Brilho a cada acerto"), t("Cada nota certa faz o brilho correr de novo nas que ainda faltam."))}
       {range("again", t("Repetir a nota a cada"), t("Tempo sem ninguém tocar até a nota da rodada soar de novo."), { display: fretboard.again ? seconds(fretboard.again) : t("Nunca") })}
     </>)}
     <WinEventFields title={t("Ao completar uma rodada")} name="clear" value={fretboard.clear} onEnd={onEnd} onTest={onTest && (() => onTest(fretboard.clear))} onChange={(clear, step) => set({ clear }, step)}>

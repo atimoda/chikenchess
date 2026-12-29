@@ -353,3 +353,37 @@ test('a zombie answers a note played out of tune (a low level of the keys) with 
   assert.ok(played.some(n => Number.isFinite(n) && n % 1), 'the notes are out of tune')
   assert.ok(sung.length > 0 && sung.every(Number.isInteger), String(sung))
 })
+
+test('every press sounds, at any level of the instrument: fast clicks never lock it', () => {
+  const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }, at = { x: 20, y: -40 }
+  for (const id of ['handsynth', 'trumpet', 'ebass']) for (const level of [0, 5]) {
+    const c = createCombat()
+    let played = 0
+    const held = () => { played++; return { stop() {}, setPitch() {}, setVolume() {}, setPatch() {} } }
+    c.setMusicOut({ note: held, hold: held, drum() {} })
+    c.setInstrumentDex('p1', [level, level, level, level]); c.give(id)
+    for (let i = 0; i < 30; i++) {
+      const before = played
+      for (let f = 0; f < 9; f++) c.step(1 / 60, body, at, at, 0, { fire: f < 4, firePressed: f === 0, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: at })
+      assert.ok(played > before, `${id}, level ${level}, press ${i + 1}`)
+    }
+  }
+})
+
+test('Níveis de habilidade: a number changed in the editor counts at the next notes', () => {
+  const P = loadTs('lib/pigchicken/skill-params.ts')
+  const body = { x: 0, y: 0, face: 1, scale: 1, grounded: true, state: 'idle', vx: 0 }, at = { x: 20, y: -40 }
+  const c = createCombat()
+  let notes = []
+  const note = (_, midi) => { notes.push(midi); return { stop() {}, setPitch() {}, setVolume() {}, setPatch() {} } }
+  c.setMusicOut({ note, hold: note, drum() {} })
+  c.setInstrumentDex('p1', [3, 3, 3, 3]); c.give('handsynth')
+  const clicks = () => { notes = []; for (let f = 0; f < 60; f++) c.step(1 / 60, body, at, at, 0, { fire: f % 10 < 4, firePressed: f % 10 === 0, melee: false, throwHeld: false, throwReleased: false, reload: false, pick: 0, slot: 0 }, [], 1000, () => {}, { peckOrigin: at }); return notes }
+  const inTune = clicks()
+  assert.ok(inTune.length && inTune.every(Number.isInteger))
+  const next = structuredClone(P.skillParams()); next.instruments['3'].detune = 2
+  P.setSkillParams(next)
+  assert.ok(clicks().some(n => n % 1), 'Avançado is out of tune now')
+  P.setSkillParams(P.DEFAULT_SKILLS)
+  assert.ok(clicks().every(Number.isInteger))
+})

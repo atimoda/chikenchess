@@ -95,6 +95,14 @@ test('the Personagem versions: listed and read only by the admin', async () => {
   assert.deepEqual(one.config, cfg)
 })
 
+test('the Níveis de habilidade are a part too, beside the ones before it', async () => {
+  const skills = { instruments: { 0: { rate: 0.5 } } }
+  assert.equal((await save(admin, 'skills', skills, 0)).revision, 1)
+  assert.deepEqual((await read(null, null)).skills.value, skills)
+  assert.equal((await save(admin, 'bots', { levels: {} }, 0)).revision, 1)
+  await assert.rejects(save(ana, 'skills', skills, 1), /ADMIN_REQUIRED/)
+})
+
 test('the global States & Events rules are a part too', async () => {
   assert.equal((await save(admin, 'reactions', { minimumPieces: 5, rules: [] }, 0)).revision, 1)
   assert.deepEqual((await read(null, null)).reactions.value, { minimumPieces: 5, rules: [] })

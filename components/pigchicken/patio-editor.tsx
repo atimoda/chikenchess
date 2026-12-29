@@ -15,6 +15,8 @@ import { ArrowDownToLine, Backpack, Copy, Ghost, Layers, Lock, LockOpen, Music, 
 import { FloatingPanel, PanelInline } from "@/components/ui/floating-panel"
 import { stageY } from "@/lib/stage-size"
 import { PortalTargetFields } from "./portal-target-fields"
+import { PortalLookFields, PortalOutline } from "./portal-look-fields"
+import { portalLook, portalRise } from "@/lib/pigchicken/portal-look"
 import { isFreeBlock, isSpawnPortal, rebalanceSpawnPortals, setSpawnChance, spawnChances, spawnPortalsOf } from "@/lib/pigchicken/spawn-portals"
 import { cn } from "@/lib/utils"
 import {
@@ -67,6 +69,11 @@ import { OperaArt } from "./opera-art"
 import { FactoryArt } from "./factory-art"
 import { FretboardThumb } from "./fretboard-art"
 import { FretboardFields } from "./fretboard-fields"
+import { LessonThumb } from "./lesson-art"
+import { LessonFields } from "./lesson-fields"
+import { lessonFireworks } from "./lesson-play"
+import { LESSONS, defaultLesson, lessonSize } from "@/lib/pigchicken/lessons"
+import { LESSON_IDS } from "@/lib/pigchicken/lessons/types"
 import { defaultFretboard } from "@/lib/pigchicken/fretboard"
 import { fireWinFireworks } from "@/lib/pigchicken/win-event"
 import { fretboardFireworks } from "./fretboard-play"
@@ -374,7 +381,7 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
     setDraft(next)
   }
   const edit = (el: LayoutElement) => {
-    if (el.locked || !(el.kind === 'entry' ? spawnPortalsOf(layoutRef.current.elements).length > 1 || !!layoutRef.current.settings?.mineGrid?.on : ELEMENT_DEFS[el.kind].editable)) return
+    if (el.locked || !ELEMENT_DEFS[el.kind].editable) return
     setDraft(null)
     select(el.id)
     setPanel('edit')
@@ -727,7 +734,6 @@ export function PatioEditor({ layout, screens, onChange, onClose, onSpawnEnemy, 
               canRotate={unlocked.some(el => ELEMENT_DEFS[el.kind].rotatable)}
               canDuplicate={unlocked.some(el => el.kind !== "entry")}
               pair={selection.length === 1 && !!portalPartner(sel, layout.elements)}
-              editable={sel.kind === "entry" ? spawnPortals.length > 1 || gridOn : undefined}
             /></DepthLayer>
           )}
         </div>
@@ -767,6 +773,8 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
   through: (el: LayoutElement, x: number, y: number) => LayoutElement; peek: (el: LayoutElement, e: React.PointerEvent | null) => void
 }) {
   const d = ELEMENT_DEFS[el.kind]
+  // (an egg stands taller than the box it is placed by)
+  const rise = el.kind === "portal" || isSpawnPortal(el) ? portalRise(portalLook(el.params.portalLook).shape, el.w) : 0
   return (
     <div
       data-chicken-ignore
@@ -776,7 +784,7 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
       data-link={link}
       aria-label={elementLabel(el)}
       className="pointer-events-auto absolute touch-none"
-      style={{ left: el.x, top: el.y, width: el.w, height: el.h, transform: el.rot ? `rotate(${el.rot}deg)` : undefined }}
+      style={{ left: el.x, top: el.y - rise, width: el.w, height: el.h + rise, transform: el.rot ? `rotate(${el.rot}deg)` : undefined }}
       onPointerDown={begin("move", el)}
       onPointerMove={e => { onMove(e); if (el.locked) peek(el, e) }}
       onPointerLeave={() => peek(el, null)}
@@ -813,21 +821,20 @@ const HitBox = memo(function HitBox({ el, selected, link, begin, onMove, onUp, e
 const TOOL = "inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/15 bg-[#101713]/95 text-[#dfe8df] transition-colors hover:border-primary hover:text-white disabled:opacity-40"
 
 // the selected element's bar, over its top-right corner
-function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onRotateKey, currentAngle, onMove, onUp, onDuplicate, onDelete, deleteBlocked, pair, editable, count, locked, gravity, canGravity, canRotate, canDuplicate }: {
+function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onRotateKey, currentAngle, onMove, onUp, onDuplicate, onDelete, deleteBlocked, pair, count, locked, gravity, canGravity, canRotate, canDuplicate }: {
   el: LayoutElement; panel: string; setPanel: (p: "" | "layers" | "edit" | "delete") => void
   onLock: () => void; onGravity: () => void; onRotate: (e: React.PointerEvent) => void; onMove: (e: React.PointerEvent) => void; onUp: (e: React.PointerEvent) => void
   onDuplicate: () => void; onDelete: () => void
   deleteBlocked: boolean; pair: boolean
   count: number; locked: boolean; gravity: boolean; canGravity: boolean; canRotate: boolean; canDuplicate: boolean
   onRotateKey: () => void; currentAngle?: number
-  // the entry portal has something to edit only while the Pátio has Portais de nascimento (its chance)
-  editable?: boolean
 }) {
   const tr = useT()
   const d = ELEMENT_DEFS[el.kind]
   const b = elementBounds(el)
   // Leave room outside the corners for the turn handles, including on a tilted element.
-  const top = Math.max(b.y - (d.rotatable ? 80 : 46), -2990)
+  const rise = el.kind === "portal" || isSpawnPortal(el) ? portalRise(portalLook(el.params.portalLook).shape, el.w) : 0
+  const top = Math.max(b.y - rise - (d.rotatable ? 80 : 46), -2990)
   return (
     <div data-chicken-ignore className="pointer-events-auto absolute z-[2] flex items-center gap-1 font-mono text-[11px]" style={{ left: b.x + b.w, top, transform: "translateX(-100%)" }} onPointerDown={e => e.stopPropagation()}>
       {count === 1 && <span className="mr-1 whitespace-nowrap rounded bg-black/70 px-1.5 py-0.5 text-white/80">{elementLabel(el)}</span>}
@@ -850,7 +857,7 @@ function Toolbar({ el, panel, setPanel, onLock, onGravity, onRotate, onRotateKey
               <Layers className="h-4 w-4" />
             </button>
           )}
-          {count === 1 && (editable ?? d.editable) && (
+          {count === 1 && d.editable && (
             <button type="button" className={cn(TOOL, panel === "edit" && "border-primary text-white")} title={tr("Editar parâmetros")} aria-label={tr("Editar")} aria-pressed={panel === "edit"} onClick={() => setPanel(panel === "edit" ? "" : "edit")}>
               <Pencil className="h-4 w-4" />
             </button>
@@ -1052,6 +1059,7 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
             onChange={v => set({ maxHp: v }, `hp:${el.id}`)} />
         </>
       )}
+      {(el.kind === "portal" || isSpawnPortal(el)) && <PortalLookFields value={el.params.portalLook} id={el.id} onChange={(look, step) => set({ portalLook: look }, step)} />}
       {spawn && <PatioRange label={tr("Chance de nascer aqui")} min={0} max={100} value={spawn.chance} display={`${spawn.chance}%`}
         hint={tr("A soma das chances de todos os portais de nascimento é sempre 100%: mexer nesta redistribui a diferença entre os outros.")} onChange={spawn.onChance} />}
       {freeBlock && <label className="flex h-10 items-center justify-between gap-3 rounded-md bg-[#22302a] px-3" title={freeBlock.last ? tr("Pelo menos um portal precisa ter o bloco liberado.") : tr("O bloco onde este portal está nunca tem bomba, começa aberto e não fecha de novo: quem nasce aqui começa do lado aberto.")}>
@@ -1243,6 +1251,11 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
       )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
       {el.kind === "dome" && <DomeFields key={el.id} id={el.id} dome={el.params.dome ?? defaultDome()} onEnd={endSlider} onChange={(dome, step) => set({ dome }, step && `dome:${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "lesson" && <LessonFields lesson={el.params.lesson ?? defaultLesson()} onEnd={endSlider} onTest={event => fireWinFireworks(event, lessonFireworks(el))} onChange={(lesson, step) => {
+        // (another game: its own size, on the same floor and round the same middle)
+        const { w, h } = lessonSize(lesson)
+        onChange({ ...el, x: el.x + (el.w - w) / 2, y: el.y + el.h - h, w, h, params: { ...el.params, lesson } }, `${step}:${editSession}:${sliderGesture.current}`)
+      }} />}
       {el.kind === "fretboard" && <FretboardFields fretboard={el.params.fretboard ?? defaultFretboard()} onEnd={endSlider} onTest={event => fireWinFireworks(event, fretboardFireworks(el))} onChange={(fretboard, step) => set({ fretboard }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "factory" && <FactoryFields factory={el.params.factory ?? defaultFactory()} onEnd={endSlider} onChange={(factory, step) => set({ factory }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "opera" && <OperaFields opera={el.params.opera ?? defaultOpera()} onEnd={endSlider} onChange={(opera, step) => set({ opera }, `${step}:${editSession}:${sliderGesture.current}`)} />}
@@ -1788,6 +1801,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     { key: "chalkboard", kind: "chalkboard", label: ELEMENT_DEFS.chalkboard.label },
     { key: "text", kind: "chalkboard", label: msg("Texto"), params: { chalkboard: defaultChalkboard(false) } },
   ] },
+  { group: msg("Jogos musicais"), items: LESSON_IDS.map(id => ({ key: `lesson-${id}`, kind: "lesson" as ElementKind, label: LESSONS[id].label, params: { lesson: defaultLesson(id) }, size: LESSONS[id].size })) },
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
   { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
   { group: msg("Personagens"), items: [{ key: "npc", kind: "npc", label: ELEMENT_DEFS.npc.label }] },
@@ -1846,6 +1860,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
   if (entry.kind === "factory") return <span className="relative block h-5 w-14"><FactoryArt /></span>
   if (entry.kind === "fretboard") return <FretboardThumb />
+  if (entry.kind === "lesson") return <LessonThumb game={entry.params?.lesson?.game ?? "clave"} />
   if (entry.kind === "opera") return <span className="relative block h-5 w-14"><OperaArt /></span>
   if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
   if (entry.kind === "windvane") return <span className="relative block h-11 w-7"><WindVaneArt vane={entry.params?.windvane ?? defaultWindVane()} w={28} h={44} /></span>
@@ -1865,7 +1880,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "grandpiano") return <GrandPianoThumb />
   if (entry.kind === "clavemusicum") return <ClavemusicumThumb />
   if (entry.kind === "chest") return <ChestThumb rarity={entry.params?.chest?.rarity ?? "simple"} />
-  if (entry.kind === "spawn") return <span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#7cc4ff] bg-blue-950/60 shadow-[0_0_6px_#408cff]"><span className="h-2 w-2 rounded-full bg-[#ffd166]" /></span>
+  if (entry.kind === "spawn") return <span aria-hidden="true" className="relative mt-2 grid h-7 w-7 place-items-center"><PortalOutline look={entry.params?.portalLook} className="border-2 shadow-[0_0_6px_#408cff]" /><span className="relative h-2 w-2 rounded-full bg-[#ffd166]" /></span>
   if (entry.kind === "chalkboard" && entry.params?.chalkboard?.frame === false) return <span aria-hidden="true" className="flex h-7 w-11 items-center justify-center font-bold text-[15px] tracking-tight text-[#f4f1e6]">Aa</span>
   if (entry.kind === "chalkboard") return <span aria-hidden="true" className="block h-7 w-11 rounded-[3px] border-[3px] border-[#7a4f27] bg-[#2f5b3f]" />
   if (entry.kind === "goldbird") return <GoldBirdThumb />
@@ -2118,7 +2133,7 @@ function Palette({ open, tab: tabState, onTab, zonesPopup, onZonesPopup, active,
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || el.kind === "court" || el.kind === "ball" || el.kind === "coop" || el.kind === "farmprop" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
-      if (el.kind === "dome" || el.kind === "opera" || el.kind === "factory" || el.kind === "fretboard") el.y = floorBelow(p.x, p.y) - el.h
+      if (el.kind === "dome" || el.kind === "opera" || el.kind === "factory" || el.kind === "fretboard" || el.kind === "lesson") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "windvane") el.y = floorBelow(p.x, p.y) - el.h + 2
       if (el.kind === "streetlamp") el.y = floorBelow(p.x, p.y) - el.h + 2

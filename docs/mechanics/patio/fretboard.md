@@ -14,7 +14,7 @@ Vale em todos os modos do Pátio (offline, tela dividida e online).
   - **Rodadas:** 1 a 7, ou até o número de graus da escala (padrão 7).
   - **Erros até quebrar:** 1 a 30, ou 0 para nunca quebrar (padrão 10). **Erros somam:** no jogo inteiro (padrão) ou em cada rodada; nesse caso as rachaduras fecham quando a rodada seguinte começa.
   - **Notas:** Tom (padrão Fá), Escala (as nove do Pátio, padrão Maior), Última casa com notas (5 a 13, padrão 13) e o que está Escrito nelas: Grau (padrão), Nome da nota ou Nada.
-  - **Ajuda:** Apresentar as notas antes (ligado), com o tempo entre elas (0,05 a 0,6 s, padrão 0,13); Brilho nas notas a achar (ligado); Repetir a nota a cada 1 a 30 s, ou 0 para nunca (padrão 7).
+  - **Ajuda:** Apresentar as notas antes (ligado), com o tempo entre elas (0,05 a 0,6 s, padrão 0,13); Brilho nas notas a achar (ligado) e, com ele, Brilho a cada acerto (ligado, 29/12, v2.42.1); Repetir a nota a cada 1 a 30 s, ou 0 para nunca (padrão 7).
   - **Ao completar uma rodada:** Tocar as notas em sequência (ligado), com o tempo entre elas (0,1 a 1 s, padrão 0,28), e um [evento](win-event.md) próprio (padrão: nenhum).
   - **Ao vencer:** o [evento](win-event.md) da vitória (padrão: fogos e uma Chave).
 - No Modo editor o jogo para e o braço mostra todas as notas.
@@ -24,7 +24,7 @@ Vale em todos os modos do Pátio (offline, tela dividida e online).
 1. **Espera:** sem ninguém perto, o braço fica sem notas.
 2. **Apresentação:** quando alguém chega, as notas aparecem tocadas uma a uma, um bloco por vez, da sexta corda à primeira, com uma pausa entre blocos.
 3. **Rodada:** uma nota toca e fica acesa. Um brilho corre duas vezes pela borda das outras notas do mesmo grau, em qualquer oitava. O jogador toca todas. Cada rodada é um grau diferente, em ordem sorteada.
-   - **Certa:** soa e fica acesa. Tocada de novo, soa de novo e continua acesa.
+   - **Certa:** soa e fica acesa, e o brilho corre de novo nas que ainda faltam. Se ele ainda estava correndo, continua do mesmo ponto. Tocada de novo, soa de novo e continua acesa.
    - **Errada:** soa, o braço treme e mais uma rachadura abre. O brilho volta a correr.
    - Sete segundos sem ninguém tocar: a nota da rodada soa de novo, com o brilho.
    - Com todas acesas, elas tocam uma a uma, da mais grave à mais aguda, cada uma com um anel que se abre. Depois apagam e começa a rodada seguinte. O aro da boca do violão acende um pedaço por rodada vencida.

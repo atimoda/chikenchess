@@ -4,7 +4,7 @@ import { useGamePageScrollLock } from "@/hooks/use-game-page-scroll-lock"
 
 /* global DynamicsCompressorNode */
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { cities, getCityEras, type CityData } from "@/lib/cities-data"
 import { getPlayerProfile, type PlayerProfile } from "@/lib/game-progression"
@@ -35,11 +35,12 @@ import type { ChickenEngine } from '@/lib/chicken/engine'
 import { ChickenControlsPanel } from './chicken/chicken-controls-panel'
 
 import { Button } from "@/components/ui/button"
-import { Plus, Minus, Maximize, Minimize, Gamepad2 } from "lucide-react"
+import { Plus, Minus, Maximize, Minimize, Gamepad2, Volume2, VolumeX } from "lucide-react"
 import { CreativeLabLink } from "@/components/creative-lab-link"
 import { useOnlineAvailability } from "@/hooks/use-online-availability"
 import { sampleUrl } from "@/lib/music/sample-format"
 import { useT } from "@/lib/i18n"
+import { isSilent, subscribeMix, toggleSilence } from "@/lib/pigchicken/mixer"
 import { registerPadGame } from "@/lib/ui-pad-nav"
 import { PAD_PRESS, PAD_STICK, type PadPressDetail, type PadStickDetail } from "@/components/pad-nav"
 
@@ -220,6 +221,11 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
 
   // --- AUDIO LOGIC ---
   const audioContextRef = useRef<AudioContext | null>(null)
+  // every sound of the globe's interface goes out through here, so the header's speaker silences them too
+  const outputRef = useRef<GainNode | null>(null)
+  const speakers = (ctx: AudioContext): AudioNode => outputRef.current ?? ctx.destination
+  const silent = useSyncExternalStore(subscribeMix, isSilent, () => false)
+  useEffect(() => { if (outputRef.current) outputRef.current.gain.value = silent ? 0 : 1 }, [silent])
   const pinKickCompressorRef = useRef<DynamicsCompressorNode | null>(null)
   const popupHatCompressorRef = useRef<DynamicsCompressorNode | null>(null)
   const heldPopupCloseHatRef = useRef<{ source: AudioBufferSourceNode; gain: GainNode } | null>(null)
@@ -233,13 +239,17 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
             if (!Ctx) return
             const ctx = new Ctx()
             audioContextRef.current = ctx
+            const output = ctx.createGain()
+            output.gain.value = isSilent() ? 0 : 1
+            output.connect(ctx.destination)
+            outputRef.current = output
             const compressor = ctx.createDynamicsCompressor()
             compressor.threshold.value = -12
             compressor.knee.value = 6
             compressor.ratio.value = 8
             compressor.attack.value = .002
             compressor.release.value = .12
-            compressor.connect(ctx.destination)
+            compressor.connect(speakers(ctx))
             pinKickCompressorRef.current = compressor
             const hatCompressor = ctx.createDynamicsCompressor()
             hatCompressor.threshold.value = -10
@@ -247,7 +257,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
             hatCompressor.ratio.value = 8
             hatCompressor.attack.value = .002
             hatCompressor.release.value = .09
-            hatCompressor.connect(ctx.destination)
+            hatCompressor.connect(speakers(ctx))
             popupHatCompressorRef.current = hatCompressor
             void Promise.all([
               '/samples/chicken-percussion-v1/kick-0.ogg',
@@ -282,6 +292,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
         popupOpenHatBuffersRef.current = []
         audioContextRef.current?.close()
         audioContextRef.current = null
+        outputRef.current = null
     }
   }, [])
 
@@ -332,7 +343,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
 
     osc.connect(gain)
     gain.connect(panner)
-    panner.connect(ctx.destination)
+    panner.connect(speakers(ctx))
 
     osc.start(t)
     lfo.start(t)
@@ -420,7 +431,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       osc3.connect(fifthGain)
       fifthGain.connect(filter)
       filter.connect(gain)
-      gain.connect(ctx.destination)
+      gain.connect(speakers(ctx))
 
       osc1.start(t)
       osc2.start(t)
@@ -449,7 +460,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
     osc1.connect(filter)
     osc2.connect(filter)
     filter.connect(gain)
-    gain.connect(ctx.destination)
+    gain.connect(speakers(ctx))
 
     osc1.start(t)
     osc2.start(t)
@@ -579,7 +590,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           const gain = ctx.createGain()
           gain.gain.setValueAtTime(0.57, t)
           source.connect(gain)
-          gain.connect(popupHatCompressorRef.current ?? ctx.destination)
+          gain.connect(popupHatCompressorRef.current ?? speakers(ctx))
           source.onended = () => {
               if (heldPopupCloseHatRef.current?.source === source) heldPopupCloseHatRef.current = null
           }
@@ -610,7 +621,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.exponentialRampToValueAtTime(.001, t + duration)
           osc.connect(filter)
           filter.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           osc.start(t)
           osc.stop(t + duration)
       } else if (type === "pin_kick_hover") {
@@ -623,7 +634,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
               source.playbackRate.setValueAtTime(0.96 + Math.random() * 0.08, t)
               gain.gain.setValueAtTime(0.82 * velocity, t)
               source.connect(gain)
-              gain.connect(pinKickCompressorRef.current ?? ctx.destination)
+              gain.connect(pinKickCompressorRef.current ?? speakers(ctx))
               source.start(t)
               return
           }
@@ -651,7 +662,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           transient.connect(transientGain)
           bodyGain.connect(output)
           transientGain.connect(output)
-          output.connect(pinKickCompressorRef.current ?? ctx.destination)
+          output.connect(pinKickCompressorRef.current ?? speakers(ctx))
           body.start(t)
           transient.start(t)
           body.stop(t + .25)
@@ -678,13 +689,13 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           echoGainB.gain.setValueAtTime(.075, t)
           osc.connect(filter)
           filter.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           gain.connect(delayA)
           gain.connect(delayB)
           delayA.connect(echoGainA)
           delayB.connect(echoGainB)
-          echoGainA.connect(ctx.destination)
-          echoGainB.connect(ctx.destination)
+          echoGainA.connect(speakers(ctx))
+          echoGainB.connect(speakers(ctx))
           osc.start(t)
           osc.stop(t + 0.11)
       } else if (type === "bd") {
@@ -695,7 +706,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.setValueAtTime(0.15 * .7, t)
           gain.gain.exponentialRampToValueAtTime(0.01 * .7, t + 0.1)
           osc.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           osc.start(t)
           osc.stop(t + 0.1)
       } else if (type === "bossdr220_lt") {
@@ -706,7 +717,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.setValueAtTime(0.6 * .3, t)
           gain.gain.exponentialRampToValueAtTime(0.01 * .3, t + 0.2)
           osc.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           osc.start(t)
           osc.stop(t + 0.2)
       } else if (type === "trainwhistle") {
@@ -722,7 +733,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.setValueAtTime(0, t)
           gain.gain.linearRampToValueAtTime(0.2, t + 0.1)
           gain.gain.linearRampToValueAtTime(0, t + 0.6)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           osc1.start(t)
           osc2.start(t)
           osc1.stop(t + 0.6)
@@ -743,7 +754,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           masterGain.gain.linearRampToValueAtTime(0.3, t + 0.02)
           masterGain.gain.exponentialRampToValueAtTime(0.01, t + 2.0)
           carrier.connect(masterGain)
-          masterGain.connect(ctx.destination)
+          masterGain.connect(speakers(ctx))
           carrier.start(t)
           modulator.start(t)
           carrier.stop(t + 2.0)
@@ -765,7 +776,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1)
           source.connect(filter)
           filter.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           source.start(t)
       } else if (type === "d110_sh_low") {
           const bufferSize = ctx.sampleRate * 0.1
@@ -784,7 +795,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.exponentialRampToValueAtTime(0.01, t + 0.1)
           source.connect(filter)
           filter.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           source.start(t)
       } else if (type === "kr55_hh") {
           const bufferSize = ctx.sampleRate * 0.1
@@ -801,7 +812,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.exponentialRampToValueAtTime(0.006, t + 0.05)
           noise.connect(filter)
           filter.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           noise.start(t)
       } else if (type === "kr55_hh_low") {
           const bufferSize = ctx.sampleRate * 0.1
@@ -818,7 +829,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.exponentialRampToValueAtTime(0.0042, t + 0.05)
           noise.connect(filter)
           filter.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           noise.start(t)
       } else if (type === "gm_reverse_cymbal") {
           const dur = 0.5
@@ -838,7 +849,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.linearRampToValueAtTime(0, t + dur)
           noise.connect(filter)
           filter.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           noise.start(t)
       } else if (type === "suction") {
           const dur = 1.5
@@ -861,7 +872,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.linearRampToValueAtTime(0, t + dur)
           noise.connect(filter)
           filter.connect(gain)
-          gain.connect(ctx.destination)
+          gain.connect(speakers(ctx))
           noise.start(t)
       } else if (type === "alesissr16_ch" || type === "alesissr16_ch_soft") {
           // The soft variant marks odd era buttons in a city popup.
@@ -881,7 +892,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           gain.gain.exponentialRampToValueAtTime(.001, t + .065)
           noise.connect(filter)
           filter.connect(gain)
-          gain.connect(popupHatCompressorRef.current ?? ctx.destination)
+          gain.connect(popupHatCompressorRef.current ?? speakers(ctx))
           noise.start(t)
           noise.stop(t + duration)
       } else if (type === "alesissr16_oh" || type === "alesissr16_oh_era") {
@@ -896,7 +907,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
               const gain = ctx.createGain()
               gain.gain.setValueAtTime(0.95 * level, t)
               source.connect(gain)
-              gain.connect(popupHatCompressorRef.current ?? ctx.destination)
+              gain.connect(popupHatCompressorRef.current ?? speakers(ctx))
               source.start(t)
               if (era) {
                   const end = t + source.buffer.duration / source.playbackRate.value * .8
@@ -919,7 +930,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
               gain.gain.exponentialRampToValueAtTime(0.01, t + (era ? 0.24 : 0.3))
               noise.connect(filter)
               filter.connect(gain)
-              gain.connect(popupHatCompressorRef.current ?? ctx.destination)
+              gain.connect(popupHatCompressorRef.current ?? speakers(ctx))
               noise.start(t)
           }
       } else {
@@ -943,7 +954,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
           } else {
              noise.connect(noiseGain)
           }
-          noiseGain.connect(ctx.destination)
+          noiseGain.connect(speakers(ctx))
           noise.start(t)
       }
   }
@@ -1254,7 +1265,7 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
       {logoPhase === 'header' && <CampaignCityList leaving={!!enteringCityId} cities={cities} conqueredCities={playerProfile?.conqueredCityIds || []} openCityIds={Object.keys(openPopups).filter(id => !openPopups[id].isClosing).map(id => openPopups[id].selectedCityId ?? id)} focusedCityId={focusedCityId} pinHoveredCityId={pinHoveredCityId} onFocus={setFocusedCityId} onOpen={city => { if (!openPopups[city.id] || openPopups[city.id].isClosing) zoomRef.current?.centerCity(city); handleCityClick(city, undefined, true) }} />}
 
       <header
-        className="absolute top-0 left-0 w-full z-60 flex flex-col md:flex-row items-center md:justify-between px-8 py-6 pointer-events-none gap-2"
+        className="absolute top-0 left-0 w-full z-60 flex flex-col md:flex-row items-center md:justify-between px-8 py-6 pointer-events-none select-none gap-2"
         style={{ height: isIntro ? "100vh" : "auto", position: 'relative' }}
       >
         <div className="hidden md:block w-[280px] h-10" />
@@ -1359,6 +1370,16 @@ export function WorldMap({ onCitySelect, onOnlineMatch, inviteCode }: WorldMapPr
               <RealisticGlobeIcon className={cn("absolute inset-0 size-full transition-opacity duration-[2000ms] ease-in-out", realisticGlobe ? "opacity-100 group-hover:opacity-0" : "opacity-0 group-hover:opacity-100")} />
               <NeonGlobeIcon className={cn("absolute inset-0 size-full transition-opacity duration-[2000ms] ease-in-out", realisticGlobe ? "opacity-0 group-hover:opacity-100" : "opacity-100 group-hover:opacity-0")} />
             </span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={silent ? t("Unmute") : t("Mute")}
+            title={silent ? t("Unmute") : t("Mute")}
+            onClick={toggleSilence}
+            className="group cursor-pointer border-white/10 bg-black/50 text-muted-foreground backdrop-blur-md transition-all hover:border-primary hover:bg-black/80 dark:hover:bg-black/80 hover:text-white hover:shadow-[0_0_10px_var(--primary)]"
+          >
+            {silent ? <VolumeX className="w-4 h-4 transition-transform duration-200 group-hover:scale-125" /> : <Volume2 className="w-4 h-4 transition-transform duration-200 group-hover:scale-125" />}
           </Button>
           <Button 
             variant="ghost" 

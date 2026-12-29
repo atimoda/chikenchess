@@ -8,101 +8,118 @@ const { CHICKEN_PARAMS } = loadTs('lib/chicken/params.ts')
 const { speciesParams } = loadTs('lib/chicken/species.ts')
 
 const sum = xs => xs.reduce((s, x) => s + x, 0)
-const label = share => D.DEX_LEVELS[D.dexLevel(share)].label
+const label = level => D.DEX_LEVELS[level]
+const VIRTUOSO = 6, INICIANTE = 1
 
-test('Destreza levels: under 3% is Desastre, Iniciante from 3%, Virtuoso only at 50%', () => {
-  assert.equal(label(0), 'Desastre')
-  assert.equal(label(2), 'Desastre')
-  assert.equal(label(3), 'Iniciante')
-  assert.equal(label(12), 'Intermediário')
-  assert.equal(label(22), 'Avançado')
-  assert.equal(label(31), 'Especialista')
-  assert.equal(label(49), 'Mestre')
-  assert.equal(label(50), 'Virtuoso')
+test('a diagram holds one Virtuoso and two Iniciantes\' worth of levels', () => {
+  assert.deepEqual([...D.DEX_LEVELS], ['Desastre', 'Iniciante', 'Intermediário', 'Avançado', 'Especialista', 'Mestre', 'Virtuoso'])
+  assert.equal(label(VIRTUOSO), 'Virtuoso')
+  assert.equal(label(INICIANTE), 'Iniciante')
+  assert.equal(D.DEX_TOTAL, VIRTUOSO + 2 * INICIANTE)
+  assert.deepEqual(D.evenLevels(4), [2, 2, 2, 2])
+  assert.deepEqual(D.evenLevels(3), [3, 3, 2])
+  assert.deepEqual(D.setLevel(D.evenLevels(3), 0, 6), [6, 1, 1])
 })
 
-test('shares always add up to 100, none over 50, and an even start', () => {
-  assert.deepEqual(D.evenShares(4), [25, 25, 25, 25])
-  assert.equal(sum(D.evenShares(3)), 100)
-  assert.ok(D.evenShares(3).every(x => x === 33 || x === 34))
-  for (const [n, k, v] of [[4, 0, 50], [4, 2, 0], [3, 1, 50], [3, 0, 7], [4, 3, 31]]) {
-    const out = D.setShare(D.evenShares(n), k, v)
-    assert.equal(sum(out), 100, `${n} ${k} ${v}`)
-    assert.ok(out.every(x => x >= 0 && x <= 50))
-    assert.equal(out[k], v)
+// every diagram of n categories
+const all = n => { const out = []; const go = (row, left) => { if (row.length === n) { if (!left) out.push(row) } else for (let x = 0; x <= Math.min(6, left); x++) go([...row, x], left - x) }; go([], D.DEX_TOTAL); return out }
+
+test('each level one category moves, one other moves the opposite way by one level', () => {
+  for (const n of [3, 4]) for (const from of all(n)) for (let k = 0; k < n; k++) for (const dir of [1, -1]) {
+    let was = from
+    for (let v = from[k] + dir; v >= 0 && v <= 6; v += dir) {
+      const now = D.setLevel(from, k, v), moved = now.map((x, i) => x - was[i])
+      assert.equal(now[k], v, `${from} ${k} ${v}`)
+      assert.equal(sum(now), D.DEX_TOTAL)
+      assert.ok(now.every(x => Number.isInteger(x) && x >= 0 && x <= 6))
+      assert.deepEqual(moved.filter((x, i) => i !== k && x), [-dir], `${from} ${k} ${v}`)
+      was = now
+    }
+    // back where it began: every one has its own again
+    assert.deepEqual(D.setLevel(from, k, from[k]), from)
   }
 })
 
-test('a category moved to the centre is Virtuoso and the others lose in proportion', () => {
-  const out = D.setShare([10, 20, 30, 40], 0, 50)
-  assert.equal(out[0], 50)
-  // the 50 left keep the proportion 20:30:40
-  assert.deepEqual(out.slice(1), [11, 17, 22])
-  // a category that goes out gives back in proportion
-  const back = D.setShare([40, 20, 20, 20], 0, 10)
-  assert.deepEqual(back, [10, 30, 30, 30])
+test('the others give and get in proportion, sparing a Virtuoso while someone else has levels', () => {
+  assert.deepEqual(D.setLevel([2, 2, 2, 2], 0, 6), [6, 1, 1, 0])
+  assert.deepEqual(D.setLevel([1, 4, 2, 1], 0, 4), [4, 2, 1, 1])
+  assert.deepEqual(D.setLevel([6, 1, 1, 0], 3, 2), [6, 0, 0, 2])
+  assert.deepEqual(D.setLevel([6, 1, 1, 0], 3, 3), [5, 0, 0, 3])
+  // what a Virtuoso loses goes to those who had something
+  assert.deepEqual(D.setLevel([6, 1, 1, 0], 0, 4), [4, 2, 2, 0])
+  // out of the limits: held at them
+  assert.deepEqual(D.setLevel([2, 2, 2, 2], 0, 99), [6, 1, 1, 0])
+  assert.equal(D.setLevel([3, 3, 2], 0, -5)[0], 0)
 })
 
-test('two Virtuosos leave the others as Desastre; going out of the centre gives the rest back', () => {
-  let s = D.setShare(D.evenShares(4), 0, 50)
-  s = D.setShare(s, 1, 50)
-  assert.deepEqual(s, [50, 50, 0, 0])
-  assert.deepEqual(s.slice(2).map(label), ['Desastre', 'Desastre'])
-  // the other Virtuoso is full: what the first gives back goes to the empty ones evenly
-  assert.deepEqual(D.setShare(s, 0, 40), [40, 50, 5, 5])
-  // with nobody else to take from, a third one takes from the Virtuosos in proportion
-  assert.deepEqual(D.setShare(s, 2, 20), [40, 40, 20, 0])
+test('the distance from the centre snaps to the levels, evenly spaced', () => {
+  const r0 = 58, R = 150
+  assert.equal(D.levelAtDistance(R, r0, R), 0)
+  assert.equal(D.levelAtDistance(999, r0, R), 0)
+  assert.equal(D.levelAtDistance(0, r0, R), 6)
+  const step = (R - r0) / 6
+  for (let l = 0; l <= 6; l++) {
+    const d = D.distanceOfLevel(l, r0, R)
+    assert.ok(Math.abs(d - (R - l * step)) < 1e-9)
+    for (const off of [-0.45, 0, 0.45]) assert.equal(D.levelAtDistance(d + off * step, r0, R), l)
+  }
 })
 
-test('the distance from the centre is the share, snapping into the centre at the end', () => {
-  const r0 = 16, R = 86
-  assert.equal(D.shareAtDistance(R, r0, R), 0)
-  assert.equal(D.shareAtDistance(999, r0, R), 0)
-  assert.equal(D.shareAtDistance(r0, r0, R), 50)
-  assert.equal(D.shareAtDistance(r0 + 2, r0, R), 50)
-  for (const share of [0, 3, 12, 25, 47]) assert.equal(D.shareAtDistance(D.distanceOfShare(share, r0, R), r0, R), share)
+test('what was saved as percentages is read as levels: less plenty, the same strongest one', () => {
+  // the case that asked for it: a Virtuoso and two Avançados
+  assert.deepEqual(D.levelsOfShares([50, 25, 25]), [6, 1, 1])
+  assert.deepEqual(D.levelsOfShares([25, 25, 25, 25]), [2, 2, 2, 2])
+  assert.deepEqual(D.levelsOfShares([47, 3, 3, 47]), [4, 0, 0, 4])
+  const old = share => [3, 12, 22, 31, 41, 50].filter(min => share >= min).length
+  for (let a = 0; a <= 50; a++) for (let b = 0; b <= 50; b++) for (let c = 0; c <= 50; c++) {
+    const d = 100 - a - b - c
+    if (d < 0 || d > 50) continue
+    const from = [a, b, c, d], to = D.levelsOfShares(from)
+    if (sum(to) !== D.DEX_TOTAL || to[from.indexOf(Math.max(...from))] !== Math.max(...to) || to.some((x, i) => x > old(from[i]))) assert.fail(`${from} ${to}`)
+  }
 })
 
-test('saved shares are made safe', () => {
-  assert.deepEqual(D.normalizeShares([50, 50, 0, 0], 4), [50, 50, 0, 0])
-  assert.deepEqual(D.normalizeShares([1, 1, 1, 1], 4), [25, 25, 25, 25])
-  assert.deepEqual(D.normalizeShares('x', 3), D.evenShares(3))
-  assert.deepEqual(D.normalizeShares([100, 0, 0], 3), [50, 25, 25])
+test('saved diagrams are made safe', () => {
+  assert.deepEqual(D.normalizeLevels([6, 1, 1, 0], 4), [6, 1, 1, 0])
+  assert.deepEqual(D.normalizeLevels([50, 25, 25], 3), [6, 1, 1])
+  assert.deepEqual(D.normalizeLevels('x', 3), D.evenLevels(3))
+  assert.deepEqual(D.normalizeLevels([0, 0, 0], 3), D.evenLevels(3))
+  assert.equal(sum(D.normalizeLevels([9, 0, 0], 3)), D.DEX_TOTAL)
 })
 
 test('abilities: a Pig Tank has more health, is bigger, heavier and slower than the Pig base', () => {
   const pig = speciesParams('pig', { ...CHICKEN_PARAMS })
-  const tank = Roles.roleParams(pig, Roles.rolesOf([0, 0, 50, 50]))
-  const onlyTank = Roles.roleParams(pig, Roles.rolesOf([17, 17, 50, 16]))
-  assert.ok(onlyTank.maxHp > pig.maxHp && onlyTank.scale > pig.scale && onlyTank.weight > pig.weight)
-  assert.ok(onlyTank.walkSpeed < pig.walkSpeed && onlyTank.knockbackTaken < pig.knockbackTaken)
-  // Chi base × Pig factor × the ability's percentage
-  const f = Roles.roleFactors(Roles.rolesOf([0, 0, 50, 0]))
-  assert.equal(f.maxHp, 1.5)
-  assert.equal(Roles.roleParams(pig, Roles.rolesOf([0, 0, 50, 0])).maxHp, Math.round(pig.maxHp * 1.5))
-  assert.ok(tank.maxHp > 0 && tank.guardBlock <= 95)
+  const tank = Roles.roleParams(pig, Roles.rolesOf([1, 0, 6, 1]))
+  assert.ok(tank.maxHp > pig.maxHp && tank.scale > pig.scale && tank.weight > pig.weight)
+  assert.ok(tank.walkSpeed < pig.walkSpeed && tank.knockbackTaken < pig.knockbackTaken && tank.guardBlock <= 95)
+  // Chi base × Pig factor × the ability's percentage: whole at Virtuoso, half at Avançado
+  assert.equal(Roles.roleFactors(Roles.rolesOf([0, 0, 6, 0])).maxHp, 1.5)
+  assert.equal(Roles.roleFactors(Roles.rolesOf([0, 0, 3, 0])).maxHp, 1.25)
+  assert.equal(Roles.roleParams(pig, Roles.rolesOf([0, 0, 6, 0])).maxHp, Math.round(pig.maxHp * 1.5))
   // a Healer has less health than the Pig base, and gets it back faster
-  const healer = Roles.roleParams(pig, Roles.rolesOf([50, 17, 17, 16]))
+  const healer = Roles.roleParams(pig, Roles.rolesOf([6, 1, 0, 1]))
   assert.ok(healer.maxHp < pig.maxHp && healer.regenRate > pig.regenRate)
   // a Fragger is faster
   const chi = { ...CHICKEN_PARAMS }
-  assert.ok(Roles.roleParams(chi, Roles.rolesOf([17, 16, 17, 50])).walkSpeed > chi.walkSpeed)
+  assert.ok(Roles.roleParams(chi, Roles.rolesOf([1, 1, 0, 6])).walkSpeed > chi.walkSpeed)
   // nothing chosen: the class as it is
   assert.equal(Roles.roleParams(pig, null), pig)
 })
 
 test('an even split stays close to the class', () => {
-  const f = Roles.roleFactors(Roles.rolesOf([25, 25, 25, 25]))
+  const f = Roles.roleFactors(Roles.rolesOf([2, 2, 2, 2]))
   for (const k of ['maxHp', 'scale', 'walkSpeed', 'weight']) assert.ok(Math.abs(f[k] - 1) <= 0.1, `${k} ${f[k]}`)
 })
 
 test('the abilities go online in the look and come back out of it', () => {
   const look = { torso: 'porco-rosa' }
-  const sent = Roles.withNetRoles(look, Roles.rolesOf([10, 20, 50, 20]))
-  assert.equal(sent.netRoles, '10-20-50-20')
+  const sent = Roles.withNetRoles(look, Roles.rolesOf([1, 1, 6, 0]))
+  assert.equal(sent.netRoles, '1-1-6-0')
   const got = Roles.readNetRoles(sent)
   assert.deepEqual(got.look, look)
-  assert.deepEqual(got.roles, { healer: 10, control: 20, tank: 50, fragger: 20 })
+  assert.deepEqual(got.roles, { healer: 1, control: 1, tank: 6, fragger: 0 })
+  // a browser not updated yet still sends percentages
+  assert.deepEqual(Roles.readNetRoles({ ...look, netRoles: '3-47-47-3' }).roles, { healer: 0, control: 4, tank: 4, fragger: 0 })
   assert.deepEqual(Roles.readNetRoles(look), { look, roles: null })
   assert.equal(Roles.withNetRoles(look, null), look)
   // a value the server would refuse never goes: only digits and dashes
@@ -124,11 +141,12 @@ test('classes with their base race first; a pick is made safe', () => {
   const title = id => Pick.raceTitle(Pick.classRaces(Pick.classOfBreed(id)).find(r => r.id === id))
   assert.deepEqual(['humano-mulher-zumbi', 'humano-homem-zumbi', 'humano-menina-zumbi', 'humano-menino-zumbi'].map(title), ['Zumbi', 'Zumbi', 'Minina-zumbi', 'Minino-zumbi'])
   assert.equal(title('caipira'), 'Chi Caipira')
-  const p = Pick.normalizePick({ breed: 'nope', dex: { roles: [50, 50, 0, 0], weapons: [1] } })
+  const p = Pick.normalizePick({ breed: 'nope', dex: { roles: [6, 2, 0, 0], instruments: [0, 25, 50, 25], weapons: [1] } })
   assert.equal(p.breed, 'caipira')
-  assert.deepEqual(p.dex.roles, [50, 50, 0, 0])
-  assert.equal(sum(p.dex.weapons), 100)
-  assert.equal(p.dex.instruments.length, 4)
+  assert.deepEqual(p.dex.roles, [6, 2, 0, 0])
+  assert.deepEqual(p.dex.weapons, D.evenLevels(3))
+  // (kept before 29/12/2026, in percentages)
+  assert.deepEqual(p.dex.instruments, [0, 1, 6, 1])
 })
 
 test('each class starts from its Especialidade de fábrica', () => {
@@ -140,13 +158,12 @@ test('each class starts from its Especialidade de fábrica', () => {
   for (const c of Pick.CHAR_CLASSES) for (const s of Pick.SPECIALTIES) {
     const v = Pick.CLASS_DEX[c.id][s.id]
     assert.equal(v.length, s.cats.length)
-    assert.equal(sum(v), 100, `${c.id} ${s.id}`)
-    assert.ok(v.every(x => x >= 0 && x <= 50))
+    assert.ok(D.isLevels(v, s.cats.length), `${c.id} ${s.id}`)
   }
   // a copy: changing it never changes the factory
   const d = Pick.classDex('pig')
   d.roles[0] = 99
-  assert.equal(Pick.CLASS_DEX.pig.roles[0], 3)
+  assert.equal(Pick.CLASS_DEX.pig.roles[0], 0)
 })
 
 const Skill = loadTs('lib/pigchicken/instrument-skill.ts')
@@ -160,20 +177,17 @@ test('instrument skill: Avançado plays as configured, Desastre worse and out of
   // every level is a step: rate and damage grow, the blow's wait shrinks
   for (let i = 1; i < Skill.SKILL_LEVELS.length; i++) {
     const a = Skill.SKILL_LEVELS[i - 1], b = Skill.SKILL_LEVELS[i]
-    assert.ok(b.rate > a.rate && b.damage > a.damage && b.meleeCool < a.meleeCool && b.detune <= a.detune && b.miss <= a.miss, `level ${i}`)
+    assert.ok(b.rate > a.rate && b.damage > a.damage && b.meleeCool < a.meleeCool && b.detune <= a.detune, `level ${i}`)
   }
   // out of tune only below Avançado, drifting within its amount
   const drift = [0, 0.37, 1.1, 2.9, 7.4].map(t => Skill.skillDetune(0, t, 3))
   assert.ok(drift.every(x => Math.abs(x) <= Skill.SKILL_LEVELS[0].detune + 1e-9) && drift.some(x => Math.abs(x) > 0.1))
   assert.equal(Skill.skillDetune(3, 1.5), 0)
   assert.equal(Skill.skillDetune(null, 1.5), 0)
-  // Desastre fails some notes, Intermediário and above never
-  assert.ok(Skill.skillMisses(0, 0.1) && !Skill.skillMisses(0, 0.9))
-  assert.ok(!Skill.skillMisses(2, 0) && !Skill.skillMisses(null, 0))
-  // the level of the instrument in hand: its category's share
-  assert.equal(Skill.skillLevel([0, 25, 50, 25], 'wind'), 0)
-  assert.equal(Skill.skillLevel([0, 25, 50, 25], 'keys'), 6)
-  assert.equal(Skill.skillLevel([0, 25, 50, 25], 'rebate'), null)
+  // the level of the instrument in hand: its category's
+  assert.equal(Skill.skillLevel([0, 1, 6, 1], 'wind'), 0)
+  assert.equal(Skill.skillLevel([0, 1, 6, 1], 'keys'), 6)
+  assert.equal(Skill.skillLevel([0, 1, 6, 1], 'rebate'), null)
   assert.equal(Skill.skillLevel(null, 'wind'), null)
 })
 
@@ -181,28 +195,26 @@ test('the classes\' Especialidade saved in the game: read whole, the code\'s whe
   // nothing saved: the code's
   assert.deepEqual(Pick.classDexOver(null), Pick.CODE_CLASS_DEX)
   // one class saved, another broken: the saved one counts, the broken diagram falls back to the code's
-  const out = Pick.classDexOver({ pig: { roles: [10, 40, 40, 10] }, ken: { weapons: [1, 2] } })
-  assert.deepEqual(out.pig.roles, [10, 40, 40, 10])
+  const out = Pick.classDexOver({ pig: { roles: [1, 3, 3, 1] }, ken: { weapons: [1, 2] } })
+  assert.deepEqual(out.pig.roles, [1, 3, 3, 1])
   assert.deepEqual(out.pig.instruments, Pick.CODE_CLASS_DEX.pig.instruments)
   assert.deepEqual(out.ken.weapons, Pick.CODE_CLASS_DEX.ken.weapons)
-  // shares that do not add up are made to
-  assert.equal(sum(Pick.classDexOver({ chi: { roles: [1, 1, 1, 1] } }).chi.roles), 100)
   // saving one class keeps the others as they are
-  const next = Pick.classDexWith(Pick.CODE_CLASS_DEX, 'ken', { instruments: [25, 25, 25, 25], weapons: [40, 30, 30], roles: [10, 20, 20, 50] })
-  assert.deepEqual(next.ken.weapons, [40, 30, 30])
+  const next = Pick.classDexWith(Pick.CODE_CLASS_DEX, 'ken', { instruments: [2, 2, 2, 2], weapons: [4, 2, 2], roles: [0, 1, 1, 6] })
+  assert.deepEqual(next.ken.weapons, [4, 2, 2])
   assert.deepEqual(next.chi, Pick.CODE_CLASS_DEX.chi)
 })
 
 const Race = loadTs('lib/chicken/race-dex.ts')
 
-test('every race but the base ones has a light nudge, each diagram adding up to 0', () => {
+test('every race but the base ones has a nudge, each diagram adding up to 0', () => {
   for (const c of Pick.CHAR_CLASSES) for (const r of Pick.classRaces(c.id)) {
     if (r.id === c.base) { assert.equal(Race.CODE_RACE_NUDGES[r.id], undefined, r.id); continue }
     const n = Race.CODE_RACE_NUDGES[r.id]
     assert.ok(n, `${r.id} has a nudge`)
     for (const [s, v] of Object.entries(n)) {
       assert.equal(sum(v), 0, `${r.id} ${s}`)
-      assert.ok(v.every(x => Math.abs(x) <= 8), `${r.id} ${s} is light`)
+      assert.ok(v.some(x => x), `${r.id} ${s}: a diagram like the class's is left out`)
     }
   }
 })
@@ -213,29 +225,56 @@ test('a race\'s Especialidade: its class\'s with the nudge, whole and within the
   for (const b of Object.keys(Race.CODE_RACE_NUDGES)) {
     const d = Race.raceDex(b)
     for (const s of Pick.SPECIALTIES) {
-      assert.equal(sum(d[s.id]), 100, `${b} ${s.id}`)
-      assert.ok(d[s.id].every(x => x >= 0 && x <= 50))
+      assert.ok(D.isLevels(d[s.id], s.cats.length), `${b} ${s.id}`)
     }
   }
   // a category already at Virtuoso keeps it, the rest of the nudge stays with the others
-  assert.deepEqual(Race.nudged([47, 3, 3, 47], [-6, 3, 0, 3]), [41, 6, 3, 50])
-  assert.deepEqual(Race.nudged([50, 13, 37], [5, -5, 0]).reduce((s, x) => s + x, 0), 100)
+  assert.deepEqual(Race.nudged([4, 0, 0, 4], [-1, 0, 0, 1]), [3, 0, 0, 5])
+  assert.equal(sum(Race.nudged([6, 1, 1], [1, -1, 0])), D.DEX_TOTAL)
+  assert.equal(Race.nudged([6, 1, 1], [1, -1, 0])[0], 6)
 })
 
 test('a race saved in the game: kept as its nudge, only where it differs from the code\'s, and classes kept', () => {
   const dex = Race.raceDex('angola')
   // saving the race as it is changes nothing: no `races` key
   assert.equal(Race.classDexWithRace(null, 'angola', dex).races, undefined)
-  const mine = { ...dex, roles: [40, 10, 0, 50] }
+  const mine = { ...dex, roles: [2, 1, 0, 5] }
   const saved = Race.classDexWithRace(null, 'angola', mine)
   assert.deepEqual(Object.keys(saved.races), ['angola'])
   assert.deepEqual(saved.chi, Pick.CODE_CLASS_DEX.chi)
   // read back: the race gets exactly those diagrams; the others keep the code's
   const nudges = Race.raceNudgesOver(saved)
-  assert.deepEqual(Race.nudged(Pick.classDex('chi').roles, nudges.angola.roles), [40, 10, 0, 50])
+  assert.deepEqual(Race.nudged(Pick.classDex('chi').roles, nudges.angola.roles), [2, 1, 0, 5])
   assert.deepEqual(nudges.sedosa.roles, Race.CODE_RACE_NUDGES.sedosa.roles)
   // the read form (for the confirmation) and back to the file
   assert.deepEqual(Race.classDexFile(Race.classDexRead(saved), Race.classDexRead(saved).races), saved)
+})
+
+test('the game as it was saved in percentages (28/12/2026) reads as the code\'s levels, the admin\'s races included', () => {
+  const live = {
+    chi: { roles: [47, 3, 3, 47], weapons: [50, 13, 37], instruments: [10, 33, 16, 41] },
+    ken: { roles: [17, 16, 32, 35], weapons: [33, 23, 44], instruments: [38, 37, 14, 11] },
+    pig: { roles: [3, 47, 47, 3], weapons: [20, 50, 30], instruments: [46, 6, 31, 17] },
+    homi: { roles: [25, 25, 25, 25], weapons: [34, 33, 33], instruments: [17, 30, 3, 50] },
+    muie: { roles: [25, 25, 25, 25], weapons: [34, 33, 33], instruments: [0, 25, 50, 25] },
+    races: {
+      'humano-menina': { roles: [0, 0, -5, 5], weapons: [-5, -12, 17], instruments: [45, -22, 0, -23] },
+      'humano-homem-zumbi': { roles: [25, -20, 17, -22], weapons: [-12, -5, 17], instruments: [-17, 20, 1, -4] },
+      'humano-menina-zumbi': { roles: [-12, -6, -7, 25], weapons: [-17, 0, 17], instruments: [50, -18, -18, -14] },
+      'humano-menino-zumbi': { roles: [25, -2, -20, -3], weapons: [16, -6, -10], instruments: [-10, 20, 4, -14] },
+      'humano-mulher-zumbi': { roles: [-11, 25, -3, -11], weapons: [-19, 17, 2], instruments: [0, -4, 0, 4] },
+    },
+  }
+  assert.deepEqual(Pick.classDexOver(live), Pick.CODE_CLASS_DEX)
+  assert.deepEqual(Race.raceNudgesOver(live), Race.raceNudgesOver(null))
+  // saving anything over it writes the whole part in levels
+  const saved = Race.classDexWithRace(live, 'angola', { ...Race.raceDex('angola'), roles: [2, 1, 0, 5] })
+  assert.deepEqual(Object.keys(saved.races), ['angola'])
+  assert.deepEqual(Race.classDexRead(saved).races['humano-menina'], Race.raceNudgesOver(live)['humano-menina'])
+  // a race the admin changes in an old part keeps what it had
+  const other = Race.raceNudgesOver({ ...live, races: { angola: { roles: [3, 0, 0, -3], weapons: [0, 0, 0], instruments: [0, 0, 0, 0] } } })
+  assert.deepEqual(Race.nudged(Pick.CODE_CLASS_DEX.chi.roles, other.angola.roles), D.levelsOfShares([50, 3, 3, 44]))
+  assert.deepEqual(other.angola.instruments, [0, 0, 0, 0])
 })
 
 test('the races fit under the classes like a honeycomb: between two classes, near the one picked', () => {

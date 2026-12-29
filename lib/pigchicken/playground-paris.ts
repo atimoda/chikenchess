@@ -24,7 +24,8 @@ import { SCENE_W, WORLD_GROUND_Y, worldScenes } from './world'
 import { msg } from '../i18n'
 
 export const PARIS_ID = '5e7a0c11-0012-4e5a-9c0d-ec5a3b1e0012'
-export const PARIS_NAME = 'Duelo em Paris'
+/** The Pátio's title is "year city - game", as in every campaign phase. */
+export const PARIS_NAME = '1913 Paris - Duelo de esgrima'
 export const PARIS_CITY = 'paris-1913'
 export const PARIS_SCREENS = 1
 const G = WORLD_GROUND_Y
@@ -111,7 +112,7 @@ export function parisLayout(): PatioLayout {
   out.push(patioPortal('portal-paris-back2', width - 260, G, DEFAULT_PATIO_TARGET, MENU_NAME))
 
   // a dark, restless music, quiet enough to hear the blades
-  add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: PARIS_NAME, root: 62, scale: 'harmonicMinor', chordScale: 'harmonicMinor', bpm: 105, feel: 'straight', progression: [0, 1, 0, 6], color: '#c78891', ambienceOn: true, ambience: { beat: 'pulse', bass: 'droneDark' } } } })
+  add('zone', { x: 0, y: G - 1500, w: width, h: 1510, params: { zone: { ...defaultSoundZone(), name: 'Duelo em Paris', root: 62, scale: 'harmonicMinor', chordScale: 'harmonicMinor', bpm: 105, feel: 'straight', progression: [0, 1, 0, 6], color: '#c78891', ambienceOn: true, ambience: { beat: 'pulse', bass: 'droneDark' } } } })
 
   const elements = out.map(e => normalizeElement(storeElementPosition(e, PARIS_SCREENS))!)
   const row = skylineRowFrom('cidade', 13)

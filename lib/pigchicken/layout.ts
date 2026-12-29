@@ -7,6 +7,7 @@
 // where they stand. Only the Alvo de treino turns (its hit box is the box around the turned one).
 import { CAGE_SOULS_MAX, CONSUMABLE_IDS, INSTRUMENT_IDS, PLACED_ITEM_IDS, WEAPON_IDS, isCage, isPiks, type ItemId } from './items'
 import { PIKS_REWARD, cleanPiks } from './piks'
+import { storedPortalLook, type PortalLook } from './portal-look'
 import { BOSS_WEATHER, isWeatherEvent, type WeatherEvent } from './weather'
 import { DUMMY_DEFAULTS, DUMMY_HP_RANGE, dummyTip } from './dummies'
 import { SCENE_PLATFORMS, SCENE_W, SHELF_TOP, WORLD_GROUND_Y, templeScene, villageScene, worldScenes } from './world'
@@ -47,6 +48,8 @@ import { COASTER_BOX, COASTER_MIN, defaultCoaster, normalizeCoaster, type Coaste
 import { FIREWORK_LAUNCHER_BOX, FIREWORK_PRESETS, normalizeFireworkConfig, normalizeFireworkLauncher, type FireworkConfig, type FireworkLauncherParams } from './fireworks'
 import { OPERA_LANDING, OPERA_SIZE, OPERA_STAGE, defaultOpera, normalizeOpera, operaPieces, operaShelves, operaTops, type OperaParams } from './opera'
 import { FRETBOARD_SIZE, defaultFretboard, normalizeFretboard, type FretboardParams } from './fretboard'
+import { defaultLesson, lessonSize, normalizeLesson } from './lessons/index'
+import type { LessonParams } from './lessons/types'
 import { BELT_THICK, FACTORY_SIZE, defaultFactory, factoryFloors, factoryTops, normalizeFactory, type FactoryParams } from './factory'
 import { WINDMILL_SIZE, defaultWindmill, normalizeWindmill, type WindmillParams } from './windmill'
 import { WIND_VANE_SIZE, defaultWindVane, normalizeWindVane, type WindVaneParams } from './wind-vane'
@@ -102,7 +105,7 @@ export const LAYER_HINTS: Record<LayoutLayer, string> = {
   frontGhost: msg('À frente da galinha, meio transparente'),
 }
 
-export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'clavemusicum', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'windvane', 'opera', 'factory', 'fretboard', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill', 'court', 'ball', 'coop', 'farmprop'] as const
+export const ELEMENT_KINDS = ['platform', 'terrace', 'pillar', 'pine', 'blossom', 'dummy', 'rack', 'loose', 'button', 'portal', 'entry', 'spawn', 'house', 'dome', 'tree', 'trampoline', 'zone', 'lanes', 'ground', 'wall', 'pole', 'tower', 'gong', 'jukebox', 'vitrola', 'chalkboard', 'chest', 'pedalharp', 'drumkit', 'grandpiano', 'clavemusicum', 'building', 'balustrade', 'resetstone', 'mineactivator', 'chesstable', 'goldbird', 'matchmanager', 'matchbutton', 'teamsign', 'soulnest', 'miracao', 'tractor', 'firework', 'windmill', 'windvane', 'opera', 'factory', 'fretboard', 'lesson', 'lighthouse', 'streetlamp', 'swing', 'seesaw', 'slide', 'monkeybars', 'starflyer', 'ferriswheel', 'rollercoaster', 'npc', 'matrixpill', 'court', 'ball', 'coop', 'farmprop'] as const
 export type ElementKind = (typeof ELEMENT_KINDS)[number]
 export const HORDE_BUTTONS = ['aliens', 'pattern', 'zombies', 'zcount'] as const
 export type HordeButton = (typeof HORDE_BUTTONS)[number]
@@ -144,6 +147,8 @@ export type ElementParams = {
   // a portal to another Pátio (lib/pigchicken/portal-links.ts): its lobby id or "default"; '' not chosen yet; absent:
   // it leads to its pair. portalTargetName: that Pátio's name when it was chosen (shown even after it is gone)
   portalTarget?: string; portalTargetName?: string
+  // how the portal looks (portal, entry and spawn), only what differs from the game's look (lib/pigchicken/portal-look.ts)
+  portalLook?: Partial<PortalLook>
   // the entry portal and the Portais de nascimento: the chance of being born at this one, in whole percents
   // (lib/pigchicken/spawn-portals.ts; kept only while the Pátio has more than one of them)
   spawnChance?: number
@@ -177,6 +182,7 @@ export type ElementParams = {
   weather?: WeatherEvent | 'none' // Fogueira da Miração: the natural event that lasts while its Entity is awake (lib/pigchicken/weather.ts)
   fireworks?: FireworkConfig // Fogueira da Miração: fireworks launched when the Entity is tuned
   fretboard?: FretboardParams // Braço do violão: its rounds and how many mistakes break it (lib/pigchicken/fretboard.ts)
+  lesson?: LessonParams // Jogo musical: which one it is and what it asks (lib/pigchicken/lessons/)
   factory?: FactoryParams // Fábrica de mostarda: Pig's time, the belts, the zombies, its prize (lib/pigchicken/factory.ts)
   opera?: OperaParams // Casa de ópera: seats, the street before it, its prize (lib/pigchicken/opera.ts)
   windmill?: WindmillParams // Catavento solar: leaf blades, speed and tower style (lib/pigchicken/windmill.ts)
@@ -280,6 +286,8 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   factory: { label: msg('Fábrica de mostarda'), group: 'Cenário', ...FACTORY_SIZE, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: false, editable: true, minW: FACTORY_SIZE.w, minH: FACTORY_SIZE.h },
   // a guitar's neck with all its notes, and the game of finding the same one everywhere on it (lib/pigchicken/fretboard.ts)
   fretboard: { label: msg('Braço do violão'), group: 'Cenário', ...FRETBOARD_SIZE, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: false, editable: true, minW: FRETBOARD_SIZE.w, minH: FRETBOARD_SIZE.h },
+  // a game to learn music with, one of many (lib/pigchicken/lessons/): each one has its own size
+  lesson: { label: msg('Jogo musical'), group: 'Cenário', ...lessonSize(undefined), layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: false, editable: true, minW: 200, minH: 200 },
   // a theatre cut open, walked through, with its concert (lib/pigchicken/opera.ts)
   opera: { label: msg('Casa de ópera'), group: 'Cenário', ...OPERA_SIZE, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: false, editable: true, minW: OPERA_SIZE.w, minH: OPERA_SIZE.h },
   // a striped coastal lighthouse with a rotating volumetric light beam (lib/pigchicken/lighthouse.ts)
@@ -288,7 +296,7 @@ export const ELEMENT_DEFS: Record<ElementKind, ElementDef> = {
   streetlamp: { label: msg('Poste de luz'), group: 'Iluminação', ...STREET_LAMP_SIZE, layer: 'scene', solid: false, shots: false, entity: false, rotatable: true, resizable: true, editable: true, minW: 24, minH: 60 },
   portal: { label: msg('Par de portais'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 150, minH: 150 },
   // the lobby's entry (and way back to the globe): exactly one per Pátio, moved but never deleted or duplicated
-  entry: { label: msg('Portal de entrada'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: false, minW: 150, minH: 150 },
+  entry: { label: msg('Portal de entrada'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 150, minH: 150 },
   // a Portal de nascimento: one more place to be born at, by its chance (spawn-portals.ts); it leads nowhere
   spawn: { label: msg('Portal de nascimento'), group: 'Portais', w: 150, h: 150, layer: 'scene', solid: false, shots: false, entity: true, rotatable: false, resizable: false, editable: true, minW: 150, minH: 150 },
   zone: { label: msg('Zona'), group: 'Música', w: 720, h: 520, layer: 'back', solid: false, shots: false, entity: false, rotatable: false, resizable: true, editable: true, minW: 80, minH: 80 },
@@ -369,7 +377,7 @@ export const isPowerElement = (kind: ElementKind): kind is 'pole' | 'tower' => k
 export const drawnApart = (el: Pick<LayoutElement, 'kind' | 'params'>) => isPowerElement(el.kind) && el.params.power?.model !== 'ferro'
 // what may stand in a parallax depth of its own: the scenery (not the game's things, the music or the entry)
 // what closes round a room or has a life of its own stays in the players' plane
-const inPlane = (kind: ElementKind) => kind === 'dome' || kind === 'court' || kind === 'coop' || kind === 'fretboard'
+const inPlane = (kind: ElementKind) => kind === 'dome' || kind === 'court' || kind === 'coop' || kind === 'fretboard' || kind === 'lesson'
 export const canHaveDepth = (kind: ElementKind) => !inPlane(kind) && !ELEMENT_DEFS[kind].entity && !isMusicElement(kind)
 export const elementDepth = (el: Pick<LayoutElement, 'depth'>) => el.depth ?? 0
 // the music's elements: no collisions of their own (the zone is never drawn in the game)
@@ -425,6 +433,7 @@ export function defaultParams(kind: ElementKind): ElementParams {
   if (kind === 'opera') return { opera: defaultOpera() }
   if (kind === 'factory') return { factory: defaultFactory() }
   if (kind === 'fretboard') return { fretboard: defaultFretboard() }
+  if (kind === 'lesson') return { lesson: defaultLesson() }
   if (kind === 'windmill') return { windmill: defaultWindmill() }
   if (kind === 'windvane') return { windvane: defaultWindVane() }
   if (kind === 'lighthouse') return { lighthouse: defaultLighthouse() }
@@ -737,8 +746,10 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
   if (!ELEMENT_KINDS.includes(kind)) return null
   const d = ELEMENT_DEFS[kind]
   const id = typeof e.id === 'string' && e.id.length > 0 && e.id.length <= 64 ? e.id : newElementId(kind)
-  const w = fixedSize(kind) ? d.w : r1(clamp(num(e.w, d.w), d.minW, 20000))
-  const h = fixedSize(kind) ? d.h : r1(clamp(num(e.h, d.h), d.minH, 6000))
+  // (a Jogo musical is as big as the game it is)
+  const own = kind === 'lesson' ? lessonSize(normalizeLesson((e.params as ElementParams | undefined)?.lesson)) : fixedSize(kind) ? d : null
+  const w = own ? own.w : r1(clamp(num(e.w, d.w), d.minW, 20000))
+  const h = own ? own.h : r1(clamp(num(e.h, d.h), d.minH, 6000))
   const rot = d.rotatable ? ((Math.round(num(e.rot, 0)) % 360 + 360) % 360) : 0
   const layer = d.entity || inPlane(kind) ? d.layer : LAYERS.includes(e.layer as LayoutLayer) ? (e.layer as LayoutLayer) : d.layer
   const p = (e.params && typeof e.params === 'object' ? e.params : {}) as Record<string, unknown>
@@ -791,6 +802,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.factory = normalizeFactory(p.factory)
   } else if (kind === 'fretboard') {
     params.fretboard = normalizeFretboard(p.fretboard)
+  } else if (kind === 'lesson') {
+    params.lesson = normalizeLesson(p.lesson)
   } else if (kind === 'opera') {
     params.opera = normalizeOpera(p.opera)
   } else if (kind === 'windmill') {
@@ -811,6 +824,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
     params.portalPairId = typeof p.portalPairId === 'string' ? p.portalPairId.slice(0, 64) : ''
     params.portalLabel = String(p.portalLabel ?? msg('Entrar no portal?')).slice(0, 100)
     params.portalInstruction = p.portalInstruction === 'always' ? 'always' : 'hover'
+    const look = storedPortalLook(p.portalLook)
+    if (look) params.portalLook = look
     const target = normalizePortalTarget(p.portalTarget)
     if (target !== undefined) {
       params.portalTarget = target
@@ -819,6 +834,8 @@ export function normalizeElement(raw: unknown): LayoutElement | null {
   } else if (kind === 'entry' || kind === 'spawn') {
     if (typeof p.spawnChance === 'number' && Number.isFinite(p.spawnChance)) params.spawnChance = Math.round(clamp(p.spawnChance, 0, 100))
     if (typeof p.freeBlock === 'boolean') params.freeBlock = p.freeBlock
+    const look = storedPortalLook(p.portalLook)
+    if (look) params.portalLook = look
     if (kind === 'spawn' && isMatchTeam(p.team)) params.team = p.team
   } else if (kind === 'pine' || kind === 'blossom') {
     params.seed = Math.floor(clamp(num(p.seed, 1), 0, 2 ** 31))

@@ -10,7 +10,7 @@ import { LOOK_ART } from "@/lib/chicken/look-art"
 import { cancelGameFrame, requestGameFrame } from "@/lib/game-frame"
 import { useT } from "@/lib/i18n"
 import { loadScore } from "@/lib/score/catalog"
-import { FIXTURES, handsOf, pipeOf } from "@/lib/score/fixtures"
+import { FIXTURES, handsOf, outlineShape, pipeOf } from "@/lib/score/fixtures"
 import { performerSpot } from "@/lib/score/globe-spot"
 import { STAGES } from "@/lib/score/performers"
 import { playScore, type ScorePlayer } from "@/lib/score/player"
@@ -114,6 +114,7 @@ export function GlobePerformer() {
           type="button"
           data-chicken-platform
           data-chicken-id="map:organ"
+          data-chicken-shape={outlineShape(FIXTURE, scale * k)}
           aria-label={on ? t("Parar a música") : t("Tocar a música")}
           onClick={toggle}
           className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70"
