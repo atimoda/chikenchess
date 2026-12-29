@@ -18,6 +18,7 @@
 | Regras, transições e BPM | [states-and-events.md](docs/mechanics/states-and-events.md), [states-and-events-editor.md](docs/mechanics/states-and-events-editor.md) |
 | Piano roll, seções e slides | [editor.md](docs/mechanics/editor.md), [arrangement.md](docs/mechanics/arrangement.md) |
 | Globo, cidades e popups | [map.md](docs/mechanics/map.md) |
+| Cabeçalho do globo: hover dos botões e som | [map-header.md](docs/mechanics/map-header.md) |
 | Galinha: movimento, pulo, shocking jump, super pulo | [movement.md](docs/mechanics/chicken/movement.md) |
 | Galinha: portais globo/Pátio, arraste no celular, scroll lock, clicar em Enter | [portals-and-globe.md](docs/mechanics/chicken/portals-and-globe.md) |
 | Galinha: point and click (andar, escalar, descer, parede) | [point-and-click.md](docs/mechanics/chicken/point-and-click.md) |

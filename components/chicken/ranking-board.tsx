@@ -1,16 +1,17 @@
 "use client"
 
 // The week's ranking of the matches between players at the Pátio's chess tables (lib/online/chess-ranking.ts), written
-// in chalk on a narrow board that hangs over the globe's portal. Scenery: it takes no clicks. Nobody scored yet, or no
-// connection: the places are there, empty.
-import { useEffect, useState } from "react"
+// in chalk on a narrow board that hangs over the globe's portal until the player drags it somewhere else
+// (lib/chicken/ranking-place.ts, kept in this browser). Nobody scored yet, or no connection: the places are there, empty.
+import { useEffect, useRef, useState } from "react"
 import { chalkFont, ChalkFrame } from "@/components/pigchicken/chalkboard-art"
+import { BOARD_H, BOARD_W, homeSpot, loadBoardPlace, placeAt, placedSpot, saveBoardPlace, type BoardPlace } from "@/lib/chicken/ranking-place"
 import { useT } from "@/lib/i18n"
 import { loadChessRanking, type RankingRow } from "@/lib/online/chess-ranking"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
+import { cn } from "@/lib/utils"
 import { globePortalBox } from "./chicken-portal"
 
-const W = 132, H = 264, GAP = 20
 // a tab that comes back asks again, at most this often (ms)
 const FRESH_MS = 60_000
 const EMPTY_PLACES = 3
@@ -37,17 +38,51 @@ export function RankingBoard() {
     window.addEventListener("resize", size)
     return () => window.removeEventListener("resize", size)
   }, [])
+  // where it was dragged to (null: over the portal)
+  const [place, setPlace] = useState<BoardPlace | null>(null)
+  useEffect(() => setPlace(loadBoardPlace()), [])
+  const drag = useRef<{ id: number; x: number; y: number; left: number; bottom: number; to: BoardPlace | null } | null>(null)
+  const [dragging, setDragging] = useState(false)
   if (!width) return null
-  const portal = globePortalBox(width), bottom = portal.bottom + portal.d + GAP
-  // smaller with the phones' portal, and on low screens, where the lobbies come down to it
-  const k = Math.min(width < 768 ? 0.64 : 1, (height - bottom - 150) / H)
-  if (k < 0.5) return null
+  const spot = place ? placedSpot(width, height, place) : homeSpot(width, height, globePortalBox(width))
+  if (!spot) return null
+  const { left, bottom, k } = spot
+  const grab = (e: React.PointerEvent) => {
+    if (e.button !== 0 || drag.current) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, left, bottom, to: null }
+    setDragging(true)
+  }
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (d?.id !== e.pointerId) return
+    const dx = e.clientX - d.x, dy = e.clientY - d.y
+    // a press that hardly moves is not a drag
+    if (!d.to && Math.hypot(dx, dy) < 4) return
+    d.to = placeAt(width, height, d.left + dx, d.bottom - dy)
+    setPlace(d.to)
+  }
+  const drop = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (d?.id !== e.pointerId) return
+    drag.current = null
+    setDragging(false)
+    if (d.to) saveBoardPlace(d.to)
+  }
   const places = Array.from({ length: Math.max(EMPTY_PLACES, rows.length) }, (_, i) => rows[i] ?? null)
   return (
     <aside
       aria-label={t("Placar da semana")}
-      className={`${chalkFont.className} pointer-events-none fixed z-[65] origin-bottom brightness-[0.82] text-[15px] leading-tight text-[rgba(248,250,246,0.9)] [text-shadow:0_0_1px_rgba(255,255,255,0.55)]`}
-      style={{ width: W, height: H, right: portal.right + (portal.d - W) / 2, bottom, transform: `scale(${k})` }}
+      // (not a click on the scene for the chicken)
+      data-chicken-ignore
+      onPointerDown={grab}
+      onPointerMove={move}
+      onPointerUp={drop}
+      onPointerCancel={drop}
+      // over the portal the lobbies pass in front of it; once dragged it is in front, so it can always be taken again
+      className={cn(chalkFont.className, "pointer-events-auto fixed origin-bottom-left touch-none select-none brightness-[0.82] text-[15px] leading-tight text-[rgba(248,250,246,0.9)] [text-shadow:0_0_1px_rgba(255,255,255,0.55)]", place ? "z-[71]" : "z-[65]", dragging ? "cursor-grabbing" : "cursor-grab")}
+      style={{ width: BOARD_W, height: BOARD_H, left, bottom, transform: `scale(${k})` }}
     >
       <ChalkFrame>
         <div className="flex h-full flex-col px-2 pt-2.5">
