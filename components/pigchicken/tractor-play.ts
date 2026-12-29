@@ -9,7 +9,7 @@ import { atTractorCab, cabExit, canDrive, driverSeat, inTrailer, tractorCollider
 import { drivenBy, getInTractor, getOutOfTractor, setTractorWalls, steerTractor, stepTractors, takeTractorGather, tractorsSeen } from "@/lib/pigchicken/tractor-store"
 
 // what Usar does at each tractor a player of this screen stands at (or drives) now, with that player's key
-export const tractorHints = new Map<string, { leave: boolean; key: string }>()
+export const tractorHints = new Map<string, { leave: boolean; key: string; by: string }>()
 
 const bodyOf = (e: ChickenEngine) => {
   const st = e.getMotionState()
@@ -69,7 +69,7 @@ export function bindTractorPlay(o: {
       const t = drivenBy(local)
       if (t) {
         steerTractor(local, (a.right ? 1 : 0) - (a.left ? 1 : 0))
-        tractorHints.set(t.box.id, { leave: true, key })
+        tractorHints.set(t.box.id, { leave: true, key, by: local })
         if (input.grab || (a.jump && !was)) {
           const out = cabExit(t.box, t.box.params.flip, t.off)
           getOutOfTractor(local)
@@ -83,7 +83,7 @@ export function bindTractorPlay(o: {
       const b = bodyOf(eng)
       for (const s of tractorsSeen()) {
         if (!canDrive(s, s.box.params) || !atTractorCab(s.box, s.box.params.flip, s.off, b)) continue
-        if (!tractorHints.has(s.box.id)) tractorHints.set(s.box.id, { leave: false, key })
+        if (!tractorHints.has(s.box.id)) tractorHints.set(s.box.id, { leave: false, key, by: local })
         if (input.grab) getInTractor(s.box.id, local)
         take()
         return

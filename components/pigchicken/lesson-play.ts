@@ -202,7 +202,7 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
         if (!button && !spot) continue
         const list = lessonMarks.get(b.id) ?? []
         // (with the Baquetas nothing has to be aimed at)
-        if (!spot || b.game.sticks !== spot.i || !holdsSticks(id)) list.push({ spot: spot ? spot.i : -1, key, ...(two && spot ? { key2 } : {}) }); lessonMarks.set(b.id, list)
+        if (!spot || b.game.sticks !== spot.i || !holdsSticks(id)) list.push({ spot: spot ? spot.i : -1, key, by: id, ...(two && spot ? { key2 } : {}) }); lessonMarks.set(b.id, list)
         if (input.grab) use(b, spot, me.x, by)
         if (two && spot && input.melee) { use(b, spots[1], me.x, by); input.melee = false }
         input.grab = false; input.grabReleased = false; if (input.grabHeld !== undefined) input.grabHeld = false

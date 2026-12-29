@@ -31,6 +31,7 @@ import { drawLessons, glLessons, lessonsInView } from "./lessons"
 import { drawStickTaps } from "./stick-taps"
 import { glAlien, glFloor, glFlying, glPerson, glZombie } from "./gl/figures"
 import { glLayer, type DirectView, type GlLayer } from "./gl/layer"
+import { addTextTag } from "@/lib/pigchicken/use-tags"
 import { chestMarks, drawChest } from "./chests"
 import { drawHarp, seatMarks } from "./harp"
 import { drawDrumKit } from "./drumkit"
@@ -53,17 +54,17 @@ import { houseRoomsStore } from "@/lib/pigchicken/house-rooms-store"
 export const templeDraw: { temple: Temple | null; stages: NoteStages | null; charges: Map<number, number>; library: Library | null; catalog: Catalog | null; jukeRing: number; jukeLast: string; gongs: Map<string, GongLook>; refused: Map<string, number> } = { temple: null, stages: null, charges: new Map(), library: null, catalog: null, jukeRing: 9, jukeLast: "jukebox", gongs: new Map(), refused: new Map() }
 
 // the hint over the items the local players can grab (set every frame): the first player to stand on one shows theirs
-export const pickupMarks = new Map<Pickup, { c: string; t: string }>()
+export const pickupMarks = new Map<Pickup, { c: string; t: string; by: string }>()
 const MARK_GREY = "#9aa0a8"
-export function markHover(combat: Combat, key: string) {
-  const at = (p: Pickup | null, c: string, t: string) => { if (p && !pickupMarks.has(p)) pickupMarks.set(p, { c, t: key ? `${key}: ${t}` : t }) }
+export function markHover(combat: Combat, key: string, by: string) {
+  const at = (p: Pickup | null, c: string, t: string) => { if (p && !pickupMarks.has(p)) pickupMarks.set(p, { c, t: key ? `${key}: ${t}` : t, by }) }
   // blue: a new item, taken; grey: something of hers changes places (swapped out with no room, or hers equipped)
   at(combat.hover, combat.hoverSwaps ? MARK_GREY : "#4cc9f0", combat.hoverSwaps ? tr("trocar") : tr("pegar"))
   at(combat.hoverOwned, MARK_GREY, tr("equipar"))
   const near = combat.chestNear
-  if (near && !chestMarks.has(near.chest)) chestMarks.set(near.chest, { key, block: near.block, souls: combat.soulsWorth })
+  if (near && !chestMarks.has(near.chest)) chestMarks.set(near.chest, { key, block: near.block, souls: combat.soulsWorth, by })
   const seat = combat.seatNear
-  if (seat && !seatMarks.has(seat)) seatMarks.set(seat, { key })
+  if (seat && !seatMarks.has(seat)) seatMarks.set(seat, { key, by })
 }
 // the grab bind a player sees: from the keyboard they hold (primary first), else from their gamepad
 // the name of an action's first bind on a player's inputs: their keyboard's, else their gamepad's ("" when unbound)
@@ -157,7 +158,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
       if (mark) ctx.filter = `drop-shadow(2px 0 0 ${mark.c}) drop-shadow(-2px 0 0 ${mark.c}) drop-shadow(0 2px 0 ${mark.c}) drop-shadow(0 -2px 0 ${mark.c})`
       if (p.fly) drawPikFlying(ctx, p.fly, x, p.y - 12); else drawPikPile(ctx, p.owned.ammo, x, p.y)
       ctx.filter = "none"
-      if (mark) { ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = mark.c; ctx.fillText(mark.t, x, p.y - (p.fly ? 34 : pikPileHeight(p.owned.ammo) + 7)) }
+      if (mark) { ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = mark.c; const ty = p.y - (p.fly ? 34 : pikPileHeight(p.owned.ammo) + 7); ctx.fillText(mark.t, x, ty); addTextTag(ctx, mark.by, mark.t, x + camX, ty) }
       ctx.restore()
       return
     }
@@ -170,7 +171,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
       drawCageOnFloor(ctx, p.owned.item, cage, x, p.y)
       ctx.filter = "none"
       ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"
-      if (mark) { ctx.fillStyle = mark.c; ctx.fillText(mark.t, x, top - 18) }
+      if (mark) { ctx.fillStyle = mark.c; ctx.fillText(mark.t, x, top - 18); addTextTag(ctx, mark.by, mark.t, x + camX, top - 18) }
       ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.fillText(`${cage.souls.length}/${cage.cap}`, x, top - 5)
       ctx.restore()
       return
@@ -184,7 +185,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     if (mark) {
       ctx.filter = `drop-shadow(2px 0 0 ${mark.c}) drop-shadow(-2px 0 0 ${mark.c}) drop-shadow(0 2px 0 ${mark.c}) drop-shadow(0 -2px 0 ${mark.c})`
       drawItem(ctx, p.owned.item, 64, 34); ctx.filter = "none"
-      ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = mark.c; ctx.fillText(mark.t, 0, 30)
+      ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.fillStyle = mark.c; ctx.fillText(mark.t, 0, 30); addTextTag(ctx, mark.by, mark.t, x + camX, y + 22)
     } else drawItem(ctx, p.owned.item, 64, 34)
     ctx.restore()
   })

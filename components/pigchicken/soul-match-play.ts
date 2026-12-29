@@ -13,7 +13,7 @@ import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework
 
 // what Usar would do on each Botão or Placa a player of this screen stands at now, with that player's key
 // (`join`: pick that Placa's team)
-export const matchHints = new Map<string, { prompt: ButtonPrompt | "join"; key: string }>()
+export const matchHints = new Map<string, { prompt: ButtonPrompt | "join"; key: string; by: string }>()
 
 const bodyOf = (e: ChickenEngine) => {
   const st = e.getMotionState()
@@ -109,7 +109,7 @@ export function bindSoulMatchPlay(combat: Combat, o: {
       if (button) {
         const prompt = soulMatchStore.buttonPrompt(button.action)
         if (prompt) {
-          if (!matchHints.has(button.id)) matchHints.set(button.id, { prompt, key })
+          if (!matchHints.has(button.id)) matchHints.set(button.id, { prompt, key, by: who })
           if (input.grab) matchUseButton(button.id)
           take()
           return
@@ -118,7 +118,7 @@ export function bindSoulMatchPlay(combat: Combat, o: {
       const sign = signs.find(n => at(b, n) && soulMatchStore.canChoose(who, n.team))
       if (sign) {
         const color = MATCH_TEAMS[sign.team].color
-        if (!matchHints.has(sign.id)) matchHints.set(sign.id, { prompt: "join", key })
+        if (!matchHints.has(sign.id)) matchHints.set(sign.id, { prompt: "join", key, by: who })
         if (input.grab && matchPickTeam(who, sign.team)) { combat.addText(b.x, b.y - 190, tr("Time {team}", { team: tr(MATCH_TEAMS[sign.team].name) }), color, 20); combat.burst(b.x, b.y - 120, 16, color, 240, 3) }
         take()
         return
