@@ -18,6 +18,7 @@
   - *Tudo em HTML:* Modo editor, tela dividida, modo Clássico, navegador que não deixa ler a imagem da página ou WebGL perdido. O que fica por cima de tudo (interior das casas, luz ao redor) leva `data-scenery-over`.
 - **Continuam em 2D:** zumbi em raio-X ou eletrocutado, aliens do Templo e do catálogo, mortos-vivos, itens, interface.
 - **Algo novo:** prepare a imagem uma vez num canvas pequeno e desenhe com `gl.image`; evite `ctx.filter` e `shadowBlur` a cada quadro.
+- **Um desenho para os dois modos (`components/pigchicken/draw/brush.ts`):** `Brush` recebe o canvas e a camada (`glLayer`, ou `null`) e desenha igual em WebGL e em 2D: `stamp` (peça com detalhe, pintada uma vez por tamanho), `film` (canvas pequeno repintado algumas vezes por segundo, como o Pig da Fábrica), `line`, `rect`, `oval` e `glow`. Com ele não há segunda versão para manter. Quem desenha atrás de todos devolve a camada sem colar, e `drawWorld` continua nela (`begun`): assim a tela inteira segue num lote só.
 
 # Laboratório de desenho
 

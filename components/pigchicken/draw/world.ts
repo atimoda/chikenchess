@@ -28,7 +28,7 @@ import { drawItem, type Ctx } from "./shared"
 import { drawFootball, footballInView, glFootball } from "./football"
 import { drawFretboards, fretboardsInView, glFretboards } from "./fretboard"
 import { glAlien, glFloor, glFlying, glPerson, glZombie } from "./gl/figures"
-import { glLayer, type DirectView } from "./gl/layer"
+import { glLayer, type DirectView, type GlLayer } from "./gl/layer"
 import { chestMarks, drawChest } from "./chests"
 import { drawHarp, seatMarks } from "./harp"
 import { drawDrumKit } from "./drumkit"
@@ -82,7 +82,8 @@ const noteOverlapsDomes = (b: Combat["bullets"][number], domes: readonly DomeRec
   pointOverlapsDomes(b.x, b.y, domes, Math.max(48, b.size + 36)) || (!!b.field && pointOverlapsDomes(fieldMiddle(b).x, fieldMiddle(b).y, domes, fieldReach(b)))
 // glow: Configurações do Pátio → Brilho dos itens, over every item lying on the floor (in its group's color), from
 // its maximum with a boneco of `glowFrom` (world points) on the item to its minimum at the glow's distance
-export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = [], closedDomes?: readonly DomeRect[], direct?: DirectView, foeVisible?: (room: string | null | undefined) => boolean): Ctx {
+// begun: the layer that what is behind it all was drawn in (drawFactories), to go on with instead of one more
+export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect, glow: ItemGlow = ITEM_GLOW_OFF, roomVisible?: typeof houseRoomsStore.shows, glowFrom: readonly { x: number; y: number }[] = [], closedDomes?: readonly DomeRect[], direct?: DirectView, foeVisible?: (room: string | null | undefined) => boolean, begun?: GlLayer | null): Ctx {
   const domes = closedDomes?.length ? closedDomes : null
   const bulletOverDome = (b: Combat["bullets"][number]) => !!domes && !b.room && (!!b.hold || noteOverlapsDomes(b, domes))
   const hasField = (b: Combat["bullets"][number]) => !!b.field && !bulletOverDome(b) && (!roomVisible || roomVisible(b.room?.id)) && visible(fieldMiddle(b).x, fieldMiddle(b).y + fieldReach(b), fieldReach(b) * 2, fieldReach(b) * 2)
@@ -100,7 +101,7 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   // what lies inside a house shows only while that house is open on this screen (or in the Modo editor)
   const shows = roomVisible ?? houseRoomsStore.shows
   // the horde, its blood and its feathers in WebGL, in the same order; with none, on this canvas
-  const fx = combat.enemyEffects, layer = glLayer(ctx, direct)
+  const fx = combat.enemyEffects, layer = begun === undefined ? glLayer(ctx, direct) : begun
   // the Braços do violão stand behind everybody
   const necks = fretboardsInView(view, layer?.at.z ?? ctx.getTransform().a)
   if (layer) {

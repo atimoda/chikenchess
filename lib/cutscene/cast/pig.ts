@@ -97,7 +97,9 @@ export function bowl(g: Ctx, corn: number, tone: Tone = plain, grain = false) {
   g.strokeStyle = tone('#c9d0d6'); g.lineWidth = 2; g.beginPath(); g.ellipse(0, -8, 25, 6, 0, 0, Math.PI); g.stroke()
 }
 
-export function pig(g: Ctx, t: number, act: (t: number) => PigPose, tone: Tone = plain) {
+/** What he wears: over his body (under the head and the hands), on his head (in the picture's units) and over it all. */
+export type PigWear = { body?: (g: Ctx) => void; head?: (g: Ctx) => void; front?: (g: Ctx) => void }
+export function pig(g: Ctx, t: number, act: (t: number) => PigPose, tone: Tone = plain, wear: PigWear = {}) {
   const p = act(t), before = act(t - .1), s = p.s ?? 1, face = p.flip ? -1 : 1
   const spin = ((p.head ?? 0) + (p.lean ?? 0) - (before.head ?? 0) - (before.lean ?? 0)) / .1, vx = (p.x - before.x) / .1 / s * face, vy = (p.y - before.y) / .1 / s + ((p.squat ?? 0) - (before.squat ?? 0)) * 400
   const late = Math.max(-22, Math.min(22, -spin * .07 - vx * .02 - vy * .02)), low = (p.squat ?? 0) * 36, lean = (p.lean ?? 0) * RAD, belly = 1 + (p.belly ?? 0) * .02
@@ -111,11 +113,13 @@ export function pig(g: Ctx, t: number, act: (t: number) => PigPose, tone: Tone =
     g.save(); g.translate(HIPS[0], HIPS[1] + low); g.rotate(lean); g.translate(-HIPS[0], -HIPS[1])
     if (!p.cape) inFrame(g, () => { g.translate(90, 574); g.rotate(((p.tail ?? 0) + late * .6) * RAD); g.translate(-90, -574); g.strokeStyle = tone(S.skin); g.lineWidth = 15; g.stroke(made().tail) })
     inFrame(g, () => { g.translate(280, 540); g.scale(belly, belly); g.translate(-280, -540); paint(g, made().body, tone) })
+    wear.body?.(g)
     if (p.cape) cape(g, Math.max(-20, Math.min(26, vx * .06 + (p.lean ?? 0) * .4)), t, tone)
     const swing = Math.max(-30, Math.min(30, vx * .08 - spin * .02))
     arm(g, made().far, p.far ?? [0, 0], swing, tone)
-    inFrame(g, () => { const [nx, ny] = p.neck ?? [0, 0]; g.translate(NAPE[0] + nx / PIG_FRAME.s, NAPE[1] + ny / PIG_FRAME.s); g.rotate((p.head ?? 0) * RAD); g.translate(-NAPE[0], -NAPE[1]); pigHead(g, p, late, tone) })
+    inFrame(g, () => { const [nx, ny] = p.neck ?? [0, 0]; g.translate(NAPE[0] + nx / PIG_FRAME.s, NAPE[1] + ny / PIG_FRAME.s); g.rotate((p.head ?? 0) * RAD); g.translate(-NAPE[0], -NAPE[1]); pigHead(g, p, late, tone); wear.head?.(g) })
     arm(g, made().near, p.near ?? [0, 0], swing, tone)
+    wear.front?.(g)
     // (what he holds is in front of all of him, a hand at each side)
     if (p.hold === 'bowl') { const at = bowlIn(p); g.save(); g.translate(at[0], at[1]); g.rotate((p.bowl ?? 0) * RAD); bowl(g, 0, tone, p.grain); g.restore() }
     g.restore()

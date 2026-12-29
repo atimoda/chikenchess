@@ -33,7 +33,7 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 ## Düsseldorf 1970: A linha (em construção)
 
-- Layout em `lib/pigchicken/playground-dusseldorf.ts`, 1 cena. Por enquanto só um pátio com o Baterista, a Mesa de xadrez (Düsseldorf), um Suporte com o Synth de mão e a Fábrica de mostarda ([factory.md](factory.md)) em blocos simples, para jogar a linha. Zona em Mi dórico a 118 BPM, sem som próprio.
+- Layout em `lib/pigchicken/playground-dusseldorf.ts`, 1 cena. Por enquanto só um pátio com o Baterista, a Mesa de xadrez (Düsseldorf), um Suporte com o Synth de mão e a Fábrica de mostarda ([factory.md](factory.md)), para jogar a linha. Zona em Mi dórico a 118 BPM, sem som próprio.
 - O **Baterista** (28/12, v2.42.0) desafia na mesa, dificuldade Médio, e pede a Chave ([npcs.md](npcs.md#desafiar-no-xadrez)). A Chave cai para quem vence a linha. Com ela, ele explica as cartas a quem nunca jogou, recebe a Chave e começa o ChickenChess, a única vitória que conquista Düsseldorf. Sem ela, oferece um xadrez normal. Quem fala com ele ouve antes duas falas que apontam para a fábrica. A migração `202612280003_dusseldorf_drummer.sql` só o acrescenta ao layout do banco, se ele ainda não estiver lá.
 - Sem cutscene, prêmios nem migração ainda: abre com o layout do código.
 

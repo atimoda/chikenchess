@@ -31,10 +31,11 @@ import { SceneryWindStyles } from "./scenery-wind-bend"
 import { LanesArt, ZoneArt } from "./sound-zone-art"
 import { IslandStyles, SurfaceArt } from "./surface-art"
 import { OperaArt } from "./opera-art"
-import { FactoryArt } from "./factory-art"
+import { FactoryArt, FactoryGlow } from "./factory-art"
 import { FretboardArt } from "./fretboard-art"
 import { NECK, fretLines } from "@/lib/pigchicken/fretboard"
 import { FACTORY_LIFT, FACTORY_WALKWAY, factoryLines } from "@/lib/pigchicken/factory"
+import { FACTORY_ROOF } from "@/lib/pigchicken/factory-building"
 import { OPERA_AWNING, operaLines, operaShellOutline, operaStageOutline } from "@/lib/pigchicken/opera-building"
 import { WindmillArt, WindmillStyles } from "./windmill-art"
 import { defaultWindmill, windmillColliders } from "@/lib/pigchicken/windmill"
@@ -145,7 +146,7 @@ export const LayoutLayerView = memo(function LayoutLayerView({ elements, only, l
             depth={el.depth}
             pinned={!!el.backdrop}
             key={el.id}
-            bounds={poleLamp(el) ? lightBounds(el) : elementBounds(el)}
+            bounds={poleLamp(el) || el.kind === "factory" ? lightBounds(el) : elementBounds(el)}
             aria-hidden="true"
             data-patio-el={el.id}
             className="absolute"
@@ -179,6 +180,7 @@ export function lightOf(el: Pick<LayoutElement, "kind" | "params" | "w" | "h">, 
     return lampOn(lamp, hour) ? <StreetLampGlow lamp={lamp} w={el.w} h={el.h} /> : null
   }
   if (shiningHouse(el)) return <TownHouseGlow house={el.params.house!} w={el.w} h={el.h} />
+  if (el.kind === "factory") return <FactoryGlow />
   const lamp = poleLamp(el)
   return lamp && lampOn(lamp, hour) ? <PoleLampGlow lamp={lamp} w={el.w} h={el.h} /> : null
 }
@@ -190,6 +192,7 @@ function lightBounds(el: LayoutElement) {
     const reach = lighthouseBeamReach(el.w, (el.params.lighthouse ?? defaultLighthouse()).intensity)
     return { x: b.x - reach, y: b.y - Math.ceil(el.h * 0.4), w: b.w + reach * 2, h: b.h + Math.ceil(el.h * 0.6) }
   }
+  if (el.kind === "factory") return { x: b.x - 60, y: b.y - FACTORY_ROOF, w: b.w + 120, h: b.h + FACTORY_ROOF + 20 }
   const o = shiningHouse(el) ? 60 : lampOverhang(el)
   return o ? { x: b.x - o, y: b.y - o, w: b.w + o * 2, h: b.h + o * 2 } : b
 }
