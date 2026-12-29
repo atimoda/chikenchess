@@ -177,7 +177,8 @@ export type ChickenEngine = {
   // `off`: with a staff, one of it in the back wing's hand, carried in this pose (the two Boomerangs)
   // `back`: the back wing holds the item (the second Boomerang): with `off`, carried there, and the item itself is not
   // shown; without, the back wing moves as the front wing would. The front wing rests
-  setHeld: (held: { svg: string; itemKey?: string; angle: number; kick: number; pull?: number; throwing?: boolean; atHand?: boolean; consumable?: { upright: number; progress?: number }; bow?: { x: number; stroke: number } | null; rig?: HeldRig | null; archery?: { x: number; y: number; arrow: string | null; string: [number, number, number, number] } | null; staff?: HeldStaff | null; off?: HeldStaff | null; back?: boolean; swap?: boolean; charging?: boolean } | null) => void
+  // size: how big the item is drawn (1 when missing); its points (rig, grips, heldPoint's) are in the drawing's own units
+  setHeld: (held: { svg: string; itemKey?: string; size?: number; angle: number; kick: number; pull?: number; throwing?: boolean; atHand?: boolean; consumable?: { upright: number; progress?: number }; bow?: { x: number; stroke: number } | null; rig?: HeldRig | null; archery?: { x: number; y: number; arrow: string | null; string: [number, number, number, number] } | null; staff?: HeldStaff | null; off?: HeldStaff | null; back?: boolean; swap?: boolean; charging?: boolean } | null) => void
   // the melee swing: the wing turns to `angle` (screen radians) and stretches out to `reach` px from her
   // shoulder; a held item rides on the wing tip. `t` 0..1 eases the wing out and back in. `size`: how much bigger
   // the item is drawn at the height of the blow (×, a charged strong blow)
@@ -2726,7 +2727,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const head = ctm(el.head), pivot = ctm(el.heldPivot)
       if (head && pivot) { const m = new DOMPoint(mouthAt.x, mouthAt.y).matrixTransform(head).matrixTransform(pivot.inverse()); anchorX = m.x; anchorY = m.y }
     }
-    const pivX = rig?.x ?? 0, pivY = rig?.y ?? 0
+    const size = heldItem?.size ?? 1, grown = size === 1 ? '' : ` scale(${size})`
+    const pivX = (rig?.x ?? 0) * size, pivY = (rig?.y ?? 0) * size
     // an instrument in her mouth: her head comes in front of the wing that holds it (the beak on the mouthpiece)
     const headFront = rig?.at === 'mouth'
     // held by the back wing and moving (the second Boomerang winding, hitting): the item is drawn behind her body
@@ -2735,7 +2737,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (headFront !== (el.neck.nextElementSibling === el.heldPivot)) el.body.insertBefore(el.neck, headFront ? el.heldPivot : el.wing)
     // a point of the item's drawing in the held pivot's frame (from the shoulder), as drawn this frame
     const onItem = (x: number, y: number) => {
-      const r = heldA / DEG, c = Math.cos(r), sn = Math.sin(r), qx = x - pivX - (heldItem?.kick ?? 0), qy = y - pivY
+      const r = heldA / DEG, c = Math.cos(r), sn = Math.sin(r), qx = x * size - pivX - (heldItem?.kick ?? 0), qy = y * size - pivY
       return { x: anchorX + qx * c - qy * sn, y: anchorY + qx * sn + qy * c }
     }
     // the wing (or the back wing) turned and stretched from the shoulder until its tip touches (x, y); with the rig's
@@ -2759,7 +2761,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       const progress = consumable.progress ?? 0
       const reach = smooth(clamp(progress <= 0.65 ? progress / 0.65 : (1 - progress) / 0.35, 0, 1))
       const upright = consumableAngle
-      const contact = consumable.upright === -90 ? { x: 52, y: 0 } : { x: 15, y: -10 }
+      const contact = consumable.upright === -90 ? { x: 52 * size, y: 0 } : { x: 15 * size, y: -10 * size }
       const r = upright / DEG
       const head = reach > 0 ? ctm(el.head) : null, pivot = reach > 0 ? ctm(el.heldPivot) : null
       if (head && pivot && reach > 0) {
@@ -2817,20 +2819,20 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       else a = heldArtA
       el.held.style.opacity = consumable?.progress !== undefined ? String(1 - clamp((consumable.progress - 0.75) / 0.25, 0, 1)) : '1'
       el.held.setAttribute('transform', consumable
-        ? `translate(${handX} ${handY}) rotate(${consumableAngle})`
+        ? `translate(${handX} ${handY}) rotate(${consumableAngle})${grown}`
         // a staff: its grip point on the hand (carried) or on the wing's tip (swinging, bigger at the height of a charged blow)
         : staff ? (swingNow
-          ? `rotate(${tipRig.toFixed(1)}) translate(${wingLen.toFixed(1)} 0) rotate(${(staffSwingA - tipRig).toFixed(1)}) scale(${(1 + ((swingNow.size ?? 1) - 1) * smooth(clamp(swingNow.t, 0, 1))).toFixed(3)}) translate(${(-staff.gripX).toFixed(2)} ${(-staff.gripY).toFixed(2)})`
-          : `translate(${handX.toFixed(2)} ${handY.toFixed(2)}) rotate(${staff.angle.toFixed(1)}) translate(${(-staff.gripX).toFixed(2)} ${(-staff.gripY).toFixed(2)})`)
-        : rig ? `translate(${anchorX.toFixed(2)} ${anchorY.toFixed(2)}) rotate(${a.toFixed(1)}) translate(${(-heldItem.kick - pivX).toFixed(2)} ${(-pivY).toFixed(2)})`
-        : `${heldItem.atHand && !swingNow ? `translate(${handX} ${handY}) ` : ''}rotate(${a.toFixed(1)})${at} translate(${(-(heldItem.atHand && !swingNow ? 0 : heldItem.kick)).toFixed(1)} 0)` )
+          ? `rotate(${tipRig.toFixed(1)}) translate(${wingLen.toFixed(1)} 0) rotate(${(staffSwingA - tipRig).toFixed(1)}) scale(${(size * (1 + ((swingNow.size ?? 1) - 1) * smooth(clamp(swingNow.t, 0, 1)))).toFixed(3)}) translate(${(-staff.gripX).toFixed(2)} ${(-staff.gripY).toFixed(2)})`
+          : `translate(${handX.toFixed(2)} ${handY.toFixed(2)}) rotate(${staff.angle.toFixed(1)})${grown} translate(${(-staff.gripX).toFixed(2)} ${(-staff.gripY).toFixed(2)})`)
+        : rig ? `translate(${anchorX.toFixed(2)} ${anchorY.toFixed(2)}) rotate(${a.toFixed(1)}) translate(${(-heldItem.kick - pivX).toFixed(2)} ${(-pivY).toFixed(2)})${grown}`
+        : `${heldItem.atHand && !swingNow ? `translate(${handX} ${handY}) ` : ''}rotate(${a.toFixed(1)})${at} translate(${(-(heldItem.atHand && !swingNow ? 0 : heldItem.kick)).toFixed(1)} 0)${grown}` )
       if (throwTransition.active() && heldItem.throwing && !swingNow && consumable?.progress === undefined) {
         const angle = consumable ? consumableAngle : a
         const atHand = !!consumable || heldItem.atHand
         const x = atHand ? handX : -heldItem.kick * Math.cos(angle / DEG)
         const y = atHand ? handY : -heldItem.kick * Math.sin(angle / DEG)
         const animated = throwTransition.sample({ x, y, angle, handX: x, handY: y }, frameNow, R.throwPoseSpeed)
-        el.held.setAttribute('transform', `translate(${animated.x} ${animated.y}) rotate(${animated.angle})`)
+        el.held.setAttribute('transform', `translate(${animated.x} ${animated.y}) rotate(${animated.angle})${grown}`)
         handX = animated.handX; handY = animated.handY; wingToHand()
       }
     }
@@ -2854,7 +2856,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
     if (!!off !== heldOffOn) { heldOffOn = !!off; el.heldOff.style.display = off ? '' : 'none' }
     if (off) {
       if (heldOffSvg !== heldSvg) { heldOffSvg = heldSvg; el.heldOff.innerHTML = heldSvg }
-      el.heldOff.setAttribute('transform', `translate(${armTip.x} ${armTip.y}) rotate(${off.angle.toFixed(1)}) translate(${(-off.gripX).toFixed(2)} ${(-off.gripY).toFixed(2)})`)
+      el.heldOff.setAttribute('transform', `translate(${armTip.x} ${armTip.y}) rotate(${off.angle.toFixed(1)})${grown} translate(${(-off.gripX).toFixed(2)} ${(-off.gripY).toFixed(2)})`)
     }
     // Ken's Rabada: the tail sweeps down and forward, under her, and back
     if (arms || human) {
@@ -2875,7 +2877,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
         // hand, along the aim. So does one whose hand point is the wing's and out of an arm's reach (humFar). The
         // blow's wing goes with it, so the item stays in the hand as it leaves for a swing
         const sk = HUMAN_SKEL[human.skel], arm = sk.upper + sk.fore
-        humFar = !!rig?.hand && rig.at !== 'mouth' && Math.hypot(rig.hand.x - pivX, rig.hand.y - pivY) > arm
+        humFar = !!rig?.hand && rig.at !== 'mouth' && Math.hypot(rig.hand.x * size - pivX, rig.hand.y * size - pivY) > arm
         const plain = !!heldItem && !swingNow && !heldItem.back && (!rig || (humFar && rig.at !== 'mouth')) && !staff && !heldItem.atHand && !consumable && !bow && !heldItem.throwing
         if (plain) { hum.gripA = heldA / DEG; hum.gripOut = Math.max(0, arm * 0.66 - Math.hypot(pivX, pivY)) }
         hum.grip += ((plain ? 1 : 0) - hum.grip) * Math.min(1, frameDt * 14)
@@ -3338,6 +3340,8 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
       // an item with a rig turns around its pivot, which sits on her shoulder or mouth
       const rig = heldItem && !swingNow && !heldItem.consumable && !heldItem.atHand && !heldItem.throwing ? heldItem.rig ?? null : null
       if (rig) { x -= rig.x; y -= rig.y }
+      const size = heldItem?.size ?? 1
+      x *= size; y *= size
       const mouth = rig?.at === 'mouth' ? rigMatrix(el.head) : null
       const p = hand ? new DOMPoint(hx, hy).matrixTransform(hand) : mouth ? new DOMPoint(mouthAt.x, mouthAt.y).matrixTransform(mouth) : shoulder()
       const k = R.scale * pose.puff

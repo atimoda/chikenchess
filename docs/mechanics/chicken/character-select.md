@@ -110,20 +110,20 @@ As skins artísticas da Chi (Chisograph, Chi Tech, Chiridescense, Chy Gradients,
 
 ## Destreza nos instrumentos
 
-`lib/pigchicken/instrument-skill.ts`; aplicada em `lib/pigchicken/combat.ts` (`setInstrumentDex`, `def()`, `detuneNow`, o teste de Atirar). A categoria do instrumento na mão (pela tabela de `shotClass` em `souls.ts`: sopros, cordas, teclas, percussão) dá o nível dele. Em **Avançado** o instrumento toca exatamente como está configurado; antes da primeira escolha confirmada, também. Os números são multiplicadores sobre os do instrumento (com a postura de dinâmica já aplicada):
+`lib/pigchicken/instrument-skill.ts`; aplicada em `lib/pigchicken/combat.ts` (`setInstrumentDex`, `def()`, `detuneNow`). A categoria do instrumento na mão (pela tabela de `shotClass` em `souls.ts`: sopros, cordas, teclas, percussão) dá o nível dele. Em **Avançado** o instrumento toca exatamente como está configurado; antes da primeira escolha confirmada, também. Os números são multiplicadores sobre os do instrumento (com a postura de dinâmica já aplicada):
 
-| Nível | Notas por segundo | Velocidade | Alcance | Dano (e explosão) | Espalhamento | Recarga e carga | Espera do golpe | Duração do golpe | Dano do golpe | Desafinação | Falha |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Desastre | 0,6 | 0,75 | 0,7 | 0,55 | 2,5 | 1,6 | 1,8 | 1,5 | 0,6 | até 0,7 semitom | 25% |
-| Iniciante | 0,75 | 0,85 | 0,82 | 0,72 | 1,7 | 1,3 | 1,4 | 1,25 | 0,78 | até 0,3 | 8% |
-| Intermediário | 0,9 | 0,93 | 0,92 | 0,88 | 1,25 | 1,12 | 1,15 | 1,1 | 0,9 | até 0,1 | — |
-| Avançado | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | — | — |
-| Especialista | 1,08 | 1,05 | 1,05 | 1,1 | 0,9 | 0,92 | 0,92 | 0,95 | 1,08 | — | — |
-| Mestre | 1,16 | 1,1 | 1,1 | 1,2 | 0,8 | 0,85 | 0,85 | 0,9 | 1,16 | — | — |
-| Virtuoso | 1,25 | 1,15 | 1,15 | 1,3 | 0,65 | 0,75 | 0,75 | 0,85 | 1,25 | — | — |
+| Nível | Notas por segundo | Velocidade | Alcance | Dano (e explosão) | Espalhamento | Recarga e carga | Espera do golpe | Duração do golpe | Dano do golpe | Desafinação |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Desastre | 0,6 | 0,75 | 0,7 | 0,55 | 2,5 | 1,6 | 1,8 | 1,5 | 0,6 | até 0,7 semitom |
+| Iniciante | 0,75 | 0,85 | 0,82 | 0,72 | 1,7 | 1,3 | 1,4 | 1,25 | 0,78 | até 0,3 |
+| Intermediário | 0,9 | 0,93 | 0,92 | 0,88 | 1,25 | 1,12 | 1,15 | 1,1 | 0,9 | até 0,1 |
+| Avançado | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | — |
+| Especialista | 1,08 | 1,05 | 1,05 | 1,1 | 0,9 | 0,92 | 0,92 | 0,95 | 1,08 | — |
+| Mestre | 1,16 | 1,1 | 1,1 | 1,2 | 0,8 | 0,85 | 0,85 | 0,9 | 1,16 | — |
+| Virtuoso | 1,25 | 1,15 | 1,15 | 1,3 | 0,65 | 0,75 | 0,75 | 0,85 | 1,25 | — |
 
 - **Desafinação**: as notas vagueiam devagar para cima e para baixo, até o máximo do nível, numa curva própria de cada player (soma de três senos). Vale para todas as notas do instrumento, inclusive as sustentadas, somada à desafinação de fábrica e à das almas.
-- **Falha**: cada aperto de Atirar tem essa chance de não sair. O instrumento solta um guincho seco e não responde por 0,35 s (como a bicada de uma alma).
+- **Todo aperto toca** (desde 29/12, v2.42.1): nenhum nível falha a nota. Antes, Desastre falhava 25% dos apertos de Atirar e Iniciante 8%, e o instrumento travava por 0,35 s.
 - Vale para o Player 1 (`p1`) no Pátio, local e online (cada navegador simula os próprios tiros). Os outros players locais e os bots tocam como configurado. Notas rebatidas (`rebate`) não têm categoria e não mudam.
 
 ## Influência das Habilidades no boneco

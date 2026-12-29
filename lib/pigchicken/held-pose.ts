@@ -43,7 +43,7 @@ export function heldItemPose(combat: Combat, now: number, bow?: { x: number; str
   const elev = aimElevation(combat.aimAngle, face)
   const pair = staff && !!held && d.returnThrow && !d.deck
   return {
-    svg: parts?.body ?? svg, itemKey: id, angle: combat.throwCharge > 0 ? combat.throwAngle : combat.aimAngle,
+    svg: parts?.body ?? svg, itemKey: id, size: d.artScale, angle: combat.throwCharge > 0 ? combat.throwAngle : combat.aimAngle,
     kick: combat.kick + pull, pull,
     throwing: !swinging && combat.throwCharge > 0,
     atHand: isStaff(d) || d.consumable || (d.reticle === 'grenade' && d.fireMode === 'charge') || (charge > 0 && !drawing),
