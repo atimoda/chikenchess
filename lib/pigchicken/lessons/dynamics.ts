@@ -44,8 +44,8 @@ export const dynamics: LessonGame = {
   rewardTime: c => c.q.length * 0.34 + 1,
   finale: () => {
     const out: Cue[] = [], up = [57, 60, 64, 69, 72, 76, 81, 84, 88]
-    up.forEach((m, k) => out.push({ at: k * 0.16, i: LANTERN + k, s: note('grandPiano', m, 1.2, 0.15 + k * 0.09) }))
-    return [...out, { at: 1.6, s: [45, 57, 64, 69, 72, 76, 81].map(m => note('grandPiano', m, 2.4, 0.8)) }]
+    up.forEach((m, k) => out.push({ at: k * 0.16, i: LANTERN + k, s: note('grandPiano', m, 1.2, 0.12 + k * 0.05) }))
+    return [...out, { at: 1.6, s: [45, 57, 64, 69, 72, 76, 81].map(m => note('grandPiano', m, 2.4, 0.4)) }]
   },
   solve: c => c.s.at[0] < c.q.length ? { i: 0, x: wantedOf(c, c.s.at[0]) } : null,
 }
