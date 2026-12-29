@@ -1,10 +1,10 @@
 // Habilidades (Healer, Crowd Control, Tank, Fragger): the character selection's third diagram. Each ability bends the
 // numbers of the character's class (Chi base × the class's factor, species.ts) by a percentage of its own, in
-// proportion to the Destreza it got: at Virtuoso (50%) its whole profile, at 25% half of it, at 0% nothing. The
-// profiles roughly cancel out when the 100% is split evenly, so an even split is close to the class as it is.
+// proportion to the level it got: at Virtuoso its whole profile, at Avançado half of it, at Desastre nothing. The
+// profiles roughly cancel out when the levels are split evenly, so an even split is close to the class as it is.
 // Pure rules, no DOM.
 import type { ChickenParams } from './params'
-import { DEX_MAX, normalizeShares } from './dexterity'
+import { DEX_MAX, normalizeLevels } from './dexterity'
 
 export const ROLE_IDS = ['healer', 'control', 'tank', 'fragger'] as const
 export type RoleId = (typeof ROLE_IDS)[number]
@@ -25,13 +25,13 @@ export const ROLE_INFLUENCE: Record<RoleId, Partial<Record<NumKey, number>>> = {
   fragger: { walkSpeed: 12, runMultiplier: 8, acceleration: 20, deceleration: 20, runBoost: 20, jumpHeight: 8, maxHp: -20, scale: -8, weight: -20, knockbackTaken: 20, regenRate: -30, regenDelay: 20 },
 }
 
-export type RoleShares = Record<RoleId, number>
+export type RoleLevels = Record<RoleId, number>
 
-/** Shares (0..50 each, adding up to 100) in ROLE_IDS order, as an object. */
-export const rolesOf = (shares: number[]): RoleShares => Object.fromEntries(ROLE_IDS.map((id, i) => [id, shares[i] ?? 0])) as RoleShares
+/** Levels (0..DEX_MAX each, dexterity.ts) in ROLE_IDS order, as an object. */
+export const rolesOf = (levels: number[]): RoleLevels => Object.fromEntries(ROLE_IDS.map((id, i) => [id, levels[i] ?? 0])) as RoleLevels
 
 /** The factor each number gets from the abilities (1: unchanged; never under 0.1). */
-export function roleFactors(roles: RoleShares | null): Partial<Record<NumKey, number>> {
+export function roleFactors(roles: RoleLevels | null): Partial<Record<NumKey, number>> {
   if (!roles) return {}
   const sum: Partial<Record<NumKey, number>> = {}
   for (const id of ROLE_IDS) {
@@ -45,7 +45,7 @@ export function roleFactors(roles: RoleShares | null): Partial<Record<NumKey, nu
 }
 
 /** A class's numbers (speciesParams' result) bent by the abilities; null leaves them as they are. */
-export function roleParams(params: ChickenParams, roles: RoleShares | null): ChickenParams {
+export function roleParams(params: ChickenParams, roles: RoleLevels | null): ChickenParams {
   const f = roleFactors(roles)
   const keys = Object.keys(f) as NumKey[]
   if (!keys.length) return params
@@ -59,15 +59,16 @@ export function roleParams(params: ChickenParams, roles: RoleShares | null): Chi
 
 // ---------- online: Player 1's look carries the abilities to the others (the game server keeps short word keys) ----------
 const NET_KEY = 'netRoles'
-/** her look as it goes online, with the abilities' shares (healer-control-tank-fragger) when she has chosen them */
-export function withNetRoles<T extends Record<string, string>>(look: T, roles: RoleShares | null): T | (T & Record<string, string>) {
+/** her look as it goes online, with the abilities' levels (healer-control-tank-fragger) when she has chosen them */
+export function withNetRoles<T extends Record<string, string>>(look: T, roles: RoleLevels | null): T | (T & Record<string, string>) {
   if (!roles) return look
   return { ...look, [NET_KEY]: ROLE_IDS.map(id => Math.round(roles[id] ?? 0)).join('-') }
 }
-/** a look that came from another browser: the look without the key and the abilities it carried (null: none) */
-export function readNetRoles(look: Record<string, string> | null): { look: Record<string, string> | null; roles: RoleShares | null } {
+/** a look that came from another browser: the look without the key and the abilities it carried (null: none; the
+ *  percentages of a browser not updated yet are read as levels) */
+export function readNetRoles(look: Record<string, string> | null): { look: Record<string, string> | null; roles: RoleLevels | null } {
   if (!look || !(NET_KEY in look)) return { look, roles: null }
   const { [NET_KEY]: raw, ...rest } = look
   const parts = String(raw).split('-').map(Number)
-  return { look: rest, roles: parts.length === ROLE_IDS.length && parts.every(Number.isFinite) ? rolesOf(normalizeShares(parts, ROLE_IDS.length)) : null }
+  return { look: rest, roles: parts.length === ROLE_IDS.length && parts.every(Number.isFinite) ? rolesOf(normalizeLevels(parts, ROLE_IDS.length)) : null }
 }

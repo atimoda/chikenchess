@@ -5,9 +5,9 @@
 import { msg } from '../i18n'
 import { LOOK_ART, type ChickenLook } from './look-art'
 import { variantClass } from './beast-art'
-import { evenShares, normalizeShares } from './dexterity'
+import { evenLevels, normalizeLevels } from './dexterity'
 import { liveDefault } from '../game-defaults'
-import { ROLE_IDS, ROLE_LABEL, rolesOf, type RoleShares } from './roles'
+import { ROLE_IDS, ROLE_LABEL, rolesOf, type RoleLevels } from './roles'
 
 export type CharClassId = 'chi' | 'pig' | 'ken' | 'muie' | 'homi'
 type Klass = ReturnType<typeof variantClass>
@@ -69,25 +69,26 @@ export const SPECIALTIES: { id: SpecialtyId; label: string; cats: { id: string; 
 ]
 
 // Especialidade de fábrica of each class (Instrumentos: Sopros, Cordas, Teclas, Percussão; Armas: Armas Leves, Pesadas,
-// Utilitárias; Habilidades: Healer, Crowd Control, Tank, Fragger): Chi is a healer and an assassin with a bird's
-// winds, Pig a tank that holds the field with the drums and heavy weapons, Ken a fragger with strings and light
-// weapons; Muié and Homi split evenly. Picking a class starts from it. These are the code's: the admin's "Salvar no
-// game" on the selection saves the game's own (part 'classDex' of lib/game-defaults.ts), which CLASS_DEX follows.
+// Utilitárias; Habilidades: Healer, Crowd Control, Tank, Fragger), in levels from 0 Desastre to 6 Virtuoso, each
+// diagram adding up to 8 (dexterity.ts): Chi is a healer and an assassin, Pig a tank that holds the field with heavy
+// weapons, Ken a fragger and a tank; Muié and Homi split their abilities evenly. Picking a class starts from it.
+// These are the code's: the admin's "Salvar no game" on the selection saves the game's own (part 'classDex' of
+// lib/game-defaults.ts), which CLASS_DEX follows.
 export type ClassDex = Record<CharClassId, Record<SpecialtyId, number[]>>
 export const CODE_CLASS_DEX: ClassDex = {
-  chi: { instruments: [40, 25, 20, 15], weapons: [50, 15, 35], roles: [47, 3, 3, 47] },
-  pig: { instruments: [20, 15, 25, 40], weapons: [15, 50, 35], roles: [3, 47, 47, 3] },
-  ken: { instruments: [25, 40, 20, 15], weapons: [50, 20, 30], roles: [15, 20, 15, 50] },
-  muie: { instruments: [25, 25, 25, 25], weapons: [34, 33, 33], roles: [25, 25, 25, 25] },
-  homi: { instruments: [25, 25, 25, 25], weapons: [34, 33, 33], roles: [25, 25, 25, 25] },
+  chi: { instruments: [0, 3, 0, 5], weapons: [5, 0, 3], roles: [4, 0, 0, 4] },
+  pig: { instruments: [5, 0, 2, 1], weapons: [0, 6, 2], roles: [0, 4, 4, 0] },
+  ken: { instruments: [4, 4, 0, 0], weapons: [2, 1, 5], roles: [1, 0, 3, 4] },
+  muie: { instruments: [0, 1, 6, 1], weapons: [3, 3, 2], roles: [2, 2, 2, 2] },
+  homi: { instruments: [0, 2, 0, 6], weapons: [3, 3, 2], roles: [2, 2, 2, 2] },
 }
 /** The classes' Especialidade as a saved part reads: every class and diagram whole (a missing or broken one: the
- *  code's; shares that do not add up to 100: made to). */
+ *  code's; percentages, saved before 29/12/2026: as levels). */
 export function classDexOver(raw: unknown): ClassDex {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Record<string, unknown> | undefined>
   return Object.fromEntries(CHAR_CLASSES.map(c => [c.id, Object.fromEntries(SPECIALTIES.map(s => {
     const v = r[c.id]?.[s.id]
-    return [s.id, Array.isArray(v) && v.length === s.cats.length ? normalizeShares(v, s.cats.length) : [...CODE_CLASS_DEX[c.id][s.id]]]
+    return [s.id, Array.isArray(v) && v.length === s.cats.length ? normalizeLevels(v, s.cats.length) : [...CODE_CLASS_DEX[c.id][s.id]]]
   }))])) as ClassDex
 }
 /** The game's Especialidade de fábrica of each class: the saved one, else the code's (kept current in place). */
@@ -102,15 +103,16 @@ const KEY = 'chickenchess:character-pick:v1'
 const PENDING = 'chickenchess:character-pick-pending'
 
 const breedExists = (id: unknown): id is string => typeof id === 'string' && LOOK_ART.BREEDS.some(b => b.id === id && !b.npc)
-export const defaultDex = (): Record<SpecialtyId, number[]> => Object.fromEntries(SPECIALTIES.map(s => [s.id, evenShares(s.cats.length)])) as Record<SpecialtyId, number[]>
+export const defaultDex = (): Record<SpecialtyId, number[]> => Object.fromEntries(SPECIALTIES.map(s => [s.id, evenLevels(s.cats.length)])) as Record<SpecialtyId, number[]>
 
-/** A saved pick made whole and safe (an unknown race: the Caipira; shares that do not add up: an even split). */
+/** A saved pick made whole and safe (an unknown race: the Caipira; diagrams saved as percentages, before 29/12/2026:
+ *  as levels; broken ones: an even split). */
 export function normalizePick(raw: unknown): CharacterPick {
   const r = (raw && typeof raw === 'object' ? raw : {}) as { breed?: unknown; dex?: Record<string, unknown> }
   const dex = r.dex && typeof r.dex === 'object' ? r.dex : {}
   return {
     breed: breedExists(r.breed) ? r.breed : 'caipira',
-    dex: Object.fromEntries(SPECIALTIES.map(s => [s.id, normalizeShares(dex[s.id], s.cats.length)])) as Record<SpecialtyId, number[]>,
+    dex: Object.fromEntries(SPECIALTIES.map(s => [s.id, normalizeLevels(dex[s.id], s.cats.length)])) as Record<SpecialtyId, number[]>,
   }
 }
 
@@ -150,8 +152,8 @@ export function takePickedLook(): ChickenLook | null {
 }
 
 // the abilities of a pick, as the engine takes them (stable object while the pick does not change)
-let rolesFor: CharacterPick | null = null, rolesNow: RoleShares | null = null
-export function pickRoles(p: CharacterPick | null = getCharacterPick()): RoleShares | null {
+let rolesFor: CharacterPick | null = null, rolesNow: RoleLevels | null = null
+export function pickRoles(p: CharacterPick | null = getCharacterPick()): RoleLevels | null {
   if (!p) return null
   if (p !== rolesFor) { rolesFor = p; rolesNow = rolesOf(p.dex.roles) }
   return rolesNow

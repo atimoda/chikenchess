@@ -1545,7 +1545,7 @@ export function createCombat() {
   const bareDef = (): ItemDef => lastBody?.species === 'pig' ? items.chainBlow : lastBody?.species === 'fox' ? items.tailBlow : lastBody?.species === 'human' ? items.punchBlow : items.wing
   // the strong blow charged with an empty hand (Pig, Ken) has no item: this stands in for it
   const BARE: Owned = { item: 'wing', ammo: 0, durability: 0 }
-  // Destreza nos instrumentos (lib/pigchicken/instrument-skill.ts): each player's shares of the instruments diagram,
+  // Destreza nos instrumentos (lib/pigchicken/instrument-skill.ts): each player's levels in the instruments diagram,
   // and the instrument in hand with the numbers of its level (cached per instrument and level)
   const instrumentDex = new Map<string, number[]>()
   const skilledDefs = new WeakMap<ItemDef, Map<number, ItemDef>>()
@@ -5862,7 +5862,7 @@ export function createCombat() {
     get converted() { return conv },
     setMusicOut(o: MusicOut) { out = o },
     /** A player's shares of the instruments diagram (Sopros, Cordas, Teclas, Percussão); null: the instruments as configured. */
-    setInstrumentDex(id: string, shares: readonly number[] | null) { if (shares) instrumentDex.set(id, [...shares]); else instrumentDex.delete(id) },
+    setInstrumentDex(id: string, levels: readonly number[] | null) { if (levels) instrumentDex.set(id, [...levels]); else instrumentDex.delete(id) },
     setQuantize(v: boolean) { quantizeAll = v },
     bullets, thrown, targets, pickups, sparks, texts, racks, chests, seats, enemyEffects, headgear,
     /** the share of a frame this browser's players live now: less than 1 in the micropausa of a hit */
