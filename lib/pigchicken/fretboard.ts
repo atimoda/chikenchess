@@ -36,8 +36,8 @@ export type FretboardParams = {
   tonic: number; scale: ScaleId; frets: number; label: FretboardLabel
   // the presentation, and the seconds from one note to the next
   intro: boolean; introGap: number
-  // the glint round the notes to find, and the seconds without a press before the round's note comes again (0: never)
-  glint: boolean; again: number
+  // the glint round the notes to find, whether it runs again at each right note, and the seconds without a press before the round's note comes again (0: never)
+  glint: boolean; glintHit: boolean; again: number
   // a round done: its notes played in a row, from the lowest to the highest, and the seconds from one to the next
   replay: boolean; replayGap: number
   clear: WinEvent // what else a round done does
@@ -47,17 +47,17 @@ export const FRETBOARD_LIMITS = { rounds: [1, 7], misses: [0, 30], tonic: [0, 11
 export const FRETBOARD_LABELS: readonly FretboardLabel[] = ['degree', 'name', 'none']
 export const defaultFretboard = (): FretboardParams => ({
   rounds: 7, misses: 10, missesIn: 'game', tonic: 5, scale: 'major', frets: 13, label: 'degree', intro: true, introGap: 0.13,
-  glint: true, again: 7, replay: true, replayGap: 0.28, clear: noWinEvent(), win: winEventWith(['key'], { height: 700 }),
+  glint: true, glintHit: true, again: 7, replay: true, replayGap: 0.28, clear: noWinEvent(), win: winEventWith(['key'], { height: 700 }),
 })
 export function normalizeFretboard(raw: unknown): FretboardParams {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, d = defaultFretboard()
   const n = (k: keyof typeof FRETBOARD_LIMITS, per = 1) => typeof o[k] === 'number' && Number.isFinite(o[k]) ? Math.round(Math.max(FRETBOARD_LIMITS[k][0], Math.min(FRETBOARD_LIMITS[k][1], o[k] as number)) * per) / per : d[k]
-  const on = (k: 'intro' | 'glint' | 'replay') => typeof o[k] === 'boolean' ? o[k] as boolean : d[k]
+  const on = (k: 'intro' | 'glint' | 'glintHit' | 'replay') => typeof o[k] === 'boolean' ? o[k] as boolean : d[k]
   return {
     rounds: n('rounds'), misses: n('misses'), missesIn: o.missesIn === 'round' ? 'round' : 'game',
     tonic: n('tonic'), scale: typeof o.scale === 'string' && Object.hasOwn(SCALES, o.scale) ? o.scale as ScaleId : d.scale, frets: n('frets'),
     label: FRETBOARD_LABELS.includes(o.label as FretboardLabel) ? o.label as FretboardLabel : d.label,
-    intro: on('intro'), introGap: n('introGap', 100), glint: on('glint'), again: n('again'), replay: on('replay'), replayGap: n('replayGap', 100),
+    intro: on('intro'), introGap: n('introGap', 100), glint: on('glint'), glintHit: on('glintHit'), again: n('again'), replay: on('replay'), replayGap: n('replayGap', 100),
     clear: normalizeWinEvent(o.clear, d.clear), win: normalizeWinEvent(o.win, d.win),
   }
 }
@@ -195,6 +195,11 @@ export function stepFretboard(s: FretboardState, p: FretboardParams, dt: number,
   else if (s.phase === 'won' && decides && before < PRIZE_AT && s.t >= PRIZE_AT) out.push({ kind: 'prize' })
   return out
 }
+/** A right note: the glint runs again round the ones left. While it is still running it goes one turn back, to the same
+ *  place of the border, so notes played fast do not make it blink. */
+export function glintAgain(s: FretboardState, p: FretboardParams) {
+  if (p.glintHit && s.hintT > HINT_TIME / 2) s.hintT = s.hintT < HINT_TIME ? s.hintT - HINT_TIME / 2 : 0
+}
 /** Somebody plays a note. */
 export function pressNote(s: FretboardState, p: FretboardParams, i: number): FretboardEvent[] {
   const out: FretboardEvent[] = [], board = boardOf(p), n = board.notes[i]
@@ -203,7 +208,7 @@ export function pressNote(s: FretboardState, p: FretboardParams, i: number): Fre
   if (s.phase !== 'play') return out
   s.quiet = 0
   if (n.degree === degreeNow(s)) {
-    s.lit.add(i)
+    s.lit.add(i); glintAgain(s, p)
     if (s.lit.size === board.same[n.degree].length) { enter(s, 'clear'); s.replayed = 0; out.push({ kind: 'clear' }) }
     return out
   }
