@@ -1,11 +1,13 @@
 // The four games in time, drawn: A roda da clave, A roda que manca, A carreta de duas rodas and Metade para cada um.
 import { humanIdle, type HumanPose } from "@/lib/chicken/humanoid"
+import { t } from "@/lib/i18n"
 import { CLAVE_LAMP, CLAVE_STEPS, clavePattern } from "@/lib/pigchicken/lessons/clave"
 import { HOCKET_BAR, HOCKET_STEPS, halvesOf, mineHocket } from "@/lib/pigchicken/lessons/hocket"
 import { METER_SLAB, groupsOf, meterPattern } from "@/lib/pigchicken/lessons/meter"
 import { POLY_MARK, minePoly, polyPattern, wheelsOf } from "@/lib/pigchicken/lessons/poly"
-import { bpmOf, stepNow, type Pattern } from "@/lib/pigchicken/lessons/rhythm"
-import { INK, box, disc, ease, glowOf, hopOf, personOf, poly, text } from "./pen"
+import { bpmOf, lapTime, stepNow, type Pattern } from "@/lib/pigchicken/lessons/rhythm"
+import { drawCouples } from "./dance-floor"
+import { INK, Pen, SANS, box, disc, ease, glowOf, hopOf, personOf, poly, text } from "./pen"
 import { fallenOf, type LessonDraw, type View } from "./view"
 
 const runs = (o: View) => o.s.phase === "show" || o.s.phase === "play"
@@ -17,22 +19,44 @@ const leaving = (o: View, k: number, gone: number, time = 1) => k >= gone ? 1 : 
 
 // ---------- A roda da clave ----------
 const WHEEL = { x: 550, y: 262, r: 186 }
-const DRESS = ["#d8433b", "#f0a02c", "#2f8f83", "#7a4fa3", "#e0709a"], SHIRT = ["#f3e6c8", "#ffffff", "#f7d58c", "#cfe3ea", "#f3e6c8"]
-const SKINS = ["#a96b43", "#f0c39c", "#7a4a2f", "#c98a5e", "#8f5a38"]
-const sway = (side: number): HumanPose => ({ ...humanIdle({ skel: "adult", zombiePose: false }, 0), lean: 5 * side, head: -4 * side, hipDx: 5 * side, armF: { a: 66, b: 24 }, armB: { a: 48, b: 40 }, footF: { x: 6 + 6 * side, y: side > 0 ? 6 : 0, pitch: 0 }, footB: { x: -10 + 4 * side, y: side < 0 ? 6 : 0, pitch: 0 } })
+/** s of the count before her turn. */
+const COUNT = 4
+// "Sua vez em... 4, 3, 2, 1" over the lamps of the rounds; the number comes up strong each second and fades
+function drawCount(p: Pen, left: number, waiting: boolean) {
+  const y = -66, size = 34, n = Math.ceil(left)
+  if (waiting) { const s = t("Sua vez!"); p.put(`clave-now:${s}`, 420, 64, g => text(g, s, 0, 0, size + 6, "#ffe9b5", { edge: "#3a1220" }), WHEEL.x, y); return }
+  if (left <= 0 || n > COUNT) return
+  const s = t("Sua vez em..."), lay = (g: CanvasRenderingContext2D, num: boolean) => {
+    g.font = `800 ${size}px ${SANS}`
+    const w = g.measureText(s).width, all = w + 46
+    if (num) text(g, String(n), all / 2 - 16, 0, size + 14, "#ffd24a", { edge: "#3a1220" }); else text(g, s, -all / 2 + w / 2, 0, size, "#fff3dc", { edge: "#3a1220" })
+  }
+  p.put(`clave-count:${s}`, 520, 72, g => lay(g, false), WHEEL.x, y)
+  const gone = n - left
+  p.put(`clave-count:${s}:${n}`, 520, 72, g => lay(g, true), WHEEL.x, y, { alpha: gone < 0.55 ? 1 : 1 - (gone - 0.55) / 0.45 })
+}
 export const drawClave: LessonDraw = (p, o) => {
-  const pat = clavePattern(o.v, o.s.round), at = head(o, pat), hits = pat.hits[0], show = seesAll(o)
+  const pat = clavePattern(o.v, o.s.round), at = head(o, pat), hits = pat.hits[0], show = seesAll(o), listening = o.s.phase === "show"
+  const left = listening ? lapTime(pat) * (o.v.demo as number) - o.s.t : 0
   p.put("clave-wheel", 460, 460, g => {
     disc(g, 0, 0, 222, "#5d1f33"); disc(g, 0, 0, 210, "#8b2f42"); disc(g, 0, 0, 150, "#f4d9a0"); disc(g, 0, 0, 140, "#b8404a")
     for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 - Math.PI / 2; g.strokeStyle = "#f4d9a0"; g.lineWidth = 4; g.beginPath(); g.moveTo(Math.cos(a) * 152, Math.sin(a) * 152); g.lineTo(Math.cos(a) * 164, Math.sin(a) * 164); g.stroke() }
   }, WHEEL.x + o.shake, WHEEL.y)
+  // her turn: the lamps she has to play stay on, low; each stroke of hers blinks green, or red where it fell
+  const waits = o.s.phase === "play" && o.c.lit
   for (let k = 0; k < CLAVE_STEPS; k++) {
     const a = k / CLAVE_STEPS * Math.PI * 2 - Math.PI / 2, x = WHEEL.x + Math.cos(a) * WHEEL.r + o.shake, y = WHEEL.y + Math.sin(a) * WHEEL.r
-    const hit = hits.includes(k), on = glowOf(o.lit(CLAVE_LAMP + k), 0.5), here = at >= 0 && Math.floor(at) === k
+    const hit = hits.includes(k), on = glowOf(o.lit(CLAVE_LAMP + k), 0.5), here = at >= 0 && Math.floor(at) === k, m = o.s.marks.get(k), told = m ? glowOf(m.t, m.good ? 0.55 : 0.7) : 0
+    if (waits && hit) p.glow(x, y, 34, "#ffb53d", 0.5)
     p.oval(x, y, 15, 15, "#401323")
     p.oval(x, y, 11, 11, show && hit ? "#f0a02c" : "#7d5a4a")
+    if (waits && hit) p.oval(x, y, 12, 12, "#ffc65c", 0.75)
     if (here) p.oval(x, y, 11, 11, "#ffe9b5", 0.75)
     if (on) { p.glow(x, y, 46, "#ffd24a", on); p.oval(x, y, 14, 14, "#fff3c9", on) }
+    if (m && told) {
+      p.glow(x, y, m.good ? 74 : 60, m.good ? "#4dff88" : "#ff3b30", Math.min(1, told * 1.4))
+      p.oval(x, y, m.good ? 18 : 16, m.good ? 18 : 16, m.good ? "#c9ffd9" : "#ff6a5e", Math.min(1, told * 1.6))
+    }
   }
   if (at >= 0) { const a = at / CLAVE_STEPS * Math.PI * 2 - Math.PI / 2; p.line(WHEEL.x + o.shake, WHEEL.y, WHEEL.x + Math.cos(a) * 128 + o.shake, WHEEL.y + Math.sin(a) * 128, "#f4d9a0", 5, 0.55) }
   // the two sticks, that knock together
@@ -40,16 +64,9 @@ export const drawClave: LessonDraw = (p, o) => {
   const stick = (side: number) => p.put("clave-stick", 170, 34, g => { box(g, -80, -12, 160, 24, 12, "#c98142", "#6b3a17", 3); box(g, -70, -7, 120, 5, 2, "#e7ab68") }, WHEEL.x + o.shake + side * (12 - knock * 8), WHEEL.y + side * (14 - knock * 9), { a: side > 0 ? -0.75 : 0.35, k: over })
   stick(-1); stick(1)
   p.ripple(WHEEL.x, WHEEL.y, 90, o.pressed(0), o.s.missT < 0.05 ? "#ff8a7a" : "#ffe9b5")
-  // the couples on the floor
-  const gone = o.gone(5), beat = Math.floor((runs(o) || o.s.phase === "won" || o.s.phase === "clear" ? o.s.t : o.time * 0.5) / (pat.step * 4)) % 2 ? 1 : -1
-  ;[105, 270, 550, 830, 995].forEach((x, k) => {
-    const n = [2, 1, 3, 0, 4][k], here = leaving(o, n, gone), dx = (1 - here) * (x < 550 ? -170 : 170)
-    if (here <= 0) return
-    const lift = hopOf(o.pressed(0), 7, 0.24)
-    p.oval(x + dx, 630, 62, 8, "#3a1626", 0.28 * here)
-    p.person(`clave-m${k}`, personOf("humano-homem", { skin: SKINS[k], top: SHIRT[k], band: "#c9b48c", legs: "#3b3140", shoes: "#ffffff" }), x - 24 + dx, 630 - lift, { tall: 142, alpha: here, pose: [`s${beat}`, () => sway(beat)] })
-    p.person(`clave-f${k}`, personOf("humano-mulher", { skin: SKINS[(k + 2) % 5], top: DRESS[k], band: "#fff1cf", legs: SKINS[(k + 2) % 5], shoes: DRESS[k] }), x + 24 + dx, 630 - lift, { tall: 132, alpha: here, flip: true, pose: [`s${-beat}`, () => sway(-beat)] })
-  })
+  drawCount(p, left, o.s.phase === "play" && !o.s.at[0])
+  const beat = Math.floor((runs(o) || o.s.phase === "won" || o.s.phase === "clear" ? o.s.t : o.time * 0.5) / (pat.step * 4)) % 2 ? 1 : -1
+  drawCouples(p, o, left, beat, hopOf(o.pressed(0), 7, 0.24))
 }
 
 // ---------- A roda que manca ----------

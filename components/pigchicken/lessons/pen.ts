@@ -28,17 +28,18 @@ export function piece(key: string, w: number, h: number, paint: (g: Ctx) => void
   const g = c.getContext("2d")!; g.scale(sharp, sharp); g.translate(w / 2, h / 2); g.lineCap = "round"; g.lineJoin = "round"; paint(g); kept.set(id, c)
   return c
 }
-const drawings = new Map<string, HTMLCanvasElement | null>()
+const drawings = new Map<string, HTMLCanvasElement | null>(), lastOf = new Map<string, HTMLCanvasElement>()
 /** An SVG drawing as a piece; null until the browser has read it (a texture is made of a canvas once). */
 function svgPiece(key: string, w: number, h: number, view: string, markup: () => string) {
   const id = `${key}@${sharp}`, was = drawings.get(id)
-  if (was !== undefined) return was
-  if (drawings.size > 600) drawings.clear()
+  // (read again for a nearer view, the one of before stays meanwhile)
+  if (was !== undefined) return was ?? lastOf.get(key) ?? null
+  if (drawings.size > 900) { drawings.clear(); lastOf.clear() }
   drawings.set(id, null)
   const W = Math.ceil(w * sharp), H = Math.ceil(h * sharp), img = new Image()
-  img.onload = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d")!.drawImage(img, 0, 0, W, H); drawings.set(id, c) }
+  img.onload = () => { const c = document.createElement("canvas"); c.width = W; c.height = H; c.getContext("2d")!.drawImage(img, 0, 0, W, H); drawings.set(id, c); lastOf.set(key, c) }
   img.src = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${view}">${markup()}</svg>`)}`
-  return null
+  return lastOf.get(key) ?? null
 }
 
 export const SANS = "system-ui, -apple-system, 'Segoe UI', sans-serif"

@@ -10,7 +10,7 @@ const RECENT = [
     title: 'Treze jogos musicais, cada um na sua cidade da campanha',
     groups: [
       { title: 'Campanha · Treze fases novas', items: [
-        'Havana 1950: a roda gira e você bate palma nas cinco lâmpadas da clave.',
+        'Havana 1950: a roda gira e você bate nas cinco lâmpadas da clave. Uma contagem mostra a hora de entrar, a lâmpada pisca verde no acerto e vermelha no erro, e cada erro irrita um casal, que sai correndo do salão.',
         'Nova York 1961: um piano na calçada. Escute o acorde e pise nas teclas dele até as quatro vozes fecharem.',
         'Leipzig 1723: as ovelhas pulam numa cerca de cinco arames, que é uma pauta. Leia a altura de cada uma e toque nos sinos ou na flauta.',
         'Chicago 1958: o trem do blues passa por doze compassos. Vire a chave para 1, 4 ou 5 antes de cada desvio.',
@@ -24,10 +24,16 @@ const RECENT = [
         'Cairo 1960: monte a escada de cada escala com pedras de meio tom, um tom e um tom e meio.',
         'Ubud 1935: cada um toca metade da melodia. Sozinho, o Pátio toca a outra parte; em dois, cada jogador fica com um lado.',
         'Todas soltam uma Chave na vitória, e ela abre o ChickenChess da mesa da fase. Errar demais quebra o cenário, e Tentar de novo conserta.',
+        'O nome de cada uma traz o ano, a cidade e a brincadeira.',
+      ] },
+      { title: 'Pátio · Baquetas', items: [
+        'Item novo: Atirar bate uma na outra, como o baterista que conta o tempo, sem espera entre os cliques. Golpe acerta de verdade.',
+        'Em Havana, o NPC entrega as Baquetas no fim da conversa. Com elas na mão, dá para tocar a clave clicando em qualquer lugar.',
       ] },
       { title: 'Pátio · Modo editor', items: [
         'Grupo novo Jogos musicais nos Elementos, com os treze jogos para qualquer Pátio.',
         'Rodadas, erros, velocidade, notas, ajuda visual, o que acontece ao completar uma rodada e ao vencer: tudo se muda em Editar.',
+        'Na conversa de um NPC, cada fala pode entregar um item.',
       ] },
     ],
   },

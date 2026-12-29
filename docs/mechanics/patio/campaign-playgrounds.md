@@ -47,22 +47,22 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 ## As fases dos Jogos musicais (29/12, v2.43.0)
 
-- Treze fases de 1 cena, todas com o mesmo caminho, da esquerda para a direita: portal de volta, entrada, um NPC com três falas que dizem o que escutar, o jogo ([lessons.md](lessons.md)), a mesa da fase e outro portal de volta. A Chave que o jogo solta abre o ChickenChess da mesa.
+- Treze fases de 1 cena, todas com o mesmo caminho, da esquerda para a direita: portal de volta, entrada, um NPC com três falas que dizem o que escutar (em Havana, uma quarta entrega as [Baquetas](sticks.md)), o jogo ([lessons.md](lessons.md)), a mesa da fase e outro portal de volta. A Chave que o jogo solta abre o ChickenChess da mesa.
 - Tudo o que muda de uma para outra é uma entrada de `LESSON_PHASES_LIST` em `lib/pigchicken/playground-lessons.ts`: céu, chão, casas, árvores, falas e os valores do jogo. A zona da fase só dá o tom, sem bateria nem baixo: o que se ouve é o jogo.
 - Brilho dos itens ligado, de 33% a 100%. Sem cutscene nem prêmios próprios ainda. Migração `202612290001_example_patios.sql`.
 
-| Cidade | Fase | Jogo | Cenário |
-| --- | --- | --- | --- |
-| Havana 1950 | Roda da clave | `clave` | Rua de sobrados coloridos e palmeiras. |
-| Nova York 1961 | Quatro vozes na esquina | `chords` | Rua de tijolo à noite, prédios acesos ao longe. |
-| Leipzig 1723 | Ovelhas na pauta | `staff` | Campo de manhã, com casas e carvalhos. Um suporte com a flauta, que também responde. |
-| Chicago 1958 | Doze compassos nos trilhos | `blues` | Rua de tijolo com trilhos no fim da tarde. |
-| Tóquio 1991 | Sons nos vidros | `timbre` | Rua à noite, com letreiros. |
-| Santiago del Estero 1960 | Carreta de duas rodas | `poly` | Estrada de terra, cerca e casas baixas. |
-| Lagos 1982 | Tambor que fala | `contour` | Terra vermelha, casas de zinco e baobás. |
-| Nova Orleans 1953 | Rio que treme | `tuning` | Cais no fim da tarde, salgueiros e vaga-lumes. |
-| Veneza 1725 | Pontes de Veneza | `interval` | Calçada entre palácios. Um suporte com o violino, que também responde. |
-| Copenhague 1869 | Neve que escuta | `dynamics` | Casas de madeira e pinheiros na neve. |
-| Kalamata 1930 | Roda que manca | `meter` | Aldeia branca, ciprestes e gaivotas. |
-| Cairo 1960 | Escada que falta degrau | `scale` | Casas de barro e palmeiras. |
-| Ubud 1935 | Metade para cada um | `hocket` | Jardim com palmeiras e morros verdes. |
+| Título | Jogo | Cenário |
+| --- | --- | --- |
+| 1950 Havana - Roda da clave | `clave` | Rua de sobrados coloridos e palmeiras. |
+| 1961 Nova York - Quatro vozes na esquina | `chords` | Rua de tijolo à noite, prédios acesos ao longe. |
+| 1723 Leipzig - Ovelhas na pauta | `staff` | Campo de manhã, com casas e carvalhos. Um suporte com a flauta, que também responde. |
+| 1958 Chicago - Doze compassos nos trilhos | `blues` | Rua de tijolo com trilhos no fim da tarde. |
+| 1991 Tóquio - Sons nos vidros | `timbre` | Rua à noite, com letreiros. |
+| 1960 Santiago del Estero - Carreta de duas rodas | `poly` | Estrada de terra, cerca e casas baixas. |
+| 1982 Lagos - Tambor que fala | `contour` | Terra vermelha, casas de zinco e baobás. |
+| 1953 Nova Orleans - Rio que treme | `tuning` | Cais no fim da tarde, salgueiros e vaga-lumes. |
+| 1725 Veneza - Pontes que cantam | `interval` | Calçada entre palácios. Um suporte com o violino, que também responde. |
+| 1869 Copenhague - Neve que escuta | `dynamics` | Casas de madeira e pinheiros na neve. |
+| 1930 Kalamata - Roda que manca | `meter` | Aldeia branca, ciprestes e gaivotas. |
+| 1960 Cairo - Escada que falta degrau | `scale` | Casas de barro e palmeiras. |
+| 1935 Ubud - Metade para cada um | `hocket` | Jardim com palmeiras e morros verdes. |

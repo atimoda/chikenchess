@@ -5,7 +5,7 @@ import { sampleUrl } from '@/lib/music/sample-format'
 import type { ItemId } from './items'
 import { MUTE_GAIN, MUTE_TAKES } from './guitar-mute'
 
-export type WeaponSound = 'ball' | 'crack' | 'neckBreak' | 'goal' | 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'headshot' | 'headKill' | 'helmetHit' | 'hatHit' | 'hatOff' | 'gearBreak' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
+export type WeaponSound = 'sticks' | 'ball' | 'crack' | 'neckBreak' | 'goal' | 'equip' | 'draw' | 'shot' | 'dry' | 'aim' | 'charge' | 'reload' | 'reloadDone' | 'breath' | 'shell' | 'pump' | 'explode' | 'bounce' | 'swing' | 'heavySwing' | 'parry' | 'headshot' | 'headKill' | 'helmetHit' | 'hatHit' | 'hatOff' | 'gearBreak' | 'clash' | 'throw' | 'bite' | 'button' | 'alienDie' | 'zombieDie' | 'block' | 'tick' | 'drink' | 'eat' | 'puff' | 'scale' | 'zap' | 'thunder' | 'lightning' | 'catch' | 'chest' | 'chestLegend' | 'locked' | 'splat' | 'piks' | 'tear' | 'safeOpen' | 'safeShut' | 'egg' | 'muteSlap'
 
 let ac: AudioContext | null = null, master: GainNode | null = null, noise: AudioBuffer | null = null
 let volume = 0.6

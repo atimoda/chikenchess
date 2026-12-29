@@ -29,7 +29,7 @@ export const PATH_SHOWS: { value: PathShow; label: string }[] = [
 ]
 export type ItemId = 'wing' | 'peck' | 'piu' | 'chainBlow' | 'tailBlow' | 'punchBlow' | 'zombieBite' | 'bat' | 'pistol' | 'smg' | 'rifle' | 'pump' | 'sniper' | 'launcher' | 'grenade' | 'bow'
   | 'flute' | 'sax' | 'trumpet' | 'guitar' | 'ebass' | 'violin' | 'keys' | 'tambourine' | 'harp' | 'hangdrum' | 'tripleflute' | 'marimbula' | 'horn' | 'balalaika' | 'iberian' | 'elgar' | 'cimbasso' | 'trombone' | 'basstrombone' | 'vuvuzela' | 'bassoon' | 'oboe' | 'clarinet' | 'harmonica' | 'didgeridoo' | 'harpejji' | 'handsynth' | 'pedalharp' | 'drumkit' | 'grandpiano' | 'clavemusicum'
-  | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'epee' | 'baton' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
+  | 'maryjane' | 'cok' | 'passagua' | 'lightstaff' | 'epee' | 'baton' | 'sticks' | 'mjolnir' | 'odinstaff' | 'key' | 'boomerang' | 'cardsRed' | 'cardsBlue'
   | 'cage' | 'cageWire' | 'cageConcorde' | 'cageWood' | 'cageArch' | 'cageFlight'
   | 'goldkey' | 'minebomb' | 'hook' | 'chesskey' | 'piks' | 'goldegg'
 // how an instrument walks through the notes shot after shot (off: the aim alone picks the note)
@@ -449,6 +449,8 @@ export type ItemDef = {
   // the Batuta (lib/pigchicken/baton.ts): held, it points where she aims, and any nota de defesa that touches it goes off
   // that way as a nota de ataque, with the alien's own sound. Its movement is almost silent
   conducts: boolean
+  // the Baquetas (lib/pigchicken/sticks.ts): Atirar knocks the two together, a sound and nothing else
+  taps: boolean
   tipBonus: number
   parryTime: number
   parryArc: number
@@ -505,7 +507,7 @@ const NO_MUSIC = {
   returnThrow: false, returnDamage: 30, returnRange: 700, returnMin: 0.5, returnSpeed: 1300, returnCharge: 0.8, returnPush: 500, returnCurveMin: 0, returnCurveMax: 0,
   returnCount: 1, deck: false, deckLeash: 700, deckBig: 2, deckTouch: 26, deckGap: 0.2,
   grapple: false, hookRange: 900, hookSpeed: 2400, hookCharge: 0.6, hookPull: 1500, hookPullMin: 0.6, hookDamage: 8, hookTime: 1.5,
-  conducts: false, rebateAs: 'defense' as RebateKind, fencing: false, tipBonus: 1.5, parryTime: 0.22, parryArc: 110, riposteTime: 0.8, riposteBonus: 1.6, guardSpeed: 0.65, lungeSpeed: 620, flecheMult: 1.5,
+  conducts: false, taps: false, rebateAs: 'defense' as RebateKind, fencing: false, tipBonus: 1.5, parryTime: 0.22, parryArc: 110, riposteTime: 0.8, riposteBonus: 1.6, guardSpeed: 0.65, lungeSpeed: 620, flecheMult: 1.5,
 }
 
 // a rebate chain from [kind, mode, n?] steps (always happening)
@@ -691,6 +693,17 @@ const BATON: ItemDef = {
   heavyDamage: 10, heavyRange: 74, heavyArc: 200, heavyTime: 0.3, heavyPush: 140, heavyTrailWidth: 12, heavyTrailWisps: 2,
   rebateChain: [], rebateSnap: 20, rebateSnapForce: 0.5, rebateSpeed: 1.6,
   conducts: true,
+}
+
+// Baquetas: a pair of drumsticks (lib/pigchicken/sticks.ts). Atirar knocks them together, with no harm and no wait;
+// Golpe is a plain, light blow
+const STICKS: ItemDef = {
+  ...BAT, id: 'sticks', name: msg("Baquetas"), family: msg("Esportivos"), weight: 1,
+  length: 66, meleeDamage: 10, meleeRange: 62, combo: swingCombo(130, 130, 180), meleeTime: 0.14, meleePush: 200, throwDamage: 8,
+  trailWidth: 12, trailColor: '#f6e3c0', trailWisps: 2, trailTime: 0.2, trailOpacity: 0.75,
+  gripX: 0, staffX: 34, staffY: 12, staffAngle: -90, windX: 4, windY: -34, windAngle: -150, grip2On: true, grip2X: 0, grip2Y: 40,
+  rebateChain: chain(['dynamics', 'accent']), rebateSnap: 20, rebateSnapForce: 0.4, rebateSpeed: 1.4,
+  taps: true,
 }
 
 // Passaguá: a light bird net. It sweeps like any staff and catches living and undead birds and souls; with damage
@@ -1298,7 +1311,7 @@ const CAGE_FLIGHT: ItemDef = { ...CAGE, id: 'cageFlight', name: msg("Voadeira"),
 
 // the items as written in the code; the game's defaults are these with data/pigchicken/default-items.json over them
 const CODE_ITEMS: Record<ItemId, ItemDef> = {
-  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, zombieBite: ZOMBIE_BITE, bat: BAT, lightstaff: LIGHTSTAFF, epee: EPEE, baton: BATON, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
+  wing: WING, peck: PECK, piu: PIU, chainBlow: CHAIN_BLOW, tailBlow: TAIL_BLOW, punchBlow: PUNCH_BLOW, zombieBite: ZOMBIE_BITE, bat: BAT, lightstaff: LIGHTSTAFF, epee: EPEE, baton: BATON, sticks: STICKS, passagua: PASSAGUA, pistol: PISTOL, smg: SMG, rifle: RIFLE, pump: PUMP, sniper: SNIPER, launcher: LAUNCHER, grenade: GRENADE, bow: BOW,
   flute: FLUTE, sax: SAX, trumpet: TRUMPET, guitar: GUITAR, ebass: EBASS, violin: VIOLIN, keys: KEYS, tambourine: TAMBOURINE, harp: HARP, hangdrum: HANGDRUM, tripleflute: TRIPLEFLUTE, marimbula: MARIMBULA, horn: HORN, balalaika: BALALAIKA, iberian: IBERIAN, elgar: ELGAR, cimbasso: CIMBASSO, trombone: TROMBONE, basstrombone: BASSTROMBONE, vuvuzela: VUVUZELA, bassoon: BASSOON, oboe: OBOE, clarinet: CLARINET, harmonica: HARMONICA, didgeridoo: DIDGERIDOO, harpejji: HARPEJJI, handsynth: HANDSYNTH, pedalharp: PEDALHARP, drumkit: DRUMKIT, grandpiano: GRANDPIANO, clavemusicum: CLAVEMUSICUM,
   maryjane: MARYJANE, cok: COK, mjolnir: MJOLNIR, odinstaff: ODINSTAFF, key: KEY, boomerang: BOOMERANG, cardsRed: CARDS_RED, cardsBlue: CARDS_BLUE,
   cage: CAGE, cageWire: CAGE_WIRE, cageConcorde: CAGE_CONCORDE, cageWood: CAGE_WOOD, cageArch: CAGE_ARCH, cageFlight: CAGE_FLIGHT,
@@ -1326,7 +1339,7 @@ export const INSTRUMENT_WEAPON: Partial<Record<ItemId, ItemId>> = {
 export const CONSUMABLE_LIMITS: Partial<Record<ItemId, number>> = { maryjane: 13, cok: 3, key: 9, goldkey: 9, minebomb: 10, chesskey: 9 }
 export const CONSUMABLE_IDS: ItemId[] = ['maryjane', 'cok']
 // sports tools are held in the wing and used with Golpe / Atirar; both are melee-only for input routing.
-export const SPORTS_IDS: ItemId[] = ['bat', 'lightstaff', 'epee', 'baton', 'passagua', 'boomerang', 'hook']
+export const SPORTS_IDS: ItemId[] = ['bat', 'lightstaff', 'epee', 'baton', 'sticks', 'passagua', 'boomerang', 'hook']
 // magic weapons: staffs like the sports tools (held in the wing, Golpe / Atirar): the ones whose blows shock, and
 // the decks of cards that burst
 export const MAGIC_IDS: ItemId[] = ['mjolnir', 'odinstaff', 'cardsRed', 'cardsBlue']

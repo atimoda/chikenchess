@@ -19,6 +19,8 @@ import { NPC_BARKS_MAX, NPC_BARK_MAX, NPC_CHOICES_MAX, NPC_CHOICE_MAX, NPC_GAMES
 import { BOT_LEVEL_NAMES, type BotLevel } from "@/lib/chess-bots"
 import { CHESS_BOT_LEVELS } from "@/lib/pigchicken/chess-table"
 import { requestNpcTalk } from "@/lib/pigchicken/npc-talk-store"
+import type { ItemId } from "@/lib/pigchicken/items"
+import { ItemOptGroups } from "./chest-fields"
 
 const FIELD = "h-9 rounded-md border border-white/15 bg-[#0b110e] px-2"
 // what an NPC's AI shows: how it moves (it carries no item and has no owner on a toy)
@@ -155,6 +157,13 @@ function NpcTalkFields({ id, npc, onChange }: { id: string; npc: NpcParams; onCh
         </div>
         <Draft area rows={2} aria-label={t("Fala {line}", { line: i + 1 })} maxLength={NPC_LINE_MAX} value={l.text} onChange={text => setLine(i, { ...l, text }, `npc-line-${l.id}`)}
           className="resize-y rounded-md border border-white/15 bg-[#0b110e] p-2 text-[#dfe8df] outline-none focus:border-primary" />
+        <label className="flex items-center gap-2">
+          <span className="shrink-0">{t("Entrega")}</span>
+          <StepSelect aria-label={t("Item que entrega na fala {line}", { line: i + 1 })} value={l.give ?? ""} onChange={e => setLine(i, { ...l, give: (e.target.value || undefined) as ItemId | undefined })} className={cn(FIELD, "min-w-0 flex-1")}>
+            <option value="">{t("Nada")}</option>
+            <ItemOptGroups />
+          </StepSelect>
+        </label>
         {l.choices.map((c, k) => (
           <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-1">
             <Draft aria-label={t("Resposta {n}", { n: k + 1 })} maxLength={NPC_CHOICE_MAX} value={c.text} placeholder={t("Resposta {n}", { n: k + 1 })}

@@ -68,7 +68,7 @@ export const useNet = () => useSyncExternalStore(subscribeNet, getNetState, getN
 // housed: out of sight, inside a house that is closed on this screen, or outside while this screen looks into a house
 // bowing: her violin plays (its bow goes back and forth across the strings); hold: how she holds her item (net-acts
 // "hp"); swing: her blow now
-type Remote = { engine: ChickenEngine; wrap: HTMLDivElement; tag: HTMLDivElement; pid: number; slot: number; seen: boolean; housed: boolean; item: number; aim: number | null; at: number; portal: "portal" | "portalArrival" | null; camX: number; camY: number; color: string; dress: string; look: ChickenLook | null; baby: { skin: string | null; bar: number } | null; bowing: boolean; hold: NetHold | null; swing: Swing | null; snapAt?: number }
+type Remote = { engine: ChickenEngine; wrap: HTMLDivElement; tag: HTMLDivElement; pid: number; slot: number; seen: boolean; housed: boolean; item: number; aim: number | null; at: number; portal: "portal" | "portalArrival" | null; camX: number; camY: number; color: string; dress: string; look: ChickenLook | null; baby: { skin: string | null; bar: number } | null; bowing: boolean; hold: NetHold | null; tap: number | null; swing: Swing | null; snapAt?: number }
 // another browser's chick drawn here (id: its id in the lobby; hidden: asked of its browser, out of sight meanwhile)
 export type NetPlayerMirror = Pick<Remote, "pid" | "slot" | "engine" | "seen" | "portal">
 export type NetChickMirror = { engine: ChickenEngine; wrap: HTMLDivElement; pid: number; id: number; hidden: boolean; hide: () => void }
@@ -156,7 +156,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         tag.dataset.patioSlot = String(slot)
         tag.className = "pointer-events-none fixed left-0 top-0 z-[203] whitespace-nowrap rounded-full border-2 bg-black/60 px-2 py-0.5 font-mono text-[11px] font-bold text-white"
         host.appendChild(tag)
-        const entry: Remote = { engine, wrap, tag, pid: p.pid, slot, seen: false, housed: false, item: 0, aim: null, at: performance.now(), portal: null, camX: 0, camY: 0, color: netColor(p.color), dress: "", look: null, baby: null, bowing: false, hold: null, swing: null }
+        const entry: Remote = { engine, wrap, tag, pid: p.pid, slot, seen: false, housed: false, item: 0, aim: null, at: performance.now(), portal: null, camX: 0, camY: 0, color: netColor(p.color), dress: "", look: null, baby: null, bowing: false, hold: null, tap: null, swing: null }
         engine.setRemote(() => {
           const c = remoteChicken(entry.pid, entry.slot)
           if (!c) return null
@@ -181,7 +181,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
             consumption: hp?.ei ? { item: hp.ei, left: 1 - (hp.ec ?? 0), total: 1 } : null,
             item: (i: ItemId) => DEFAULT_ITEMS[i], species: engine.speciesNow(), swing: entry.swing,
             throwCharge: hp?.tc ?? 0, throwAngle: hp?.ta ?? angle, fireCharge: hp?.fc ?? 0, aimAngle: angle, kick: 0,
-            heavyCharge: hp?.hc ?? 0, heavyCharging: hp?.hc !== undefined, hookSpinning: hp?.hc !== undefined && !!def?.grapple, parryPose: hp?.pr ?? null,
+            heavyCharge: hp?.hc ?? 0, heavyCharging: hp?.hc !== undefined, hookSpinning: hp?.hc !== undefined && !!def?.grapple, parryPose: hp?.pr ?? null, stickTap: entry.tap,
             reloading: hp?.rl ?? 0, inHand: () => hp?.ih ?? 1,
           }
           // her violin while it plays: the bow goes back and forth, a stroke every BOW_MS
@@ -273,7 +273,7 @@ export function OnlineChickens({ own, groundHeight, onSpeakers, chicks, netChick
         r.engine.setHeadWear(head.wear)
         if (head.snap && head.snap.at !== r.snapAt) { r.snapAt = head.snap.at; r.engine.snapHead(head.snap.dir) }
         netActStore.setOrigin(r.pid, r.slot, act.swing && !r.housed ? r.engine.getState().shoulder : null)
-        r.bowing = act.bowing; r.hold = act.hold; r.swing = act.swing
+        r.bowing = act.bowing; r.hold = act.hold; r.tap = act.tap; r.swing = act.swing
         // a Filhote of the Grade de blocos (the lobby's owner says who): a chick in her browser's colour
         // a Filhote of the Grade de blocos (the lobby's owner says who): a chick in her browser's colour; a Filhote of
         // her own (her life ran out): the Filhote of her class in her skin, with her music bar

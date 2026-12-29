@@ -131,6 +131,7 @@
 | Pátio: recuo no ar ao atirar | [recoil.md](docs/mechanics/patio/recoil.md) |
 | Pátio: golpe, combo, Golpe desenhado, lâmina em tempo real e golpe a cada flick | [melee.md](docs/mechanics/patio/melee.md) |
 | Pátio: armas de bastão (Taco, Passaguá) | [staffs.md](docs/mechanics/patio/staffs.md) |
+| Pátio: Baquetas (batida, golpe, uso nos jogos) | [sticks.md](docs/mechanics/patio/sticks.md) |
 | Pátio: Martelo de Thor, Cajado de Odin e estado de choque | [lightning.md](docs/mechanics/patio/lightning.md) |
 | Pátio: Boomerang e baralhos de cartas explosivas | [boomerangs.md](docs/mechanics/patio/boomerangs.md) |
 | Pátio: Corrente-gancho | [hook.md](docs/mechanics/patio/hook.md) |

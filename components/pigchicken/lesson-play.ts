@@ -12,7 +12,8 @@ import {
   heldIn, holdSpot, lessonGives, lessonsSeen, letGo, moveHeld, nearLesson, pressSpot, pushLessonButton, setLessons, stepLessons, takeLessonNews, type LessonSeen,
 } from "@/lib/pigchicken/lesson-store"
 import { defaultLesson } from "@/lib/pigchicken/lessons"
-import { buttonShown, canPress, ctxOf, onButton, playingOf } from "@/lib/pigchicken/lessons/core"
+import { buttonShown, ctxOf, onButton, playingOf, takesPress } from "@/lib/pigchicken/lessons/core"
+import { STICK } from "@/lib/pigchicken/lessons/clave"
 import type { Drone, LessonGame, LessonValues, Sound, Spot } from "@/lib/pigchicken/lessons/types"
 import { liveCamera } from "@/lib/pigchicken/live-camera"
 import { playDrum, playNote, type Held, type VoiceId } from "@/lib/pigchicken/synth"
@@ -37,9 +38,11 @@ function sing(s: Sound, at: number) {
   else playDrum(s.drum, at, s.g ?? 0.8, true)
 }
 const soundsOf = (s: Sound | readonly Sound[] | undefined): readonly Sound[] => s === undefined ? [] : Array.isArray(s) ? s : [s as Sound]
+/** The Baquetas knocked together away from a game: the same sticks as the Roda da clave's. */
+export const playStickTap = () => sing(STICK, 0)
 /** The recordings a game plays with. */
 function preload(g: LessonGame, v: LessonValues) {
-  const state = { phase: "play", t: 0, seed: 1, round: 0, misses: 0, people: 2, at: [0, 0, 0, 0, 0], missT: 99, missI: -1, hintT: 99, rang: new Map(), hold: null, quiet: 0, away: 0 } as const
+  const state = { phase: "play", t: 0, seed: 1, round: 0, misses: 0, people: 2, at: [0, 0, 0, 0, 0], missT: 99, missI: -1, hintT: 99, rang: new Map(), hold: null, marks: new Map(), early: null, quiet: 0, away: 0 } as const
   const c = ctxOf(g, v, { ...state, at: [...state.at] }), kits = new Set<KitId>(), voices = new Set<VoiceId>()
   let sung = false
   const all = [...g.demo(c), ...(g.loop?.(c, 0).cues ?? []), ...g.finale(c), ...g.reward(c)].flatMap(q => soundsOf(q.s)).concat(g.spots(c).flatMap(o => g.sound(c, o.i, 0)))
@@ -100,12 +103,23 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
     for (const b of lessonsSeen()) {
       const px = x - b.x, py = y - b.y
       if (onButton(b.game, b.state, px, py)) return { b, spot: null }
-      if (!canPress(b.state)) continue
+      if (!takesPress(b.game, b.params.v, b.state)) continue
       const spot = b.game.spots(ctxOf(b.game, b.params.v, b.state)).find(q => q.round ? ((px - q.x) / (q.w / 2)) ** 2 + ((py - q.y) / (q.h / 2)) ** 2 <= 1 : Math.abs(px - q.x) <= q.w / 2 && Math.abs(py - q.y) <= q.h / 2)
       if (spot) return { b, spot }
     }
     return null
   }
+  /** the Baquetas in her hands: a game made for them is played from anywhere by it, with Atirar */
+  const holdsSticks = (id: string) => { combat.use(id); const h = combat.held, has = !!h && combat.item(h.item).taps; combat.use("p1"); return has }
+  const bySticks = (s: { b: LessonSeen; spot: Spot | null }) => !!s.spot && s.b.game.sticks === s.spot.i && holdsSticks("p1")
+  combat.onStickTap(who => {
+    const eng = o.engines().find(([id]) => id === who)?.[1], me = eng && !o.editing() ? bodyOf(eng) : null
+    const b = me && lessonsSeen().find(q => q.game.sticks !== undefined && nearLesson(q, me) && takesPress(q.game, q.params.v, q.state))
+    if (!b) return false
+    pressSpot(b.id, b.game.sticks!)
+    flush()
+    return true
+  })
   const along = (b: LessonSeen, spot: Spot, x: number) => (x - b.x - spot.l!) / (spot.r! - spot.l!)
   const use = (b: LessonSeen, spot: Spot | null, x: number, by: string) => {
     if (!spot) { pushLessonButton(b.id); combat.hear("button") }
@@ -136,8 +150,9 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
       for (const b of lessonsSeen()) { const key = `${b.game.id}:${JSON.stringify(b.params.v)}`; if (!loaded.has(key)) { loaded.add(key); preload(b.game, b.params.v) } }
     },
     /** A press at a point of the world: whether it was a game's. */
-    press(x: number, y: number, pointer: number): boolean {
+    press(x: number, y: number, pointer: number, mouse = false): boolean {
       const s = spotAt(x, y)
+      if (s && mouse && bySticks(s)) return false // (the click is Atirar's: the Baquetas knock, and the game hears them)
       if (s) use(s.b, s.spot, x, `pointer${pointer}`)
       return !!s
     },
@@ -147,6 +162,7 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
     /** The mouse is over a point of the world (null: over something else): whether something can be pressed there. */
     hover(p: { x: number; y: number } | null): boolean {
       const s = p ? spotAt(p.x, p.y) : null
+      if (s && bySticks(s)) { lessonHover.id = ""; return false }
       lessonHover.id = s ? s.b.id : ""; lessonHover.spot = s?.spot ? s.spot.i : -1
       return !!s
     },
@@ -179,13 +195,14 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
         const x = me.x - b.x, y = me.y - b.y, { size, hub } = b.game
         if (x < -REACH || x > size.w + REACH || y < size.h - 260 || y > size.h + 70) continue
         const button = buttonShown(b.state) && Math.abs(x - hub.x) < REACH_ONE
-        if (!button && !canPress(b.state)) continue
+        if (!button && !takesPress(b.game, b.params.v, b.state)) continue
         const spots = b.game.spots(ctxOf(b.game, b.params.v, b.state)), far = spots.length > 2 ? REACH : REACH_ONE, two = spots.length === 2
         const from = (q: Spot) => q.hold === "slide" ? Math.max(0, q.l! - 40 - x, x - q.r! - 40) : q.w > REACH * 2 ? Math.max(0, Math.abs(x - (q.from ?? q.x)) - q.w / 2) : Math.abs(x - (q.from ?? q.x))
         const spot = button ? null : two && Math.abs(x - size.w / 2) < size.w / 2 + REACH ? spots[0] : spots.reduce<Spot | null>((best, q) => from(q) <= far && (!best || from(q) < from(best)) ? q : best, null)
         if (!button && !spot) continue
         const list = lessonMarks.get(b.id) ?? []
-        list.push({ spot: spot ? spot.i : -1, key, ...(two && spot ? { key2 } : {}) }); lessonMarks.set(b.id, list)
+        // (with the Baquetas nothing has to be aimed at)
+        if (!spot || b.game.sticks !== spot.i || !holdsSticks(id)) list.push({ spot: spot ? spot.i : -1, key, ...(two && spot ? { key2 } : {}) }); lessonMarks.set(b.id, list)
         if (input.grab) use(b, spot, me.x, by)
         if (two && spot && input.melee) { use(b, spots[1], me.x, by); input.melee = false }
         input.grab = false; input.grabReleased = false; if (input.grabHeld !== undefined) input.grabHeld = false
@@ -198,11 +215,11 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
       for (const b of lessonsSeen()) {
         const { w, h } = b.game.size, mid = b.x + w / 2, floor = b.y + h
         if (b.state.phase === "idle" || Math.abs(px - mid) > w / 2 + VIEW.reach - 200 || py > floor + 60 || py < b.y - 300) continue
-        const zoomMult = Math.min(1, viewH / (h + VIEW.over), viewW / (w + VIEW.side * 2)), half = viewW / zoomMult / 2 - 70
+        const zoomMult = Math.min(1, viewH / (h + VIEW.over + (b.game.above ?? 0)), viewW / (w + VIEW.side * 2)), half = viewW / zoomMult / 2 - 70
         return { zoomMult, focusX: half > 0 ? Math.max(px - half, Math.min(px + half, mid)) : px, lookDown: 0, smooth: 0.7 }
       }
       return null
     },
-    stop() { going.forEach(on => on.forEach(x => x.h?.stop(0.05))); going.clear(); handed.clear(); setLessons([]); lessonMarks.clear(); lessonHover.id = ""; grip = null },
+    stop() { combat.onStickTap(null); going.forEach(on => on.forEach(x => x.h?.stop(0.05))); going.clear(); handed.clear(); setLessons([]); lessonMarks.clear(); lessonHover.id = ""; grip = null },
   }
 }

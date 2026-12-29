@@ -34,6 +34,7 @@ const FLAT: SurfacePoint[] = [[0, 0], [100, 0], [100, 100], [0, 100]]
 type Tree = [style: TreeStyle, x: number, scale: number, depth?: number]
 type House = [x: number, w: number, h: number, more?: Partial<HouseParams>]
 export type LessonPhase = {
+  /** name: "[year] [city] - [the game]", like every phase of the campaign */
   id: string; name: string; city: string; game: LessonId; values?: LessonValues
   sky: Partial<SkyParams>; ground: GroundBiome; rails?: boolean
   trees?: readonly Tree[]
@@ -43,7 +44,8 @@ export type LessonPhase = {
   lamps?: { x: readonly number[]; color: string; intensity?: number }
   /** instruments to pick up on the way, for the game that also listens to them */
   racks?: readonly [item: ItemId, x: number][]
-  who: { name: string; breed: string; lines: readonly string[]; barks: readonly string[] }
+  /** gives: the item handed over at the end of the talk, and what is said with it */
+  who: { name: string; breed: string; lines: readonly string[]; gives?: readonly [item: ItemId, line: string]; barks: readonly string[] }
   zone: Partial<SoundZoneParams>
   mountains?: Partial<MountainParams>; skyline?: Partial<SkylineRow>
   settings?: Partial<PatioSettings>
@@ -58,16 +60,16 @@ const TOKYO_SHOPS: readonly Partial<HouseParams>[] = [
 
 export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
   {
-    id: '5e7a0c11-0016-4e5a-9c0d-ec5a3b1e0016', name: 'Roda da clave', city: 'havana-1950', game: 'clave',
+    id: '5e7a0c11-0016-4e5a-9c0d-ec5a3b1e0016', name: '1950 Havana - Roda da clave', city: 'havana-1950', game: 'clave',
     sky: sky(16.4, [[0, '#2f5d8c'], [0.35, '#7a8fb0'], [0.6, '#e8a98a'], [0.82, '#f08a6a'], [1, '#d96a62']]), ground: 'paving',
     trees: [['palm', 260, 0.7, 0.3], ['palm', 1180, 0.98], ['palm', 1580, 1.08], ['palm', 3160, 1.04], ['palm', 3640, 0.95], ['palm', 4640, 1.1], ['palm', 5240, 1]],
     houses: { style: 'ornamental', depth: 0.16, walls: ['#d9a08c', '#8fb7ae', '#e0c48c', '#a9b9cf'], roofs: ['#8c5648', '#5f7f78'], look: { roof: 'flat', pitch: 9, floors: 3, shutters: true, wear: 48 }, row: row(-160, 6, [[430, 640], [520, 700], [400, 600], [560, 680], [470, 720], [430, 620], [540, 690], [420, 640], [520, 710], [470, 630], [500, 690], [430, 650]]) },
     lamps: { x: [1390, 3380, 4400], color: '#ffdca0', intensity: 65 },
-    who: { name: 'Percussionista', breed: 'humano-homem', lines: ['Tudo aqui gira em volta de cinco batidas.', 'Três de um lado, duas do outro. O resto do salão espera por elas.', 'Escuta a roda dar uma volta. Depois ela é tua.'], barks: ['Um, dois, três... um, dois.', 'Sem pressa. A clave não corre.'] },
+    who: { name: 'Percussionista', breed: 'humano-homem', lines: ['Tudo aqui gira em volta de cinco batidas.', 'Três de um lado, duas do outro. O resto do salão espera por elas.', 'Escuta a roda dar uma volta. Depois ela é tua.'], gives: ['sticks', 'Tome aqui essas baquetas.'], barks: ['Um, dois, três... um, dois.', 'Sem pressa. A clave não corre.'] },
     zone: { root: 60, bpm: 100, color: '#e0705a' },
   },
   {
-    id: '5e7a0c11-0017-4e5a-9c0d-ec5a3b1e0017', name: 'Quatro vozes na esquina', city: 'new-york-1961', game: 'chords',
+    id: '5e7a0c11-0017-4e5a-9c0d-ec5a3b1e0017', name: '1961 Nova York - Quatro vozes na esquina', city: 'new-york-1961', game: 'chords',
     sky: sky(19.4, [[0, '#1f2b52'], [0.4, '#40538a'], [0.68, '#8f7fa8'], [0.88, '#e09a86'], [1, '#e8a070']], { light: 90 }), ground: 'paving',
     trees: [['plane', 1220, 0.86], ['plane', 3260, 0.9], ['plane', 4700, 0.92]],
     houses: { style: 'town', depth: 0.22, walls: ['#7e4a44', '#6f5560', '#8a5f4a', '#59627a'], roofs: ['#3a2f3a', '#443040'], look: { texture: 'brick', roof: 'flat', pitch: 8, floors: 4, shop: 'none', sign: '', balcony: false, shutters: false, wear: 34 }, row: row(-200, 0, [[520, 760], [470, 700], [560, 800], [480, 730], [540, 780], [500, 700], [560, 790], [470, 740], [520, 700], [500, 780], [560, 730]]) },
@@ -77,7 +79,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     skyline: { depth: 72, haze: 55, height: 190, heightVar: 60, width: 90, gap: 8, lit: 34, wall: '#3b456e', wallAmount: 60, light: '#ffdf9a' },
   },
   {
-    id: '5e7a0c11-0018-4e5a-9c0d-ec5a3b1e0018', name: 'Ovelhas na pauta', city: 'leipzig-1723', game: 'staff',
+    id: '5e7a0c11-0018-4e5a-9c0d-ec5a3b1e0018', name: '1723 Leipzig - Ovelhas na pauta', city: 'leipzig-1723', game: 'staff',
     sky: sky(8.6, [[0, '#6fa3c4'], [0.4, '#a9c9cf'], [0.7, '#e9e2bd'], [1, '#f2cf9b']]), ground: 'meadow',
     trees: [['oak', 180, 0.8, 0.3], ['oak', 1140, 1.05], ['birch', 1440, 0.9], ['oak', 3240, 1.08], ['birch', 3560, 0.95], ['oak', 4700, 1.1], ['oak', 5300, 0.9, 0.2]],
     houses: { style: 'storybook', depth: 0.5, walls: ['#d9c7a2', '#c9a48a', '#b7bfa6'], roofs: ['#8a4c3c', '#6f4538'], look: { floors: 2, windows: 2, roof: 'gable' }, row: [[300, 330, 430], [660, 300, 400], [3500, 340, 440], [3870, 300, 390], [4800, 330, 430]] },
@@ -87,7 +89,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 60, bpm: 88, color: '#8ba35d' }, mountains: { ranges: 2, height: 60, rough: 20, tint: '#6d8a72', tintAmount: 55, shape: 12 },
   },
   {
-    id: '5e7a0c11-0019-4e5a-9c0d-ec5a3b1e0019', name: 'Doze compassos nos trilhos', city: 'chicago-1958', game: 'blues',
+    id: '5e7a0c11-0019-4e5a-9c0d-ec5a3b1e0019', name: '1958 Chicago - Doze compassos nos trilhos', city: 'chicago-1958', game: 'blues',
     sky: sky(17, [[0, '#33405e'], [0.4, '#6a6f8c'], [0.7, '#c98a72'], [0.9, '#e39a5c'], [1, '#d97a4a']], { haze: 60 }), ground: 'cobbles', rails: true,
     houses: { style: 'town', depth: 0.24, walls: ['#7a4a40', '#8f6148', '#5f5a62', '#6e4f58'], roofs: ['#3a3034', '#4a3a36'], look: { texture: 'brick', roof: 'flat', pitch: 8, floors: 3, shop: 'none', sign: '', balcony: false, shutters: false, wear: 62 }, row: row(-200, 10, [[600, 560], [480, 680], [640, 540], [500, 640], [620, 570], [520, 700], [600, 560], [480, 650], [640, 580], [560, 690]]) },
     lamps: { x: [1300, 3560, 4400], color: '#ffcf8a', intensity: 85 },
@@ -96,7 +98,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     skyline: { depth: 70, haze: 65, height: 150, heightVar: 55, width: 110, gap: 12, roof: 60, antenna: 30, lit: 22, wall: '#5a4a58', wallAmount: 55, light: '#ffcf8a' },
   },
   {
-    id: '5e7a0c11-0020-4e5a-9c0d-ec5a3b1e0020', name: 'Sons nos vidros', city: 'tokyo', game: 'timbre',
+    id: '5e7a0c11-0020-4e5a-9c0d-ec5a3b1e0020', name: '1991 Tóquio - Sons nos vidros', city: 'tokyo', game: 'timbre',
     sky: sky(20.2, [[0, '#141b3a'], [0.45, '#2c3468'], [0.75, '#5a4a88'], [1, '#a8628e']], { light: 80, starCount: 40 }), ground: 'paving',
     trees: [['plum', 1200, 0.85], ['plum', 3260, 0.9], ['plum', 4680, 0.95]],
     houses: { style: 'town', depth: 0.22, walls: ['#4a5070', '#5a4866', '#3f5a6a', '#64506a'], roofs: ['#262a44', '#2f2840'], look: { texture: 'smooth', roof: 'flat', pitch: 8, floors: 4, windows: 5, shutters: false, balcony: false, wear: 8 }, row: row(-200, 12, [[420, 800], [360, 690], [460, 860], [380, 720], [430, 820], [360, 700], [470, 880], [400, 740], [420, 830], [380, 700], [450, 860], [400, 760], [420, 820]]).map(([x, w, h], i) => [x, w, h, TOKYO_SHOPS[i % TOKYO_SHOPS.length]]) },
@@ -106,7 +108,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     skyline: { depth: 66, haze: 40, height: 230, heightVar: 60, width: 80, gap: 6, lit: 55, antenna: 35, wall: '#2a2f5a', wallAmount: 60, light: '#ffb6d9' },
   },
   {
-    id: '5e7a0c11-0021-4e5a-9c0d-ec5a3b1e0021', name: 'Carreta de duas rodas', city: 'santiago-del-estero-1960', game: 'poly',
+    id: '5e7a0c11-0021-4e5a-9c0d-ec5a3b1e0021', name: '1960 Santiago del Estero - Carreta de duas rodas', city: 'santiago-del-estero-1960', game: 'poly',
     sky: sky(16, [[0, '#5f9ac0'], [0.4, '#a7c7c4'], [0.7, '#f0d29a'], [1, '#e79a5c']], { sunSize: 70 }), ground: 'desert',
     trees: [['oak', 240, 0.74, 0.3], ['oak', 1160, 0.9], ['shrub', 1500, 0.8], ['shrub', 3240, 0.9], ['oak', 3560, 0.95], ['shrub', 4560, 0.8], ['oak', 5100, 0.9]],
     houses: { style: 'garden', depth: 0.48, walls: ['#e6d3b0', '#d9b48a', '#e9dcc2'], roofs: ['#a8583c', '#8f5a3a'], look: { floors: 1, windows: 2 }, row: [[520, 380, 320], [3420, 400, 330], [4760, 380, 310]] },
@@ -115,7 +117,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 57, bpm: 96, color: '#c79a62' }, mountains: { ranges: 2, height: 55, rough: 45, tint: '#a07a68', tintAmount: 60, shape: 33 },
   },
   {
-    id: '5e7a0c11-0022-4e5a-9c0d-ec5a3b1e0022', name: 'Tambor que fala', city: 'lagos-1982', game: 'contour',
+    id: '5e7a0c11-0022-4e5a-9c0d-ec5a3b1e0022', name: '1982 Lagos - Tambor que fala', city: 'lagos-1982', game: 'contour',
     sky: sky(15.8, [[0, '#4a90b0'], [0.4, '#93c0b6'], [0.7, '#f2cf8c'], [1, '#ee9a5a']]), ground: 'gouacheOrange',
     trees: [['baobab', 260, 0.8, 0.3], ['palm', 1160, 1], ['baobab', 1500, 0.72, 0.16], ['palm', 3260, 1.04], ['baobab', 3620, 0.95], ['palm', 4680, 1.08], ['palm', 5260, 0.94]],
     houses: { style: 'stacked', depth: 0.3, walls: ['#d9a441', '#2f8a7f', '#c8614a', '#4a86a8'], roofs: ['#7a4a3a', '#5a4a48'], look: { floors: 2, texture: 'corrugated' }, row: [[-100, 420, 520], [430, 380, 460], [930, 420, 540], [3000, 400, 500], [3500, 430, 540], [4500, 400, 480], [4980, 430, 530]] },
@@ -124,7 +126,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 57, bpm: 108, color: '#d9a441' }, mountains: { ranges: 2, height: 70, rough: 25, tint: '#5f8f6a', tintAmount: 60, shape: 51 },
   },
   {
-    id: '5e7a0c11-0023-4e5a-9c0d-ec5a3b1e0023', name: 'Rio que treme', city: 'new-orleans-1953', game: 'tuning',
+    id: '5e7a0c11-0023-4e5a-9c0d-ec5a3b1e0023', name: '1953 Nova Orleans - Rio que treme', city: 'new-orleans-1953', game: 'tuning',
     sky: sky(17, [[0, '#3a4a78'], [0.4, '#7f7fa6'], [0.68, '#d99aa0'], [0.88, '#f0b27c'], [1, '#e8925c']]), ground: 'cobbles',
     trees: [['willow', 220, 0.9, 0.24], ['oak', 1120, 1.12], ['willow', 1460, 1], ['willow', 3300, 1.02], ['oak', 3640, 1.1], ['oak', 4720, 1.08], ['willow', 5240, 0.95]],
     houses: { style: 'ornamental', depth: 0.34, walls: ['#b98597', '#8fa88f', '#d3b07a', '#8a9ab8'], roofs: ['#5a4452', '#4a5a5a'], look: { roof: 'mansard', floors: 2, shutters: true, wear: 40 }, row: [[-120, 440, 560], [420, 420, 520], [900, 400, 560], [3180, 430, 550], [3680, 420, 580], [4460, 440, 540], [4960, 430, 570]] },
@@ -133,7 +135,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 58, bpm: 84, color: '#79b3b8' }, mountains: { show: false }, settings: { fireflies: { amount: 24, lightRadius: 60 } },
   },
   {
-    id: '5e7a0c11-0024-4e5a-9c0d-ec5a3b1e0024', name: 'Pontes de Veneza', city: 'venice-1725', game: 'interval',
+    id: '5e7a0c11-0024-4e5a-9c0d-ec5a3b1e0024', name: '1725 Veneza - Pontes que cantam', city: 'venice-1725', game: 'interval',
     sky: sky(16, [[0, '#6b9fc0'], [0.4, '#a9c4c4'], [0.7, '#f0d6ae'], [1, '#eeb08a']]), ground: 'paving',
     houses: { style: 'ornamental', depth: 0.3, walls: ['#d99a7a', '#e0bd8a', '#c98a86', '#cfc3a4'], roofs: ['#9a5a44', '#8a4c40'], look: { roof: 'hip', pitch: 12, floors: 3, windowShape: 'arch', shutters: true, wear: 52 }, row: row(-160, 4, [[400, 640], [460, 720], [380, 600], [440, 690], [400, 640], [470, 730], [390, 610], [450, 700], [400, 650], [460, 720], [380, 620], [440, 690], [420, 650]]) },
     lamps: { x: [1300, 3480, 4400], color: '#ffe0a8', intensity: 60 },
@@ -143,7 +145,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     skyline: { depth: 74, haze: 70, height: 60, heightVar: 50, width: 80, gap: 12, antenna: 0, lit: 8, wall: '#d9b79a', wallAmount: 60 },
   },
   {
-    id: '5e7a0c11-0025-4e5a-9c0d-ec5a3b1e0025', name: 'Neve que escuta', city: 'copenhagen-1869', game: 'dynamics',
+    id: '5e7a0c11-0025-4e5a-9c0d-ec5a3b1e0025', name: '1869 Copenhague - Neve que escuta', city: 'copenhagen-1869', game: 'dynamics',
     sky: sky(15.6, [[0, '#33486e'], [0.4, '#6d86a8'], [0.72, '#c3c6d2'], [1, '#e6c3ae']], { light: 95 }), ground: 'snow',
     trees: [['pine', 220, 0.86, 0.3], ['pine', 1120, 1.1], ['pine', 1440, 0.9], ['pine', 3260, 1.05], ['pine', 3580, 1.18], ['pine', 4680, 1.1], ['pine', 5220, 1]],
     houses: { style: 'nordic', depth: 0.34, walls: ['#a8564a', '#c9a25a', '#5a7f92', '#8a9a84'], roofs: ['#e4ebf1', '#d5dfe8'], look: { floors: 2, glass: 'warm' }, row: [[-100, 400, 520], [380, 380, 480], [860, 400, 540], [3380, 400, 520], [3860, 380, 500], [4760, 400, 530], [5240, 390, 490]] },
@@ -153,7 +155,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     settings: { snowfall: { amount: 26, size: 100, speed: 70, wind: 10, opacity: 80 } },
   },
   {
-    id: '5e7a0c11-0026-4e5a-9c0d-ec5a3b1e0026', name: 'Roda que manca', city: 'kalamata-1930', game: 'meter',
+    id: '5e7a0c11-0026-4e5a-9c0d-ec5a3b1e0026', name: '1930 Kalamata - Roda que manca', city: 'kalamata-1930', game: 'meter',
     sky: sky(16, [[0, '#4f93bb'], [0.4, '#9cc6cc'], [0.7, '#f3dcae'], [1, '#f0a878']]), ground: 'gouachePeach',
     trees: [['cypress', 240, 0.9, 0.24], ['cypress', 1120, 1], ['oak', 1440, 0.84], ['cypress', 3220, 1.02], ['oak', 3560, 0.88], ['cypress', 4620, 1], ['cypress', 4860, 0.86], ['oak', 5260, 0.9]],
     houses: { style: 'garden', depth: 0.42, walls: ['#f2ead8', '#ebe0c8', '#f4eee0'], roofs: ['#b0603f', '#3f7f98'], look: { floors: 1, windows: 2, doorShape: 'arch' }, row: [[-60, 400, 380], [430, 380, 340], [900, 390, 400], [3080, 400, 380], [3560, 390, 350], [4540, 400, 390], [5020, 380, 340]] },
@@ -162,7 +164,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     settings: { seagulls: { amount: 10, height: 60, style: 'clean' } as PatioSettings['seagulls'] },
   },
   {
-    id: '5e7a0c11-0027-4e5a-9c0d-ec5a3b1e0027', name: 'Escada que falta degrau', city: 'cairo-1960', game: 'scale',
+    id: '5e7a0c11-0027-4e5a-9c0d-ec5a3b1e0027', name: '1960 Cairo - Escada que falta degrau', city: 'cairo-1960', game: 'scale',
     sky: sky(15.8, [[0, '#6aa0b8'], [0.4, '#b8c8b8'], [0.7, '#f4d69c'], [1, '#eba868']], { haze: 60, sunSize: 75 }), ground: 'desert',
     trees: [['palm', 240, 0.8, 0.3], ['palm', 1140, 1.02], ['palm', 1420, 0.9], ['palm', 3280, 1.06], ['palm', 3580, 0.92], ['palm', 4700, 1.04], ['palm', 5280, 0.98]],
     houses: { style: 'terraces', depth: 0.32, walls: ['#d6b57c', '#c99f66', '#dfc594', '#b98f5e'], roofs: ['#a07a4a', '#8f6a40'], look: { roof: 'flat', pitch: 8, floors: 2, wear: 44 }, row: row(-140, 14, [[400, 480], [440, 600], [380, 440], [420, 560], [400, 500], [450, 620], [390, 460], [430, 580], [400, 500], [440, 610], [390, 450], [420, 560]]) },
@@ -170,7 +172,7 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 62, bpm: 88, scale: 'harmonicMinor', chordScale: 'harmonicMinor', color: '#d9c08c' }, mountains: { ranges: 2, height: 60, rough: 10, peak: 'wave', tint: '#c9a06a', tintAmount: 65, shape: 5 },
   },
   {
-    id: '5e7a0c11-0028-4e5a-9c0d-ec5a3b1e0028', name: 'Metade para cada um', city: 'ubud-1935', game: 'hocket',
+    id: '5e7a0c11-0028-4e5a-9c0d-ec5a3b1e0028', name: '1935 Ubud - Metade para cada um', city: 'ubud-1935', game: 'hocket',
     sky: sky(8, [[0, '#5a8fb0'], [0.4, '#a3c4bc'], [0.7, '#f3d8ae'], [1, '#f0ab8c']], { haze: 55 }), ground: 'meadow',
     trees: [['palm', 220, 0.8, 0.3], ['tule', 1500, 0.55, 0.2], ['palm', 1180, 1], ['palm', 3240, 1.04], ['tule', 3560, 0.6, 0.2], ['palm', 4660, 1.06], ['palm', 5280, 1]],
     houses: { style: 'folk', depth: 0.4, walls: ['#b5654a', '#c9855e', '#a8583f'], roofs: ['#5a4632', '#6b5236'], look: { roof: 'hip', floors: 1, windows: 1, wear: 35 }, row: [[-60, 380, 400], [440, 360, 360], [3080, 380, 400], [3780, 360, 380], [4820, 380, 400]] },
@@ -213,7 +215,7 @@ export function lessonPhaseLayout(p: LessonPhase): PatioLayout {
 
   // ---------- who tells it, and the game ----------
   stand('npc', 1040, { npc: { ...defaultNpc(), name: p.who.name, breed: p.who.breed, face: -1, routine: 'stay', level: 2, barks: [...p.who.barks],
-    lines: p.who.lines.map((text, i, all) => ({ id: `l${i + 1}`, who: 'npc' as const, text, to: i + 1 < all.length ? 'next' : 'end', choices: [] })) } })
+    lines: [...p.who.lines, ...(p.who.gives ? [p.who.gives[1]] : [])].map((text, i, all) => ({ id: `l${i + 1}`, who: 'npc' as const, text, to: i + 1 < all.length ? 'next' : 'end', choices: [], ...(p.who.gives && i === all.length - 1 ? { give: p.who.gives[0] } : {}) })) } })
   p.racks?.forEach(([item, cx]) => stand('rack', cx, { item, respawnDelay: 4 }))
   add('lesson', { x: LESSON_GAME_X - w / 2, y: G - h, params: { lesson: defaultLesson(p.game, p.values) } })
 
@@ -222,7 +224,7 @@ export function lessonPhaseLayout(p: LessonPhase): PatioLayout {
   out.push(patioPortal(`portal-${tag}-back2`, WIDTH - 260, G, DEFAULT_PATIO_TARGET, MENU_NAME))
 
   // the key of the place, with no sound of its own: what is heard is the game
-  add('zone', { x: 0, y: G - 1500, w: WIDTH, h: 1510, params: { zone: { ...defaultSoundZone(), name: p.name, scale: 'major', chordScale: 'major', feel: 'straight', progression: [0], ...p.zone } } })
+  add('zone', { x: 0, y: G - 1500, w: WIDTH, h: 1510, params: { zone: { ...defaultSoundZone(), name: p.name.split(' - ')[1], scale: 'major', chordScale: 'major', feel: 'straight', progression: [0], ...p.zone } } })
 
   return {
     v: LAYOUT_VERSION, elements: out.map(e => normalizeElement(storeElementPosition(e, SCREENS))!),

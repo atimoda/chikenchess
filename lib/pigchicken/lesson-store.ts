@@ -6,7 +6,7 @@
 // pressed since. The other browsers tell the owner what their players press, each press with its own time in the round
 // (a game in time is judged by when it was played, not by when it arrived), and hear their own at once.
 import { LESSONS } from './lessons/index'
-import { canPress, ctxOf, newLesson, pressLesson, pressLessonButton, stepLesson, type LessonEvent } from './lessons/core'
+import { ctxOf, newLesson, pressLesson, pressTime, takesPress, pressLessonButton, stepLesson, type LessonEvent } from './lessons/core'
 import { LESSON_PHASES, type LessonGame, type LessonParams, type LessonState, type Spot } from './lessons/types'
 
 export type LessonHome = { id: string; x: number; y: number; params: LessonParams }
@@ -47,18 +47,18 @@ function tell(b: LessonSeen, events: readonly LessonEvent[]) {
     news.push({ at: b, event })
     if (role !== 'owner') continue
     const list = happened.get(b.id) ?? []
-    list.push(event.kind === 'press' ? [event.i, round3(event.x)] : [CODES[event.kind]!, 0]); happened.set(b.id, list.slice(-NET_EVENTS)); dirty = true
+    list.push(event.kind === 'press' ? [event.i, round3(event.x)] : [CODES[event.kind]!, 'mark' in event && event.mark !== undefined ? event.mark + 1 : 0]); happened.set(b.id, list.slice(-NET_EVENTS)); dirty = true
   }
 }
 const round3 = (n: number) => Math.round(n * 1000) / 1000
 const near = (b: LessonSeen, bodies: readonly { x: number; y: number }[]) => bodies.filter(p => nearLesson(b, p)).length
 let bodiesNow: readonly { x: number; y: number }[] = []
 
-/** A player of this browser presses a target. x: how strong or where, on a held one (a game in time takes its own). */
+/** A player of this browser presses a target (or another's press arrives). x: how strong or where, on a held one (a game in time takes its own). */
 export function pressSpot(id: string, i: number, x?: number) {
   const b = lessons.find(o => o.id === id)
-  if (!b || !canPress(b.state)) return
-  const at = x ?? b.state.t
+  if (!b || (role === 'follower' && !takesPress(b.game, b.params.v, b.state))) return
+  const at = x ?? pressTime(b.game, b.params.v, b.state)
   if (role !== 'follower') { tell(b, pressLesson(b.game, b.params.v, b.state, i, at)); return }
   b.state.rang.set(i, { t: 0, x: at }); news.push({ at: b, event: { kind: 'press', i, x: at } })
   pressed.push([id, i, round3(at)]); sounded.push(`${id}:${i}`)
@@ -141,7 +141,7 @@ export function receiveLessonNet(raw: unknown, fromOwner: boolean) {
   if (role === 'local' || !m || typeof m !== 'object' || (role === 'follower' && !fromOwner)) return
   if (role === 'owner') {
     if (Array.isArray(m.p)) for (const e of m.p.slice(0, NET_PRESSED)) {
-      if (!Array.isArray(e) || typeof e[0] !== 'string' || !whole(e[1], LAST_SPOT, -1) || !real(e[2], 1e5)) continue
+      if (!Array.isArray(e) || typeof e[0] !== 'string' || !whole(e[1], LAST_SPOT, -1) || !real(e[2], 1e5, -1)) continue
       if (e[1] < 0) pushLessonButton(e[0]); else pressSpot(e[0], e[1], e[2])
     }
     return
@@ -158,7 +158,7 @@ export function receiveLessonNet(raw: unknown, fromOwner: boolean) {
     if (misses > s.misses) s.missT = 0
     s.seed = seed; s.round = round; s.misses = misses; s.people = people; s.at = at.slice()
     for (const ev of events) {
-      if (!Array.isArray(ev) || !whole(ev[0], LAST_SPOT, LAST_CODE) || !real(ev[1], 1e5)) continue
+      if (!Array.isArray(ev) || !whole(ev[0], LAST_SPOT, LAST_CODE) || !real(ev[1], 1e5, -1)) continue
       const [code, x] = ev
       if (code >= 0) {
         s.quiet = 0
@@ -169,6 +169,7 @@ export function receiveLessonNet(raw: unknown, fromOwner: boolean) {
       } else {
         const kind = kindOf(code)
         if (kind === 'soft') s.missT = 0
+        if (x > 0 && Number.isInteger(x)) s.marks.set(x - 1, { t: 0, good: kind === 'ok' || kind === 'clear' })
         if (kind) news.push({ at: b, event: { kind } as LessonEvent })
       }
     }

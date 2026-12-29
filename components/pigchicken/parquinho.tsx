@@ -98,7 +98,7 @@ import { CourtFronts } from "./court-art"
 import { createCoopFlock } from "./coop-flock"
 import { bindFootballPlay } from "./football-play"
 import { bindFretboardPlay } from "./fretboard-play"
-import { bindLessonPlay } from "./lesson-play"
+import { bindLessonPlay, playStickTap } from "./lesson-play"
 import { lessonsSeen } from "@/lib/pigchicken/lesson-store"
 import { fretboardsSeen } from "@/lib/pigchicken/fretboard-store"
 import { ballsSeen, courtsSeen, setFootball } from "@/lib/pigchicken/football-store"
@@ -793,13 +793,15 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       e.preventDefault(); e.stopImmediatePropagation()
       closeTaps.push(key)
     }
+    // what an NPC hands over and is still lying this near it (px) is not handed over again
+    const GIFT_NEAR = 700
     // a note (or the button) of a Braço do violão: a press plays it, and neither fires nor walks
     let fretboardPlay: ReturnType<typeof bindFretboardPlay> | null = null, fretHover = false
     let lessonPlay: ReturnType<typeof bindLessonPlay> | null = null
     const onFretDown = (e: PointerEvent) => {
       if (e.button !== 0 || cameraKey || overUi(e.target)) return
       const p = screenToWorld(e.clientX, e.clientY)
-      if (fretboardPlay?.press(p.x, p.y) || lessonPlay?.press(p.x, p.y, e.pointerId)) { e.preventDefault(); e.stopImmediatePropagation() }
+      if (fretboardPlay?.press(p.x, p.y) || lessonPlay?.press(p.x, p.y, e.pointerId, e.pointerType === "mouse")) { e.preventDefault(); e.stopImmediatePropagation() }
     }
     // (a target of a Jogo musical may be held: its slide follows the pointer that took it)
     const onLessonMove = (e: PointerEvent) => lessonPlay?.drag(screenToWorld(e.clientX, e.clientY).x, e.pointerId)
@@ -1213,7 +1215,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
     let cameraBeforeGhost: { x: number; y: number } | null = null
     const ghosts = ghostHostRef.current ? createTrainingGhosts(ghostHostRef.current, musicOut) : null
     // the layout's NPCs (patio-npcs.ts), in the same camera
-    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current, { has: id => chessPlay.keys.has(id), hand: (id, table) => chessPlay.keys.hand(id, table), clicked: () => chessPlay.keys.clicked() }) : null
+    const npcs = npcHostRef.current ? createPatioNpcs(npcHostRef.current, npcTalkRef.current, { has: id => chessPlay.keys.has(id), hand: (id, table) => chessPlay.keys.hand(id, table), clicked: () => chessPlay.keys.clicked() }, { has: (id, item, x) => { combat.use(id); const mine = combat.inventory.some(q => q?.item === item); combat.use("p1"); return mine || combat.pickups.some(p => p.owned.item === item && Math.abs(p.x - x) < GIFT_NEAR) }, drop: (item, x, y, side) => combat.handItem(item, x, y, side) }) : null
     // the birds of the layout's Galinheiros (coop-flock.ts), beside them
     const flock = npcHostRef.current ? createCoopFlock(npcHostRef.current) : null
     if (process.env.NODE_ENV !== "production") Object.assign(window as unknown as Record<string, unknown>, { __pigchickenNpcs: npcs, __pigchickenFootball: { balls: ballsSeen, courts: courtsSeen }, __pigchickenFretboards: fretboardsSeen, __pigchickenLessons: lessonsSeen, __worldToScreen: worldToScreen })
@@ -2880,7 +2882,7 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
 
       // ---------- sound ----------
       setWeaponVolume(mixGain("weapons"))
-      combat.sounds.splice(0).forEach(e => playWeaponSound(e.kind, e.item))
+      combat.sounds.splice(0).forEach(e => { if (e.kind === "sticks") playStickTap(); else playWeaponSound(e.kind, e.item) })
       // the live Golpe desenhado's air (and a blade of light's hum) while the drag is held
       { const ls = combat.liveSweep; setLiveSweep(ls ? ls.level : null, !!ls?.glow, ls?.gain) }
       // Recarregar with an instrument in the wing: its arpeggiator's next option, saved like a click on its glyph

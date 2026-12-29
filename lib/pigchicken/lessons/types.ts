@@ -56,6 +56,9 @@ export type LessonState = {
   missT: number; missI: number; hintT: number
   rang: Map<number, { t: number; x: number }>
   hold: { i: number; x: number; t: number; good: number } | null
+  // what was right and what was wrong a moment ago, by the place that shows it (LessonGame.mark): s since
+  marks: Map<number, { t: number; good: boolean }>
+  early: { i: number; x: number } | null // a press a hair before the answer begins: it is judged when it does
   quiet: number // s without a press in this round
   away: number // s with nobody near
 }
@@ -63,13 +66,15 @@ export type LessonState = {
 export type Ctx = { v: LessonValues; q: readonly number[]; s: LessonState; lit: boolean }
 
 /** ok: right, the round goes on · done: right, and it is over · soft: not right, but it costs nothing · miss ·
- *  none: it does not count */
-export type Verdict = 'ok' | 'done' | 'soft' | 'miss' | 'none'
+ *  last: a mistake, and the round is over with it · none: it does not count */
+export type Verdict = 'ok' | 'done' | 'soft' | 'miss' | 'last' | 'none'
 
 export type LessonGame = {
   id: LessonId
   label: string // its card in the palette
   size: { w: number; h: number }
+  /** px it writes over itself, that the view leaves room for */
+  above?: number
   /** where the prize comes out and the button shows */
   hub: { x: number; y: number }
   /** its own fields; the common ones (core.ts) take their first value from `base` */
@@ -90,6 +95,10 @@ export type LessonGame = {
   press(c: Ctx, i: number, x: number): Verdict
   /** a game in time, each frame: what went by without a press. grace: s to wait for a press that comes over the net */
   tick?(c: Ctx, grace: number): Verdict
+  /** the place (the game's own number) that shows whether a press was right. i: -1, one that never came */
+  mark?(c: Ctx, i: number, x: number, good: boolean): number
+  /** the target the Baquetas play from anywhere by the game (lib/pigchicken/sticks.ts) */
+  sticks?: number
   sound(c: Ctx, i: number, x: number): readonly Sound[]
   /** the notes that go on now */
   drones?(c: Ctx): readonly Drone[]

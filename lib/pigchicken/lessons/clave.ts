@@ -1,5 +1,6 @@
 // A roda da clave (Havana 1950): sixteen lamps go round and five of them are the clave. She claps on the five; the band
-// comes in one by one, and each mistake takes a couple off the floor.
+// comes in one by one. There is a couple on the floor for each mistake it stands, and each mistake sends one away. Any
+// stroke off the clave is one, the first too: what the lamps show and what the couples do always agree.
 import { msg } from '../../i18n'
 import { bpmField, bpmOf, lapTime, lapsDone, lapsOf, rhythmFields, rhythmPress, rhythmSolve, rhythmStart, rhythmTick, type Pattern } from './rhythm'
 import type { Ctx, Cue, LessonGame, LessonValues, Sound } from './types'
@@ -13,7 +14,7 @@ export const clavePattern = (v: LessonValues, round: number): Pattern => ({
   steps: CLAVE_STEPS, step: 30 / bpmOf(v, round), hits: [v.pattern === 'own' ? bitsOf(v.steps as number, CLAVE_STEPS) : CLAVES[v.pattern as string]],
 })
 const pat = (c: Ctx) => clavePattern(c.v, c.s.round)
-const STICK: Sound = { kit: 'soft', row: 'perc', g: 1 }
+export const STICK: Sound = { kit: 'soft', row: 'perc', g: 1 }
 /** The lamps light by their place; the sticks in the middle are the target 0, so they are 100 + place. */
 export const CLAVE_LAMP = 100
 // the band on two chords: maracas, congas, bass and a piano montuno, each one a layer
@@ -27,11 +28,11 @@ function band(p: Pattern, layers: number): Cue[] {
   if (layers > 3) at(0, { v: 'trumpet', m: 75, d: p.step * 3, g: 0.35 })
   return out
 }
-const lamps = (p: Pattern, played: boolean): Cue[] => p.hits[0].map(k => ({ at: k * p.step, i: CLAVE_LAMP + k, ...(played ? { s: STICK } : {}) }))
+const lamps = (p: Pattern): Cue[] => p.hits[0].map(k => ({ at: k * p.step, i: CLAVE_LAMP + k, s: STICK }))
 
 export const clave: LessonGame = {
-  id: 'clave', label: msg('A roda da clave'), size: { w: 1100, h: 640 }, hub: { x: 550, y: 262 },
-  base: { rounds: 3, maxRounds: 6, misses: 5, missesIn: 'round', lights: 1 },
+  id: 'clave', label: msg('A roda da clave'), size: { w: 1100, h: 640 }, above: 100, hub: { x: 550, y: 262 },
+  base: { rounds: 3, maxRounds: 6, misses: 5, missesIn: 'round', lights: 6 },
   fields: [
     { kind: 'select', key: 'pattern', label: msg('Clave'), group: 'music', value: 'son32', options: { son32: msg('Son 3-2'), son23: msg('Son 2-3'), rumba32: msg('Rumba 3-2'), rumba23: msg('Rumba 2-3'), bossa: msg('Bossa nova'), tresillo: msg('Tresillo'), own: msg('Desenhada') } },
     { kind: 'steps', key: 'steps', label: msg('Batidas da volta'), group: 'music', steps: CLAVE_STEPS, value: 0b1010001001001, when: v => v.pattern === 'own' },
@@ -39,15 +40,17 @@ export const clave: LessonGame = {
   ],
   question: () => [],
   start: c => rhythmStart(pat(c)),
-  demo: c => { const p = pat(c); return lapsOf(p, c.v.demo as number, () => [...band(p, 0), ...lamps(p, true)]) },
+  demo: c => { const p = pat(c); return lapsOf(p, c.v.demo as number, () => [...band(p, 0), ...lamps(p)]) },
   demoTime: c => lapTime(pat(c)) * (c.v.demo as number),
-  loop: c => { const p = pat(c); return { time: lapTime(p), cues: [...band(p, c.s.round + lapsDone(c, p)), ...(c.lit ? lamps(p, false) : [])] } },
+  loop: c => { const p = pat(c); return { time: lapTime(p), cues: band(p, c.s.round + lapsDone(c, p)) } },
   spots: () => [{ i: 0, x: 550, y: 262, w: 430, h: 430, round: true }],
-  press: (c, i, x) => rhythmPress(c, pat(c), i, x),
+  press: (c, i, x) => rhythmPress(c, pat(c), i, x, true), sticks: 0,
   tick: (c, grace) => rhythmTick(c, pat(c), grace),
+  // right, or never played: the lamp of that stroke; wrong: the one the hand was on
+  mark: (c, i, x, good) => { const p = pat(c), h = p.hits[0], n = CLAVE_STEPS; return good || i < 0 ? h[Math.max(0, c.s.at[1] - 1) % h.length] : ((Math.round(x / p.step) % n) + n) % n },
   sound: () => [STICK],
-  reward: c => { const p = pat(c); return [...band(p, 4), ...lamps(p, true)] },
+  reward: c => { const p = pat(c); return [...band(p, 4), ...lamps(p)] },
   rewardTime: c => lapTime(pat(c)),
-  finale: c => { const p = pat(c); return lapsOf(p, 2, () => [...band(p, 4), ...lamps(p, true)]) },
+  finale: c => { const p = pat(c); return lapsOf(p, 2, () => [...band(p, 4), ...lamps(p)]) },
   solve: c => rhythmSolve(c, pat(c)),
 }

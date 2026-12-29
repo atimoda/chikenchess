@@ -28,6 +28,7 @@ import { drawItem, type Ctx } from "./shared"
 import { drawFootball, footballInView, glFootball } from "./football"
 import { drawFretboards, fretboardsInView, glFretboards } from "./fretboard"
 import { drawLessons, glLessons, lessonsInView } from "./lessons"
+import { drawStickTaps } from "./stick-taps"
 import { glAlien, glFloor, glFlying, glPerson, glZombie } from "./gl/figures"
 import { glLayer, type DirectView } from "./gl/layer"
 import { chestMarks, drawChest } from "./chests"
@@ -280,6 +281,8 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     ctx.globalAlpha = Math.min(1, tx.life * 2); ctx.fillStyle = "#000"; ctx.fillText(tx.text, X(tx.x) + 1, tx.y + 1); ctx.fillStyle = tx.color; ctx.fillText(tx.text, X(tx.x), tx.y)
   })
   ctx.globalAlpha = 1
+  drawStickTaps(ctx, layer, combat.stickTaps, camX, view)
+  if (combat.stickTaps.length) layer?.paint()
   drawSkyFlash(ctx, combat, camX, view)
   // the tips of destroyed dummies, above everything
   combat.targets.forEach(g => { if (g.dummy && (g.dummy.tipT > 0 || visible(g.x, g.y, 400, g.h + 300))) drawDummyTip(ctx, g, X(g.x), t) })

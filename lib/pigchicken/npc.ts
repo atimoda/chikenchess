@@ -21,6 +21,7 @@ import { LOOK_ART } from '../chicken/look-art'
 import { BOT_FOLLOW, BOT_FOLLOW_META, BOT_LEVELS, BOT_LEVEL_FIELDS, BOT_LEVEL_KEYS, botFieldsDiff, botParamsOver, type BotBody, type BotLevelKey, type BotParams } from '../chicken/bot-brain'
 import type { BotLevel } from '../chess-bots'
 import { cleanBotLevel } from './chess-table'
+import { RACK_ITEM_IDS, type ItemId } from './items'
 import { msg } from '../i18n'
 
 export const NPC_ROUTINES = ['stay', 'wander', 'follow', 'chess'] as const
@@ -39,7 +40,8 @@ export const NPC_GAME_LABELS: Record<NpcGame, string> = { chess: msg('Xadrez nor
 // or 'chess' for a plain one whatever it plays), 'key' (the next line with a Chave, `chess.nokey` without) or a line
 // by its id
 export type NpcChoice = { text: string; to: string }
-export type NpcLine = { id: string; who: 'npc' | 'player'; text: string; to: string; choices: NpcChoice[] }
+// give: an item it hands over with the line; the line is skipped for who already has one (or left it lying by it)
+export type NpcLine = { id: string; who: 'npc' | 'player'; text: string; to: string; choices: NpcChoice[]; give?: ItemId }
 // the challenger's: how long it takes to come (s, drawn between the two), the line it opens with when it comes ('':
 // the first), and the lines for an invitation accepted when someone else is already waiting at the table (`other`: once
 // said, the player joins them), with no table free (`full`) or for who brought no Chave (`nokey`); '': nothing said.
@@ -94,7 +96,7 @@ export function normalizeNpcLines(raw: unknown): NpcLine[] {
     ids.add(id)
     const choices = (Array.isArray(r.choices) ? r.choices : []).slice(0, NPC_CHOICES_MAX)
       .filter(c => c && typeof c === 'object').map(c => ({ text: text((c as NpcChoice).text, NPC_CHOICE_MAX), to: typeof (c as NpcChoice).to === 'string' ? (c as NpcChoice).to : 'next' }))
-    return { id, who: r.who === 'player' ? 'player' as const : 'npc' as const, text: text(r.text, NPC_LINE_MAX), to: typeof r.to === 'string' ? r.to : 'next', choices }
+    return { id, who: r.who === 'player' ? 'player' as const : 'npc' as const, text: text(r.text, NPC_LINE_MAX), to: typeof r.to === 'string' ? r.to : 'next', choices, ...(RACK_ITEM_IDS.includes(r.give as ItemId) ? { give: r.give as ItemId } : {}) }
   })
   // (a way to a line that is not there any more goes on to the next one)
   const way = (to: string) => (WAYS.includes(to) || ids.has(to) ? to : 'next')
@@ -106,6 +108,15 @@ export function npcTalkStart(npc: Pick<NpcParams, 'lines' | 'first'>, talkedBefo
   if (!npc.lines.length) return null
   if (!talkedBefore && npc.first && npc.lines.some(l => l.id === npc.first)) return npc.first
   return npc.lines[0].id
+}
+/** The line said from this one on: one that hands over what the player already `has` is passed over. */
+export function npcTalkSaid(npc: Pick<NpcParams, 'lines' | 'chess'>, id: string | null, has: (item: ItemId) => boolean): string | null {
+  for (let k = 0; id && k < NPC_LINES_MAX; k++) {
+    const line = npc.lines.find(l => l.id === id)
+    if (!line?.give || line.choices.length || !has(line.give)) return id
+    id = npcTalkNext(npc, id)
+  }
+  return null
 }
 /** The line after this one (with answers, after the answer chosen); null: the talk is over. hasKey: the player has a
  * Chave, or the table's ChickenChess is already open. */

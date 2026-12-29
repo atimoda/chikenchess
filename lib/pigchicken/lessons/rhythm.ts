@@ -22,14 +22,15 @@ export const hitTime = (p: Pattern, i: number, k: number) => { const h = p.hits[
 // s.at: [whether it began, then for each target: the stroke awaited and the one it ends at]
 export const rhythmStart = (p: Pattern) => [0, ...p.hits.flatMap(() => [0, 0])]
 const over = (p: Pattern, at: readonly number[]) => p.hits.every((h, i) => !h.length || at[1 + i * 2] >= at[2 + i * 2])
-export function rhythmPress(c: Ctx, p: Pattern, i: number, x: number): Verdict {
+/** strict: a press off the strokes is a mistake before the first right one too. */
+export function rhythmPress(c: Ctx, p: Pattern, i: number, x: number, strict = false): Verdict {
   const { at, t } = c.s, w = c.v.window as number, time = Math.max(t - 0.6, Math.min(t + 0.25, x)), h = p.hits[i]
   if (!h?.length) return 'none'
   if (!at[0]) {
     // the first press that falls on a stroke starts it, for every target
     let k = 0
     while (hitTime(p, i, k) < time - w) k++
-    if (Math.abs(hitTime(p, i, k) - time) > w) return 'soft'
+    if (Math.abs(hitTime(p, i, k) - time) > w) return strict ? 'miss' : 'soft'
     at[0] = 1
     p.hits.forEach((o, j) => {
       let n = 0
@@ -42,14 +43,14 @@ export function rhythmPress(c: Ctx, p: Pattern, i: number, x: number): Verdict {
   if (k >= at[2 + i * 2]) return 'none'
   if (Math.abs(off) <= w) { at[1 + i * 2]++; return over(p, at) ? 'done' : 'ok' }
   if (Math.abs(off) < w * 2) at[1 + i * 2]++
-  return over(p, at) ? 'done' : 'miss'
+  return over(p, at) ? 'last' : 'miss'
 }
 export function rhythmTick(c: Ctx, p: Pattern, grace: number): Verdict {
   const { at, t } = c.s, w = c.v.window as number
   if (!at[0]) return 'none'
   let missed = false
   p.hits.forEach((h, i) => { while (h.length && at[1 + i * 2] < at[2 + i * 2] && hitTime(p, i, at[1 + i * 2]) < t - w - grace) { at[1 + i * 2]++; missed = true } })
-  return missed ? (over(p, at) ? 'done' : 'miss') : 'none'
+  return missed ? (over(p, at) ? 'last' : 'miss') : 'none'
 }
 /** How many whole laps have been played since the first press. */
 export const lapsDone = (c: Ctx, p: Pattern) => {

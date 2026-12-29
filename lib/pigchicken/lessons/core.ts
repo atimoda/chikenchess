@@ -35,9 +35,10 @@ export function normalizeValues(g: LessonGame, raw: unknown): LessonValues {
 // ---------- the state ----------
 export type LessonEvent =
   | { kind: 'press'; i: number; x: number } // a target sounds
-  | { kind: 'ok' } | { kind: 'soft' } | { kind: 'miss' } | { kind: 'clear' } | { kind: 'break' } | { kind: 'mend' } | { kind: 'win' } | { kind: 'prize' }
+  // (mark: the place that shows it)
+  | { kind: 'ok' | 'miss' | 'clear' | 'break'; mark?: number } | { kind: 'soft' } | { kind: 'mend' } | { kind: 'win' } | { kind: 'prize' }
 const LONG_AGO = 99
-export const newLesson = (): LessonState => ({ phase: 'idle', t: 0, seed: 0, round: 0, misses: 0, people: 1, at: [], missT: LONG_AGO, missI: -1, hintT: LONG_AGO, rang: new Map(), hold: null, quiet: 0, away: 0 })
+export const newLesson = (): LessonState => ({ phase: 'idle', t: 0, seed: 0, round: 0, misses: 0, people: 1, at: [], missT: LONG_AGO, missI: -1, hintT: LONG_AGO, rang: new Map(), hold: null, marks: new Map(), early: null, quiet: 0, away: 0 })
 export const roundsOf = (g: LessonGame, v: LessonValues) => g.rounds?.(v) ?? (v.rounds as number)
 /** The same numbers in every browser, from a seed. */
 export function seeded(seed: number) {
@@ -62,24 +63,28 @@ export const isHinting = (g: LessonGame, c: Ctx) => c.s.phase === 'play' && !g.l
 
 const enter = (s: LessonState, phase: LessonState['phase'], t = 0) => { s.phase = phase; s.t = t; s.hold = null }
 function startRound(g: LessonGame, v: LessonValues, s: LessonState, round: number, people: number, out: LessonEvent[]) {
-  s.round = round; s.people = people; s.quiet = 0; s.hintT = LONG_AGO; s.at = []
+  s.round = round; s.people = people; s.quiet = 0; s.hintT = LONG_AGO; s.at = []; s.early = null
   if (v.missesIn === 'round' && s.misses) { s.misses = 0; s.missT = LONG_AGO; out.push({ kind: 'mend' }) }
   const c = ctxOf(g, v, s)
   s.at = g.start?.(c) ?? [0]
   enter(s, g.demoTime(c) > 0 ? 'show' : 'play')
 }
 function startGame(g: LessonGame, v: LessonValues, s: LessonState, people: number, rand: () => number, out: LessonEvent[]) {
-  s.seed = 1 + Math.floor(rand() * 1e6); s.misses = 0; s.missT = LONG_AGO; s.missI = -1; s.rang.clear()
+  s.seed = 1 + Math.floor(rand() * 1e6); s.misses = 0; s.missT = LONG_AGO; s.missI = -1; s.rang.clear(); s.marks.clear()
   startRound(g, v, s, 0, people, out)
 }
-function judge(g: LessonGame, v: LessonValues, s: LessonState, verdict: Verdict, i: number, out: LessonEvent[]) {
+function judge(g: LessonGame, v: LessonValues, s: LessonState, verdict: Verdict, i: number, x: number, out: LessonEvent[]) {
   if (verdict === 'none') return
-  if (verdict === 'ok') { out.push({ kind: 'ok' }); return }
-  if (verdict === 'done') { enter(s, 'clear'); out.push({ kind: 'clear' }); return }
+  const good = verdict === 'ok' || verdict === 'done', place = verdict === 'soft' ? undefined : g.mark?.(ctxOf(g, v, s), i, x, good), mark = place === undefined ? {} : { mark: place }
+  if (place !== undefined) s.marks.set(place, { t: 0, good })
+  if (verdict === 'ok') { out.push({ kind: 'ok', ...mark }); return }
+  if (verdict === 'done') { enter(s, 'clear'); out.push({ kind: 'clear', ...mark }); return }
   s.missT = 0; s.missI = verdict === 'soft' ? -2 : i // (-1: nobody pressed; -2: it cost nothing)
   if (verdict === 'soft') { out.push({ kind: 'soft' }); return }
   s.misses = Math.min(99, s.misses + 1)
-  if (v.misses && s.misses >= (v.misses as number)) { enter(s, 'broken'); out.push({ kind: 'break' }) } else out.push({ kind: 'miss' })
+  if (v.misses && s.misses >= (v.misses as number)) { enter(s, 'broken'); out.push({ kind: 'break', ...mark }); return }
+  out.push({ kind: 'miss', ...mark })
+  if (verdict === 'last') { enter(s, 'clear'); out.push({ kind: 'clear' }) }
 }
 
 /** One frame. people: how many are by it; decides: this browser says when a phase ends (not the one that follows the
@@ -88,6 +93,7 @@ export function stepLesson(g: LessonGame, v: LessonValues, s: LessonState, dt: n
   const out: LessonEvent[] = [], before = s.t
   s.t += dt; s.missT += dt; s.hintT += dt; s.quiet += dt
   s.rang.forEach((r, i) => { if (r.t > 6) s.rang.delete(i); else r.t += dt })
+  s.marks.forEach((m, k) => { if (m.t > 2) s.marks.delete(k); else m.t += dt })
   if (s.hold) s.hold.t += dt
   s.away = people ? 0 : s.away + dt
   if (!decides) return out
@@ -96,10 +102,10 @@ export function stepLesson(g: LessonGame, v: LessonValues, s: LessonState, dt: n
   else if (s.phase === 'show') {
     const long = g.demoTime(ctxOf(g, v, s))
     // (what is left of the frame goes on: a game in time does not lose the beat)
-    if (s.t >= long) { enter(s, 'play', Math.min(0.1, s.t - long)); s.quiet = 0 }
+    if (s.t >= long) { enter(s, 'play', Math.min(0.1, s.t - long)); s.quiet = 0; const e = s.early; s.early = null; if (e) judge(g, v, s, g.press(ctxOf(g, v, s), e.i, e.x), e.i, e.x, out) }
   } else if (s.phase === 'play') {
     const c = ctxOf(g, v, s)
-    if (g.tick) judge(g, v, s, g.tick(c, grace), -1, out)
+    if (g.tick) judge(g, v, s, g.tick(c, grace), -1, s.t, out)
     else if (v.again && s.quiet >= (v.again as number) && !s.hold) { s.quiet = -g.demoTime(c); s.hintT = 0 }
   } else if (s.phase === 'clear') {
     if (s.t >= CLEAR_WAIT + g.rewardTime(ctxOf(g, v, s))) {
@@ -111,12 +117,13 @@ export function stepLesson(g: LessonGame, v: LessonValues, s: LessonState, dt: n
 }
 /** Somebody presses a target (or lets go of a held one). x: Ctx's press. */
 export function pressLesson(g: LessonGame, v: LessonValues, s: LessonState, i: number, x: number): LessonEvent[] {
-  const out: LessonEvent[] = [], c = ctxOf(g, v, s)
-  if (!canPress(s) || !g.spots(c).some(o => o.i === i)) return out
+  const out: LessonEvent[] = [], c = ctxOf(g, v, s), early = s.phase === 'show' && onTheWay(g, v, x)
+  if (!(early || canPress(s)) || !g.spots(c).some(o => o.i === i)) return out
   s.rang.set(i, { t: 0, x }); out.push({ kind: 'press', i, x })
+  if (early) { s.early = { i, x }; return out }
   if (s.phase !== 'play') return out
   s.quiet = 0; s.hintT = LONG_AGO
-  judge(g, v, s, g.press(c, i, x), i, out)
+  judge(g, v, s, g.press(c, i, x), i, x, out)
   return out
 }
 /** The button: all goes back or, after a win, a new game. */
@@ -127,6 +134,12 @@ export function pressLessonButton(g: LessonGame, v: LessonValues, s: LessonState
   return out
 }
 export const canPress = (s: LessonState) => s.phase === 'play' || s.phase === 'won'
+/** The time a press has now: in a game in time, what is left of the listening is below 0. */
+export const pressTime = (g: LessonGame, v: LessonValues, s: LessonState) => s.phase === 'show' ? s.t - g.demoTime(ctxOf(g, v, s)) : s.t
+// (who comes in on the first beat is as often a hair early as late: the game in time takes both)
+const onTheWay = (g: LessonGame, v: LessonValues, x: number) => !!g.loop && x >= -(v.window as number) && x < 0.3
+/** Whether a press counts now, or will in a moment. */
+export const takesPress = (g: LessonGame, v: LessonValues, s: LessonState) => canPress(s) || (s.phase === 'show' && onTheWay(g, v, pressTime(g, v, s)))
 export const buttonShown = (s: LessonState) => (s.phase === 'broken' && s.t >= BUTTON_AT.broken) || (s.phase === 'won' && s.t >= BUTTON_AT.won)
 export const onButton = (g: LessonGame, s: LessonState, x: number, y: number) => buttonShown(s) && Math.abs(x - g.hub.x) <= BUTTON.w / 2 && Math.abs(y - g.hub.y) <= BUTTON.h / 2
 

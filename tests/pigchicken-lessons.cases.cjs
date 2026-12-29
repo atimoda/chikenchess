@@ -135,3 +135,37 @@ test('online: the owner decides, a follower hears its own press at once and sees
   for (const bad of [null, 3, { b: 3 }, { b: [['a', 99]] }, { b: [['a', 2, NaN, 1, 1, 1, 1, [], []]] }]) mine.receiveLessonNet(bad, true)
   assert.equal(b.state.phase, 'play')
 })
+
+/** The clave at the start of her turn: everything heard, `x` s in. */
+function claveAt(x, extra = {}) {
+  const g = LESSONS.clave, v = core.normalizeValues(g, { ...defaultLesson('clave').v, ...extra }), s = core.newLesson(), r = rand(), seen = []
+  while (s.phase !== 'play') seen.push(...core.stepLesson(g, v, s, DT, 1, true, 0, r))
+  while (s.t < x) seen.push(...core.stepLesson(g, v, s, DT, 1, true, 0, r))
+  return { g, v, s, seen, press: at => core.pressLesson(g, v, s, 0, at) }
+}
+test('clave: a right stroke lights its lamp green, a wrong one the lamp it fell on red, and costs a couple at once', () => {
+  const step = 30 / 132
+  const { s, press } = claveAt(3 * step)
+  assert.deepEqual(press(3 * step).at(-1), { kind: 'ok', mark: 3 }); assert.deepEqual(s.marks.get(3), { t: 0, good: true })
+  const off = claveAt(8 * step)
+  assert.deepEqual(off.press(8 * step).at(-1), { kind: 'miss', mark: 8 }); assert.equal(off.s.misses, 1); assert.equal(off.s.marks.get(8).good, false)
+})
+test('clave: each mistake is one of "Erros até quebrar", and the last of them breaks it', () => {
+  const step = 30 / 132, { g, v, s, press } = claveAt(8 * step, { misses: 10 })
+  for (let i = 1; i <= 10; i++) { assert.equal(s.phase, 'play'); press(s.t); assert.equal(s.misses, i) }
+  assert.equal(s.phase, 'broken')
+})
+test('clave: a hair before her turn begins, the first stroke already counts', () => {
+  const g = LESSONS.clave, { v } = defaultLesson('clave'), s = core.newLesson(), r = rand(), long = () => g.demoTime(core.ctxOf(g, v, s))
+  core.stepLesson(g, v, s, DT, 1, true, 0, r)
+  while (s.t < long() - 0.5) core.stepLesson(g, v, s, DT, 1, true, 0, r)
+  assert.equal(core.pressLesson(g, v, s, 0, core.pressTime(g, v, s)).length, 0, 'too early: still listening')
+  while (s.t < long() - 0.05) core.stepLesson(g, v, s, DT, 1, true, 0, r)
+  assert.ok(core.takesPress(g, v, s)); core.pressLesson(g, v, s, 0, core.pressTime(g, v, s))
+  const seen = []; while (s.phase !== 'play') seen.push(...core.stepLesson(g, v, s, DT, 1, true, 0, r))
+  assert.ok(seen.some(e => e.kind === 'ok' && e.mark === 0)); assert.equal(s.misses, 0)
+})
+test('in time: the last stroke missed is a mistake and still ends the round', () => {
+  const p = { steps: 4, step: 0.5, hits: [[0]] }, c = { v: { window: 0.1, laps: 1 }, q: [], lit: true, s: { t: 0, at: [1, 0, 1] } }
+  c.s.t = 0.5; assert.equal(rhythmTick(c, p, 0), 'last')
+})
