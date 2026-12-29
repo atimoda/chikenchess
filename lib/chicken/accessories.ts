@@ -112,9 +112,62 @@ const hats: [string, string][] = [
       oval(8, -14.4, 3.2, 3.6, '#f1cf6b') +
       line('M8-16.4V-12.4', '#8a6420', 1.3),
   ],
+  // the four of the chess tables (lib/chess-prizes.ts). The king of the white pieces: ivory, with its cross
+  [
+    msg('Coroa de rei'),
+    at(
+      0,
+      0,
+      p('M-15-6Q-21-22-25-27Q-12-34 0-34Q12-34 25-27Q21-22 15-6Z', '#cdbb98') +
+        p('M-12-7Q-17-21-20-26Q-10-32 0-32Q10-32 14-29Q9-20 7-7Z', '#f3e8cf') +
+        p('M-25-27Q0-36 25-27Q0-21-25-27Z', '#fffaf0') +
+        line('M-13-9Q-16-19-19-25', '#fffdf6', 2) +
+        p('M-3-32V-37H-8V-42H-3V-47H3V-42H8V-37H3V-32Z', '#e3b23c') +
+        p('M-3-33V-37H-8V-39H0V-47H-3V-42H-8V-37H-3Z', '#ffe08a') +
+        p('M-19-8Q0-3 19-8L21-1Q0 6-21-1Z', '#b79f74') +
+        p('M-19-8Q0-3 19-8L19.6-5Q0 0-19.6-5Z', '#efe1c2'),
+      0.9,
+    ),
+  ],
+  // the king of the black pieces, knocked over on her head
+  [
+    msg('Rei tombado'),
+    oval(-2, 2, 25, 3, '#12131b') +
+      at(
+        0,
+        -6,
+        p('M-29-8Q-32-8-32 0Q-32 8-29 8L-23 8Q-21 5-21 0Q-21-5-23-8Z', '#2b2d3c') +
+          p('M-23-6Q-8-3 6-6L16-10Q20 0 16 10L6 6Q-8 3-23 6Z', '#2b2d3c') +
+          p('M-29-8L-23-8Q-22-6-22-4Q-8-1 6-4L17-8Q18-4 18-2Q0-4-31-3Q-31-8-29-8Z', '#585c76') +
+          line('M7-6.5Q9 0 7 6.5M-20-5.5Q-18 0-20 5.5', '#8d92b0', 1.3) +
+          p('M18-2.4H22V-7H26V-2.4H31V2.4H26V7H22V2.4H18Z', '#c9973a') +
+          p('M18-2.4H22V-7H26V-2.4H31V-.4H18Z', '#f4cf74'),
+        1,
+        -7,
+      ),
+  ],
+  // the cracked shell's own points are the crown's
+  [
+    msg('Coroa de ovo'),
+    p('M-22-1L-25-21L-16-13L-11-30L-3-15L4-33L10-15L18-28L20-12L26-19L22-1Z', '#d9cdb6') +
+      p('M-22-1L-25-21L-16-13L-11-30L-3-15L4-33L7-15Q9-8 7 1Z', '#fffaf0') +
+      line('M-15-8L-11-13L-8-7M12-6L15-12L18-7', '#bba98a', 1.1) +
+      p('M-22-5Q0 1 22-5L22 0Q0 6-22 0Z', '#c98f22') +
+      p('M-22-5Q0 1 22-5L22-3Q0 3-22-3Z', '#ffd967') +
+      [[-11, -31], [4, -34], [18, -29]].map(([x, y]) => at(x, y, oval(0, 0, 3.4, 4.4, '#e0a526') + oval(-0.8, -1, 1.7, 2.3, '#ffe99b'))).join(''),
+  ],
+  [
+    msg('Ovo frito'),
+    p('M-30 1Q-37-6-26-10Q-22-19-9-16Q2-24 13-17Q26-19 28-9Q38-5 31 2Q26 8 22 2Q17-1 14 4Q10 13 6 4Q0 0-8 3Q-22 8-30 1Z', '#d8d2c4') +
+      p('M-29-1Q-34-6-25-10Q-21-18-9-15.500Q2-23 13-16.500Q25-18 27-9Q35-5 30-.5Q25 4 21-1Q16-3 12 1Q9 7 6 1Q0-3-8 0Q-21 4-29-1Z', '#fffdf6') +
+      p('M-13-11A15 13 0 0 1 17-11Q17-6 2-6Q-13-6-13-11Z', '#e58a12') +
+      p('M-12-12A13.5 11.5 0 0 1 14-13Q8-8-12-12Z', '#ffc02e') +
+      line('M-6-17Q-2-21 4-21', '#fff1b0', 2.4) +
+      line('M-26-7Q-24-10-21-11M22-9Q26-8 27-6', '#e9dfca', 1.4),
+  ],
 ]
 
-const frames = [msg('Aro de ouro'), msg('Matrix'), msg('Óculos de Itu'), msg('Redondos'), msg('Aviador'), msg('Monóculo'), msg('Proteção'), msg('Binóculo de ópera')]
+const frames = [msg('Aro de ouro'), msg('Matrix'), msg('Óculos de Itu'), msg('Redondos'), msg('Aviador'), msg('Monóculo'), msg('Proteção'), msg('Binóculo de ópera'), msg('Óculos xadrez')]
 const shapes = [
   'M-10-1C-10-8-6-9 0-9C7-9 10-7 10-1C10 5 6 10 0 10C-6 10-10 5-10-1Z',
   'M-10-1C-10-6 8-6 10-2C12 4-6 7-10 0Z',
@@ -133,9 +186,20 @@ function operaGlasses([x, y, r, , d, dy, far]: Eyes) {
   const k = r / 10
   return at(x, y, (d ? at(d, dy, barrel, k * far) + line(`M0 0L${d} ${dy}`, '#a8741f', 3 * k) : '') + at(0, 0, grip + barrel, k * 1.05))
 }
+// thick frames, checkered black and white (the squares are the dashes of a second stroke)
+function checkeredGlasses([x, y, r, ry, d, dy, far, arm, up]: Eyes) {
+  const k = r / 10, a = 1.12 * k, b = ry / 10 * 1.12
+  const check = (path: string, w: number) => line(path, ink, w + 1.4) + `<path d="${path}" fill="none" stroke="${cream}" stroke-width="${w}" stroke-dasharray="3.4 3.4"/>`
+  const lens = (cx: number, cy: number, m: number) => g(`translate(${cx} ${cy}) scale(${a * m} ${b})`, p(CHECKERED, '#12131b', 0.5) + line('M-6-3Q-5-5-1-5', '#fff', 1.3, 0.8) + check(CHECKERED, 3))
+  const x1 = d ? Math.min(0, (d - 10 * a * (1 + far) - k * 3) * 0.52) : 0, edge = x1 - 10 * a
+  return at(x, y, check(`M${-arm} ${-up}L${edge} ${-3 * b}`, 2.4 * k) +
+    (d ? line(`M${x1 + 9 * a} ${-3 * b}L${d - x1 - 9 * a * far} ${dy - 3 * b}`, ink, 3.4 * k) + lens(d - x1, dy, far) : '') + lens(x1, 0, 1))
+}
+const CHECKERED = 'M-10-7H10L8 4Q7 8 2 8H-2Q-7 8-8 4Z'
 function glasses(i: number, fit: Eyes) {
   if (i < 0) return ''
   if (i === 7) return operaGlasses(fit)
+  if (i === 8) return checkeredGlasses(fit)
   const [x, y, r, ry, d, dy, far, arm, up] = fit,
     side = !d,
     itu = i === 2,
@@ -195,7 +259,9 @@ function glasses(i: number, fit: Eyes) {
       at(0, 0, chain, a / 10),
   )
 }
-const shoes = [msg('Social'), msg('Bota curta'), msg('Bota de obra'), msg('Tênis'), msg('Galocha'), msg('Polainas')]
+// a slip-on's squares, following the shoe
+const checks = [[-8, -7.5], [-1, -7.8], [6, -8.2], [13, -5.5], [-4.5, -4.5], [2.5, -4.6], [9.5, -4.6]].map(([x, y]) => p(`M${x - 1.75}${y - 1.6}h3.500v3.200h-3.500Z`, ink)).join('')
+const shoes = [msg('Social'), msg('Bota curta'), msg('Bota de obra'), msg('Tênis'), msg('Galocha'), msg('Polainas'), msg('Tênis xadrez')]
 function shoe(i: number, far: boolean, scale: number, tall: boolean) {
   const [base, shade, shine, sole] = [
     [ink, '#101221', '#5a5f77', '#78452e'],
@@ -204,8 +270,9 @@ function shoe(i: number, far: boolean, scale: number, tall: boolean) {
     ['#df3e37', '#a92532', '#ff8a6f', '#ede1c6'],
     ['#34465c', '#1a263c', '#6b87a0', '#121c2a'],
     [ink, '#101221', '#5a5f77', '#0c0d16'],
+    [cream, '#d9cdb8', '#ffffff', '#df3e37'],
   ][i]
-  const h = [10, 18, 30, 12, 31, 17][i],
+  const h = [10, 18, 30, 12, 31, 17, 12][i],
     boot = i === 2 || i === 4
   let top = p(`M-10-5L-11 -${h}Q-1 -${h - 2} 9 -${h}L9-6Z`, base) + p(`M-10-6L-11 -${h}L-6 -${h - 1}L-5-5Z`, shade)
   if (boot) top += p(`M-11 -${h}q10 1.8 21 0v4q-11 1.8-21 0Z`, i === 2 ? '#76472d' : shade) + line('M5-23L5-13', shine, 1.8)
@@ -221,7 +288,9 @@ function shoe(i: number, far: boolean, scale: number, tall: boolean) {
         ? line('M0-9L4-7M4-10L8-8', shine, 1)
         : i === 5
           ? p('M-9-10Q-3-8 5-11L12-8Q8-3 2-2L-8-2Z', '#fbf4e6') + line('M-2-2Q0 2 4-2', '#1b1d28', 1.2)
-          : ''
+          : i === 6
+            ? checks + p('M15-7Q24-7 23-2H17Z', cream)
+            : ''
   let bottom = p('M-10-3H23Q25 0 20 0H-10Z', sole)
   if (boot) bottom += p('M-10-2v2h6v-2m4 0v2h5v-2m4 0v2h5v-2m4 0v2h4v-2', sole)
   // The cuff rotates with the shin, the toe with the foot. Only tall shafts grow.
@@ -267,9 +336,9 @@ export type AccessorySlot = (typeof ACCESSORY_SLOTS)[number]
 export type Accessories = Record<AccessorySlot, string>
 export const ACCESSORY_LABEL = { hat: msg('Chapéus'), glasses: msg('Óculos'), shoes: msg('Calçados') }
 const ids: Record<AccessorySlot, string[]> = {
-  hat: ['topHat', 'cap', 'cowboy', 'helmet', 'wizard', 'beanie', 'chef', 'bucket', 'usher', 'caretaker'],
-  glasses: ['gold', 'matrix', 'itu', 'round', 'aviator', 'monocle', 'goggles', 'opera'],
-  shoes: ['dress', 'ankle', 'work', 'sneakers', 'rain', 'spats'],
+  hat: ['topHat', 'cap', 'cowboy', 'helmet', 'wizard', 'beanie', 'chef', 'bucket', 'usher', 'caretaker', 'king', 'fallenKing', 'eggCrown', 'friedEgg'],
+  glasses: ['gold', 'matrix', 'itu', 'round', 'aviator', 'monocle', 'goggles', 'opera', 'checkered'],
+  shoes: ['dress', 'ankle', 'work', 'sneakers', 'rain', 'spats', 'checkered'],
 }
 export const ACCESSORIES = {
   hat: hats.map(([label, svg], i) => ({ id: ids.hat[i], label, svg, view: '-42 -47 84 60' })),
@@ -279,8 +348,8 @@ export const ACCESSORIES = {
     return { id: ids.shoes[i], label, svg: shaft + foot, view: '-18 -36 49 41' }
   }),
 }
-/** The accessories that are not everyone's: won in the campaign's phases (lib/campaign-rewards.ts), never sold. */
-export const WON_ACCESSORIES: ReadonlySet<string> = new Set(['hat:usher', 'hat:caretaker', 'glasses:opera', 'shoes:spats'])
+/** The accessories that are not everyone's: won in the campaign's phases (lib/campaign-rewards.ts) and at the chess tables (lib/chess-prizes.ts), never sold. */
+export const WON_ACCESSORIES: ReadonlySet<string> = new Set(['hat:usher', 'hat:caretaker', 'glasses:opera', 'shoes:spats', 'hat:king', 'hat:fallenKing', 'hat:eggCrown', 'hat:friedEgg', 'glasses:checkered', 'shoes:checkered'])
 export function accessoriesOf(src: Partial<Record<AccessorySlot, unknown>>): Accessories {
   const get = (key: AccessorySlot) => {
     const v = src[key]

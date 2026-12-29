@@ -15,10 +15,10 @@ const dot = (color: string, x: number, y: number, r: number) => `<circle cx="${n
 // ---------- clothes ----------
 /**
  * How a top is cut. tails: a tailcoat; tux: a dinner jacket; gown: a bodice, a waist and a skirt; uniform: a short
- * jacket with two rows of buttons; smock: a long work coat. `accent`: lapels, sash, piping; `metal`: buttons and jewels.
+ * jacket with two rows of buttons; smock: a long work coat; vest: a sleeveless one, open, with its fringes. `accent`: lapels, sash, piping; `metal`: buttons and jewels.
  */
 export type HumanCut = {
-  kind: 'tails' | 'tux' | 'gown' | 'uniform' | 'smock'
+  kind: 'tails' | 'tux' | 'gown' | 'uniform' | 'smock' | 'vest'
   accent?: string; metal?: string; shirt?: string; tie?: string
   /** a flower or a folded handkerchief on the chest, a stole, beads around the neck, a sash with its bow */
   flower?: string; hanky?: string; fur?: string; beads?: string; bow?: boolean
@@ -84,7 +84,7 @@ export function dressedTorso(c: HumanCut, t: Cloth, torso: number, skin: string,
     s += shade
     const front = c.kind === 'smock' ? 0.52 : 0.62, deep = c.kind === 'smock' ? 0.7 : c.kind === 'uniform' ? 0.76 : 0.3
     // the shirt, and the lapels folded over it
-    if (c.shirt) {
+    if (c.shirt && c.kind !== 'vest') {
       s += fill(c.shirt, poly([[a * 0.02, -T - 4], [a * 0.9, -T - 4], [a * front, -T * deep], [a * front - 3, -T * deep]]))
       if (c.kind === 'tails') s += fill(c.shirt, `M${x(0.02)} ${-T - 4} H ${x(0.95)} Q ${x(1.1)} ${y(0.4)} ${x(0.92)} ${y(0.02)} L ${x(0.4)} ${y(0)} Q ${x(0.36)} ${y(0.5)} ${x(0.02)} ${-T - 4} Z`) + fill(dark(c.shirt, 0.1), `M${x(0.42)} ${y(0.24)} L ${x(1.1)} ${y(0.26)} L ${x(0.95)} ${y(-0.02)} L ${x(0.62)} ${y(-0.08)} L ${x(0.38)} ${y(0)} Z`)
       s += fill(accent, `M${x(-0.12)} ${-T - 3} Q ${x(-0.28)} ${y(0.86)} ${x(-0.2)} ${y(0.72)} L ${x(0.02)} ${y(0.7)} L ${x(-0.1)} ${y(0.62)} L ${n2(a * front - 2)} ${y(deep)} Q ${x(0.2)} ${y(0.7)} ${x(0.08)} ${-T - 3} Z`)
@@ -98,6 +98,24 @@ export function dressedTorso(c: HumanCut, t: Cloth, torso: number, skin: string,
       for (const u of [0.62, 0.44, 0.26, 0.08]) s += dot(metal, a * 0.3, -T * u, 2.3) + dot(metal, a * 0.86, -T * u + 1, 2)
       s += `<rect x="${x(-0.36)}" y="${y(0.62)}" width="${n2(13 * k)}" height="${n2(5.5 * k)}" rx="1.2" fill="${metal}"/>`
       over += line(accent, 5, `M${x(-0.86)} ${y(0.9)} L ${x(-0.4)} ${y(0.98)}`)
+    }
+    if (c.kind === 'vest') {
+      // the shirt all the way down between its two sides, striped, its big collar open on the chest
+      const shirt = c.shirt ?? '#efe7d6', edge = dark(t.color, 0.3), hang = light(t.color, 0.12), low = h - 6
+      s += fill(shirt, `M${x(0.02)} ${-T - 6} H 60 V ${y(0.55)} Q ${x(0.9)} ${y(0.2)} ${x(0.98)} ${h + 6} H ${x(0.18)} Q ${x(0.3)} ${y(0.3)} ${x(0.02)} ${-T - 6} Z`)
+      for (const u of [0.42, 0.62, 0.82]) s += line(accent, 2, `M${x(u * 0.95)} ${y(0.84)} Q ${x(u + 0.06)} ${y(0.3)} ${x(u)} ${h + 6}`)
+      s += fill(skin, poly([[a * 0.34, -T - 6], [a * 0.92, -T - 6], [a * 0.62, -T * 0.72]]))
+      over += fill(light(shirt, 0.25), `M${x(0.3)} ${y(1)} L ${x(-0.16)} ${y(0.82)} L ${x(0.3)} ${y(0.68)} L ${x(0.6)} ${y(0.76)} Z M${x(0.86)} ${y(0.98)} L ${x(1.16)} ${y(0.78)} L ${x(0.84)} ${y(0.68)} L ${x(0.64)} ${y(0.76)} Z`)
+      // the near side's edge stitched, the suede worn lighter on the back
+      s += line(edge, 1.8, `M${x(0.02)} ${-T - 6} Q ${x(0.3)} ${y(0.3)} ${x(0.18)} ${h + 6}`) + line(light(t.color, 0.2), 1.3, `M${x(-0.1)} ${y(0.8)} Q ${x(0.12)} ${y(0.3)} ${x(0.04)} ${h}`, ' stroke-dasharray="3 3"')
+      // fringes: a row across the back of the chest, a longer one along the hem
+      const fringe = (x0: number, x1: number, y0: number, y1: number, len: number, each: number) => {
+        const n = Math.max(3, Math.round(Math.abs(x1 - x0) / each))
+        return line(edge, 2.2, `M${n2(x0)} ${n2(y0)} L ${n2(x1)} ${n2(y1)}`) + Array.from({ length: n + 1 }, (_, i) => line(i % 2 ? hang : edge, 2, `M${n2(x0 + (x1 - x0) * i / n)} ${n2(y0 + (y1 - y0) * i / n)} q -1 ${n2(len * 0.5)} ${i % 3 ? -1.5 : 1} ${n2(len + (i * 5) % 4)}`)).join('')
+      }
+      s += fringe(-a * 0.8, a * 0.06, -T * 0.6, -T * 0.55, 11 * k, 3.6)
+      over += fringe(-b * 0.92, a * 0.14, low, low + 2, 15 * k, 3.8) + fringe(a * 0.94, b * 0.96, low, low, 13 * k, 3.4)
+      if (c.beads) over += line('#6b4a2f', 1.1, `M${x(0.36)} ${y(0.98)} Q ${x(0.62)} ${y(0.6)} ${x(0.9)} ${y(0.96)}`)
     }
     if (c.kind === 'smock') {
       // buttoned down the front, a breast pocket with a pencil, the deep one with a rag, the keys on their ring
