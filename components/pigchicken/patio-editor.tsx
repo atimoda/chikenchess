@@ -67,6 +67,11 @@ import { OperaArt } from "./opera-art"
 import { FactoryArt } from "./factory-art"
 import { FretboardThumb } from "./fretboard-art"
 import { FretboardFields } from "./fretboard-fields"
+import { LessonThumb } from "./lesson-art"
+import { LessonFields } from "./lesson-fields"
+import { lessonFireworks } from "./lesson-play"
+import { LESSONS, defaultLesson, lessonSize } from "@/lib/pigchicken/lessons"
+import { LESSON_IDS } from "@/lib/pigchicken/lessons/types"
 import { defaultFretboard } from "@/lib/pigchicken/fretboard"
 import { fireWinFireworks } from "@/lib/pigchicken/win-event"
 import { fretboardFireworks } from "./fretboard-play"
@@ -1243,6 +1248,11 @@ function EditPanel({ needed = false, buttons = 0, el, onChange, onClose, onDelet
       )}
       {el.kind === "building" && el.params.building && <BuildingFields building={el.params.building} onChange={(building, step) => set({ building }, step && `${step}:${el.id}`)} />}
       {el.kind === "dome" && <DomeFields key={el.id} id={el.id} dome={el.params.dome ?? defaultDome()} onEnd={endSlider} onChange={(dome, step) => set({ dome }, step && `dome:${step}:${editSession}:${sliderGesture.current}`)} />}
+      {el.kind === "lesson" && <LessonFields lesson={el.params.lesson ?? defaultLesson()} onEnd={endSlider} onTest={event => fireWinFireworks(event, lessonFireworks(el))} onChange={(lesson, step) => {
+        // (another game: its own size, on the same floor and round the same middle)
+        const { w, h } = lessonSize(lesson)
+        onChange({ ...el, x: el.x + (el.w - w) / 2, y: el.y + el.h - h, w, h, params: { ...el.params, lesson } }, `${step}:${editSession}:${sliderGesture.current}`)
+      }} />}
       {el.kind === "fretboard" && <FretboardFields fretboard={el.params.fretboard ?? defaultFretboard()} onEnd={endSlider} onTest={event => fireWinFireworks(event, fretboardFireworks(el))} onChange={(fretboard, step) => set({ fretboard }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "factory" && <FactoryFields factory={el.params.factory ?? defaultFactory()} onEnd={endSlider} onChange={(factory, step) => set({ factory }, `${step}:${editSession}:${sliderGesture.current}`)} />}
       {el.kind === "opera" && <OperaFields opera={el.params.opera ?? defaultOpera()} onEnd={endSlider} onChange={(opera, step) => set({ opera }, `${step}:${editSession}:${sliderGesture.current}`)} />}
@@ -1788,6 +1798,7 @@ const ENTRIES: { group: string; items: Entry[] }[] = [
     { key: "chalkboard", kind: "chalkboard", label: ELEMENT_DEFS.chalkboard.label },
     { key: "text", kind: "chalkboard", label: msg("Texto"), params: { chalkboard: defaultChalkboard(false) } },
   ] },
+  { group: msg("Jogos musicais"), items: LESSON_IDS.map(id => ({ key: `lesson-${id}`, kind: "lesson" as ElementKind, label: LESSONS[id].label, params: { lesson: defaultLesson(id) }, size: LESSONS[id].size })) },
   { group: msg("Jogos"), items: [{ key: "chesstable", kind: "chesstable", label: ELEMENT_DEFS.chesstable.label }] },
   { group: msg("Almas"), items: [{ key: "goldbird", kind: "goldbird", label: ELEMENT_DEFS.goldbird.label }] },
   { group: msg("Personagens"), items: [{ key: "npc", kind: "npc", label: ELEMENT_DEFS.npc.label }] },
@@ -1846,6 +1857,7 @@ function Thumb({ entry }: { entry: Entry }) {
   if (entry.kind === "building") { const s = entry.size ?? ELEMENT_DEFS.building; return <span className="relative block h-9" style={{ aspectRatio: `${s.w} / ${s.h}` }}><BuildingArt building={entry.params?.building ?? defaultBuilding()} w={s.w} h={s.h} /></span> }
   if (entry.kind === "factory") return <span className="relative block h-5 w-14"><FactoryArt /></span>
   if (entry.kind === "fretboard") return <FretboardThumb />
+  if (entry.kind === "lesson") return <LessonThumb game={entry.params?.lesson?.game ?? "clave"} />
   if (entry.kind === "opera") return <span className="relative block h-5 w-14"><OperaArt /></span>
   if (entry.kind === "windmill") return <span className="relative block h-9 w-8"><WindmillArt windmill={entry.params?.windmill ?? defaultWindmill()} still /></span>
   if (entry.kind === "windvane") return <span className="relative block h-11 w-7"><WindVaneArt vane={entry.params?.windvane ?? defaultWindVane()} w={28} h={44} /></span>
@@ -2118,7 +2130,7 @@ function Palette({ open, tab: tabState, onTab, zonesPopup, onZonesPopup, active,
       if (drag.entry.size) { el.w = drag.entry.size.w; el.h = drag.entry.size.h; el.x = p.x - el.w / 2; el.y = p.y - el.h / 2 }
       // dummies and racks stand on the floor right under where they were dropped
       if (el.kind === "dummy" || el.kind === "rack" || el.kind === "gong" || el.kind === "jukebox" || el.kind === "vitrola" || el.kind === "resetstone" || el.kind === "miracao" || el.kind === "firework" || el.kind === "chest" || el.kind === "mineactivator" || el.kind === "chesstable" || el.kind === "goldbird" || el.kind === "npc" || el.kind === "tractor" || el.kind === "court" || el.kind === "ball" || el.kind === "coop" || el.kind === "farmprop" || isPlaygroundElement(el.kind) || isMatchElement(el.kind) || isFixedKind(el.kind)) el.y = floorBelow(p.x, p.y - el.h / 2) - el.h
-      if (el.kind === "dome" || el.kind === "opera" || el.kind === "factory" || el.kind === "fretboard") el.y = floorBelow(p.x, p.y) - el.h
+      if (el.kind === "dome" || el.kind === "opera" || el.kind === "factory" || el.kind === "fretboard" || el.kind === "lesson") el.y = floorBelow(p.x, p.y) - el.h
       if (el.kind === "windmill" || el.kind === "lighthouse") el.y = floorBelow(p.x, p.y) - el.h + 4
       if (el.kind === "windvane") el.y = floorBelow(p.x, p.y) - el.h + 2
       if (el.kind === "streetlamp") el.y = floorBelow(p.x, p.y) - el.h + 2
