@@ -11,6 +11,7 @@ import { SURFACE_BOUNCES, type PlaceEnv, type SurfaceRebate } from './sound-zone
 import { BIRDS, birdOut, birdPhrase, birdsFor, pickBird, type BirdId, type BirdSky, type BirdType, type UndeadMode } from './birds'
 import { birdPerchParams, perchEnd, perchSeekIn, perchSit, perchStart, perchStep, type PerchState, type PerchWorld } from './bird-perch'
 import { skillDetune, skillLevel, skilledDef } from './instrument-skill'
+import { skillParams } from './skill-params'
 import { ABDUCT_GAP, CHICK_SOUL_COLOR, farSpot, isLoneSpecies, newSoul, isWind, noteClass, originOf, shotClass, soulSpecies, stepAbductions, stepScares, weaponClass, type Abduction, type Scare, type Soul, type SoulMark, type SoulOrigin, type SoulWeapon } from './souls'
 import { SOUL_FLIGHT, createSoulBrain, soulErrandStep, soulFollowStep, spreadSouls, type SoulAir, type SoulBrain, type SoulFollowParams } from './soul-follow'
 import { newSoulRoam, roamLift, soulFleeStep, soulRoamStep, type SoulRoam } from './soul-roam'
@@ -1534,17 +1535,20 @@ export function createCombat() {
   // the strong blow charged with an empty hand (Pig, Ken) has no item: this stands in for it
   const BARE: Owned = { item: 'wing', ammo: 0, durability: 0 }
   // Destreza nos instrumentos (lib/pigchicken/instrument-skill.ts): each player's levels in the instruments diagram,
-  // and the instrument in hand with the numbers of its level (cached per instrument and level)
+  // and the instrument in hand with the numbers of its level (cached per instrument and level,
+  // until the levels' numbers change: lib/pigchicken/skill-params.ts)
   const instrumentDex = new Map<string, number[]>()
-  const skilledDefs = new WeakMap<ItemDef, Map<number, ItemDef>>()
+  let skilledDefs = new WeakMap<ItemDef, Map<number, ItemDef>>(), skilledFrom = skillParams()
   const levelFor = (d: ItemDef) => (d.instrument ? skillLevel(instrumentDex.get(active), shotClass(d.id)) : null)
   const skilled = (d: ItemDef): ItemDef => {
     const level = levelFor(d)
     if (level === null) return d
+    const skills = skillParams()
+    if (skills !== skilledFrom) { skilledFrom = skills; skilledDefs = new WeakMap() }
     let by = skilledDefs.get(d)
     if (!by) skilledDefs.set(d, by = new Map())
     let out = by.get(level)
-    if (!out) by.set(level, out = skilledDef(d, level))
+    if (!out) by.set(level, out = skilledDef(d, level, skills))
     return out
   }
   const def = (): ItemDef => { const h = held(); return h ? skilled(staged(items[h.item])) : bareDef() }
@@ -4915,7 +4919,7 @@ export function createCombat() {
   const detunes = new Map<string, { semis: number; left: number }>()
   const locks = new Map<string, number>()
   // (and the drift of an instrument played below Intermediário: each player drifts on their own)
-  const detuneNow = () => (detunes.get(active)?.semis ?? 0) + skillDetune(levelFor(def()), performance.now() / 1000, active.length * 7.3 + active.charCodeAt(active.length - 1))
+  const detuneNow = () => (detunes.get(active)?.semis ?? 0) + skillDetune(levelFor(def()), performance.now() / 1000, active.length * 7.3 + active.charCodeAt(active.length - 1), skillParams())
   // Desafinação de fábrica: how far this one of the item sounds out of tune (semitones; its fraction drawn the first
   // time it plays and kept with it)
   function tuneOf(h: Owned | null | undefined, d: ItemDef) {

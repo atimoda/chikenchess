@@ -20,6 +20,7 @@ const RECENT = [
         'Todo clique em Atirar toca a nota. Antes, um personagem com pouca habilidade no instrumento falhava alguns cliques e travava por um instante. Ele continua desafinando e com a nota mais fraca.',
         'Tamanho no boneco: no Modo editor, em Config de Itens → Desenho, cada instrumento e arma tem o seu tamanho na mão, de 0,4 a 3 vezes. A saída do tiro e as mãos acompanham.',
         'O Synth de mão ficou 60% maior na mão do boneco.',
+        'Níveis de habilidade: no Modo editor, ao lado do Config de Itens, uma aba nova ajusta o que cada nível, de Desastre a Virtuoso, faz com os instrumentos: cadência, velocidade, alcance, dano, espalhamento, recarga, desafinação e golpe. Vale para todos os instrumentos e dá para salvar no Pátio ou no game.',
       ] },
     ],
   },

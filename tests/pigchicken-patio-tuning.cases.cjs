@@ -122,6 +122,35 @@ test('a default saved in the game changes the module\'s default object in place 
   off()
 })
 
+test('Níveis de habilidade: the game\'s numbers, the Pátio\'s over them and this browser\'s over those; the combat plays by them', () => withStorage(() => {
+  const P = loadTs('lib/pigchicken/skill-params.ts')
+  const S = loadTs('lib/pigchicken/instrument-skill.ts')
+  assert.deepEqual(P.skillParams(), S.CODE_SKILLS)
+  let saved = null
+  T.setPatioTuning({ skills: { instruments: { 0: { rate: 0.9 } } } }, (part, diff) => { saved = { part, diff } })
+  assert.equal(P.skillParams().instruments['0'].rate, 0.9)
+  assert.equal(P.skillParams().instruments['1'].rate, S.SKILL_LEVELS[1].rate)
+  const next = structuredClone(P.skillParams()); next.instruments['3'].damage = 2; next.instruments['6'].detune = 99
+  const before = P.skillParams()
+  P.setSkillParams(next)
+  // a new object at each change (the combat forgets the defs it worked out from the old one), held to the limits
+  assert.notEqual(P.skillParams(), before)
+  assert.deepEqual(T.localTuning('skills'), { instruments: { 3: { damage: 2 }, 6: { detune: 2 } } })
+  // Avançado stops being "as configured" once its numbers change
+  const d = { rate: 4, damage: 10 }
+  assert.equal(S.skilledDef(d, 3), d)
+  assert.equal(S.skilledDef(d, 3, P.skillParams()).damage, 20)
+  assert.equal(S.skilledDef(d, 3, P.skillParams()).rate, 4)
+  T.saveTuningToPatio('skills', P.DEFAULT_SKILLS, P.skillParams())
+  assert.deepEqual(saved, { part: 'skills', diff: { instruments: { 0: { rate: 0.9 }, 3: { damage: 2 }, 6: { detune: 2 } } } })
+  assert.equal(T.localTuning('skills'), undefined)
+  // Reverter para o padrão: every level back to the game's, nothing left for Salvar no game to write
+  P.setSkillParams(P.DEFAULT_SKILLS)
+  assert.deepEqual(P.skillsDefaultsFile(P.skillParams()), S.CODE_SKILLS)
+  // broken saved values: the code's
+  assert.deepEqual(S.skillsOver({ instruments: { 2: { rate: 'x' }, 9: {} } }), S.CODE_SKILLS)
+}))
+
 test('Bots editor: the game\'s numbers, the Pátio\'s over them and this browser\'s over those; Salvar no Pátio keeps only what differs', () => withStorage(() => {
   const P = loadTs('lib/chicken/bot-params.ts')
   const B = loadTs('lib/chicken/bot-brain.ts')

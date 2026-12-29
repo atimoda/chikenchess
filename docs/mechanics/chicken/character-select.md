@@ -110,7 +110,7 @@ As skins artísticas da Chi (Chisograph, Chi Tech, Chiridescense, Chy Gradients,
 
 ## Destreza nos instrumentos
 
-`lib/pigchicken/instrument-skill.ts`; aplicada em `lib/pigchicken/combat.ts` (`setInstrumentDex`, `def()`, `detuneNow`). A categoria do instrumento na mão (pela tabela de `shotClass` em `souls.ts`: sopros, cordas, teclas, percussão) dá o nível dele. Em **Avançado** o instrumento toca exatamente como está configurado; antes da primeira escolha confirmada, também. Os números são multiplicadores sobre os do instrumento (com a postura de dinâmica já aplicada):
+`lib/pigchicken/instrument-skill.ts`; aplicada em `lib/pigchicken/combat.ts` (`setInstrumentDex`, `def()`, `detuneNow`). A categoria do instrumento na mão (pela tabela de `shotClass` em `souls.ts`: sopros, cordas, teclas, percussão) dá o nível dele. Em **Avançado** o instrumento toca exatamente como está configurado; antes da primeira escolha confirmada, também. Os números são multiplicadores sobre os do instrumento (com a postura de dinâmica já aplicada). Os de fábrica:
 
 | Nível | Notas por segundo | Velocidade | Alcance | Dano (e explosão) | Espalhamento | Recarga e carga | Espera do golpe | Duração do golpe | Dano do golpe | Desafinação |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -122,6 +122,7 @@ As skins artísticas da Chi (Chisograph, Chi Tech, Chiridescense, Chy Gradients,
 | Mestre | 1,16 | 1,1 | 1,1 | 1,2 | 0,8 | 0,85 | 0,85 | 0,9 | 1,16 | — |
 | Virtuoso | 1,25 | 1,15 | 1,15 | 1,3 | 0,65 | 0,75 | 0,75 | 0,85 | 1,25 | — |
 
+- **Editor, aba Habilidade do Modo editor** (Níveis de habilidade, ao lado do Config de Itens; desde 29/12, v2.42.1; `components/pigchicken/skills-panel.tsx`): a lista no alto escolhe o nível e cada coluna da tabela é um slider (recarga e carga separadas). Uma tabela só para todos os instrumentos; o que é de um instrumento só fica no Config de Itens. Avançado também muda. A mudança vale no próximo toque, neste navegador; **Salvar no Pátio** guarda em `settings.tuning.skills` e **Salvar no game** (admin) grava a parte `skills` dos padrões do game (migração `202612290003_game_defaults_skills.sql`). Valor fora do padrão fica amarelo com a setinha; **Reverter para o padrão** volta todos os níveis. Com o Lock, só mexe quem edita o Pátio. Leitura em `lib/pigchicken/skill-params.ts`.
 - **Desafinação**: as notas vagueiam devagar para cima e para baixo, até o máximo do nível, numa curva própria de cada player (soma de três senos). Vale para todas as notas do instrumento, inclusive as sustentadas, somada à desafinação de fábrica e à das almas.
 - **Todo aperto toca** (desde 29/12, v2.42.1): nenhum nível falha a nota. Antes, Desastre falhava 25% dos apertos de Atirar e Iniciante 8%, e o instrumento travava por 0,35 s.
 - Vale para o Player 1 (`p1`) no Pátio, local e online (cada navegador simula os próprios tiros). Os outros players locais e os bots tocam como configurado. Notas rebatidas (`rebate`) não têm categoria e não mudam.
