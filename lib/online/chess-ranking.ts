@@ -1,6 +1,6 @@
 // The week's ranking of the matches between players at the Pátio's chess tables (docs/mechanics/patio/chess-ranking.md).
 // Each browser tells the match of its own account; the database gives the points when the two agree
-// (supabase/migrations/202612280003_chess_ranking.sql).
+// (supabase/migrations/202612280004_chess_ranking.sql).
 import type { ChessOutcome } from '../pigchicken/chess-table'
 import { getOnlineClient, onlineRpc } from './client'
 
