@@ -4,7 +4,7 @@
 import { msg } from '../../i18n'
 import type { VoiceId } from '../synth'
 import { note, pick } from './tones'
-import type { Ctx, Cue, LessonGame, LessonValues } from './types'
+import type { Ctx, Cue, LessonGame } from './types'
 
 export const SLIDE = { l: 360, r: 980, y: 505 }
 /** px along the slide for a place on it from 0 to 1. */

@@ -5,70 +5,29 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the current release lives here: edit the top entry. Older ones are rotated into changelog-archive.ts by npm run version:set.
 const RECENT = [
   {
-    version: '2.42.0',
-    date: '28/12/2026',
-    title: 'Rio de Janeiro 1960, xadrez normal nas mesas do Pátio, Clavemusicum e Bach ao órgão no globo',
+    version: '2.43.0',
+    date: '29/12/2026',
+    title: 'Treze jogos musicais, cada um na sua cidade da campanha',
     groups: [
-      { title: 'Campanha · Rio de Janeiro 1960', items: [
-        'Uma fase nova na calçada da praia: um violão gigante com todas as notas de Fá maior no braço. Elas aparecem dedilhadas, da sexta corda à primeira, um bloco de cor por vez.',
-        'Depois uma nota toca, um brilho corre pela borda das notas iguais e você toca todas elas, com clique, toque ou Usar em cima do braço. São sete rodadas, uma para cada grau.',
-        'Nota errada soa, treme e racha o braço. Na décima ele cai em pedaços, e Tentar de novo encaixa tudo no lugar.',
-        'Quem acha todas ganha uma Chave, que sai da boca do violão.',
-      ] },
-      { title: 'Pátio · Mesa de xadrez', items: [
-        'As mesas agora começam uma partida de xadrez normal: só o tabuleiro e as peças capturadas, sem cartas, ovos, painéis nem música.',
-        'O ChickenChess fica trancado (o cadeado embaixo do tampo) até alguém usar uma Chave na mesa. Depois de aberta, um slam no meio do tampo troca o jogo da próxima partida.',
-        'Toda partida em andamento aparece num tabuleiro em cima da mesa, para quem estiver no Pátio. Usar perto da mesa abre o tabuleiro grande para assistir.',
-        'Ganhar, empatar e perder dão Piks: mais contra um bot do que contra um amigo, e mais em ChickenChess. A Chave de ouro e os ovos de ouro só saem de ChickenChess.',
-        'Ganhar e perder também dão uma peça de roupa cada, uma vez. Contra um bot: Coroa de rei e Rei tombado no xadrez normal, Coroa de ovo e Ovo frito no ChickenChess. Contra um amigo: Óculos xadrez e Tênis xadrez.',
-        'No computador, o ChickenChess abre com o tabuleiro acima dos bonecos, o Mixer à esquerda, a Partitura à direita e as cartas do lado em que você está sentado. Os dois contadores de ovos ficam embaixo, com o rosto de quem está em cada banquinho.',
-        'No Modo editor, cada mesa escolhe se o ChickenChess começa trancado e a dificuldade do bot.',
-      ] },
-      { title: 'Campanha · Düsseldorf 1970', items: [
-        'O Baterista espera na mesa da fase e pede a Chave para jogar ChickenChess, dificuldade média. Quem salva Pig na fábrica ganha uma. Sem a Chave, ele aceita um xadrez normal.',
-        'Só a vitória no ChickenChess conquista Düsseldorf.',
-      ] },
-      { title: 'Campanha', items: [
-        'O Zelador de Dortmund convida para um xadrez normal, fácil, valendo a boina dele. Vencer essa partida conquista a cidade.',
-        'Vencer o desafio de uma fase solta uma Chave.',
-        'Cada NPC que desafia tem o seu jogo e a sua dificuldade, no Modo editor. Um deles pode pedir a Chave para jogar ChickenChess e, sem ela, oferecer um xadrez normal.',
-      ] },
-      { title: 'Partidas', items: [
-        'A animação da peça capturada foi refeita para não derrubar os quadros por segundo, em todos os modos.',
-      ] },
-      { title: 'Pátio · Clavemusicum', items: [
-        'Instrumento fixo novo: um cravo italiano com banqueta e 31 teclas por oitava, em vez de 12. Fica no Modo editor, em Elementos → Música.',
-        'As teclas dão a volta no boneco: brancas inteiras perto dele e as pretas divididas em fileiras, com C♯ e D♭ em teclas separadas. As da escala da zona têm borda dourada.',
-        'Cada posição toca um acorde a partir da tecla clicada: maior pulando, sétima harmônica correndo, menor agachado, neutro voando, nona harmônica chocando e outros. Parado e andando sai uma nota só.',
-        'Arrastar com Atirar segurado toca cada tecla por onde passa. Correndo, o acorde sai junto, no sentido do arraste.',
-        'Olhar pra cima troca o registro: médio, agudo e grave. Golpe ou Usar levanta; Pular não.',
-        'O acorde de cada posição muda em Itens → Dinâmica pelo estado → Acorde, com 25 opções.',
-        'Som novo, Cravo, gravado de um cravo de verdade. Dá para escolher em qualquer instrumento.',
-      ] },
-      { title: 'Pátio · Baixo elétrico', items: [
-        'Chocando, o baixo toca abafado com a palma: uma nota curta e surda, com um campo de força em volta do boneco que empurra notas e inimigos para longe dele.',
-        'Correndo com Atirar segurado, o baixo toca em galope, uma colcheia e duas semicolcheias por tempo, junto com a música. O Galope pode ser ligado em qualquer instrumento, em Itens → Música.',
-      ] },
-      { title: 'Globo', items: [
-        'Em cima do portal, uma lousa mostra o Placar da semana: os cinco players com mais pontos nas mesas de xadrez. Partidas online entre dois players com conta valem 10 pontos na vitória, 5 no empate e 3 na derrota.',
-        'À direita do Cofre, uma Chic Polonesa toca ao órgão o Prelúdio em mi bemol menor de Bach (BWV 853), com as notas originais. As asas vão às teclas e os tubos acendem com as notas que soam.',
-        'Clicar no órgão para a música, e outro clique continua de onde parou. O volume é o Ambiente do mixer.',
-      ] },
-      { title: 'Globo e portais', items: [
-        'Em todos os portais, o título aparece só como texto: o fundo e a borda surgem ao passar o mouse ou clicar. O online / local fica sem moldura, só com as palavras e o botão no meio.',
-        'No globo, os botões Gravar, Preferências e Sobre brilham ao passar o mouse, como os outros do cabeçalho.',
-        'A lista de lobbies do globo não tem mais o título Lobbies públicos. A lista completa continua na aba Lobbies, pelo botão Amigos.',
-      ] },
-      { title: 'Pátio · Inventário', items: [
-        'Arraste um item para fora da barra do inventário e solte: ele é arremessado com a força mínima, na direção do ponto em que você soltou. Dá para pegar de volta no chão.',
-      ] },
-      { title: 'Pátio · Configurações do Pátio', items: [
-        'Os títulos amarelos agora ficam lado a lado no topo, como abas: o escolhido aceso, os outros apagadinhos. O painel mostra um assunto por vez.',
-        'O que ficava solto no começo do painel (limites, zoom, brilho dos itens, vagalumes) está na aba Geral, a primeira.',
-        'Paleta de cores agora se chama Cores, e Neve caindo, Neve.',
+      { title: 'Campanha · Treze fases novas', items: [
+        'Havana 1950: a roda gira e você bate palma nas cinco lâmpadas da clave.',
+        'Nova York 1961: um piano na calçada. Escute o acorde e pise nas teclas dele até as quatro vozes fecharem.',
+        'Leipzig 1723: as ovelhas pulam numa cerca de cinco arames, que é uma pauta. Leia a altura de cada uma e toque nos sinos ou na flauta.',
+        'Chicago 1958: o trem do blues passa por doze compassos. Vire a chave para 1, 4 ou 5 antes de cada desvio.',
+        'Tóquio 1991: vários sons tocam juntos e um some. Diga qual vidro ficou mudo.',
+        'Santiago del Estero 1960: uma roda da carreta conta dois, a outra conta três, e você bate nas duas.',
+        'Lagos 1982: o tambor que fala diz uma frase. Repita se a voz subiu, desceu ou ficou.',
+        'Nova Orleans 1953: mova a vara do trombone até o rio parar de tremer. Água parada é nota afinada.',
+        'Veneza 1725: escute duas notas e escolha a pedra que fecha a ponte entre elas. O violino também responde.',
+        'Copenhague 1869: cada lampião pede uma força. Forte demais, a neve desce o morro.',
+        'Kalamata 1930: a dança de sete tempos, um passo comprido e dois curtos.',
+        'Cairo 1960: monte a escada de cada escala com pedras de meio tom, um tom e um tom e meio.',
+        'Ubud 1935: cada um toca metade da melodia. Sozinho, o Pátio toca a outra parte; em dois, cada jogador fica com um lado.',
+        'Todas soltam uma Chave na vitória, e ela abre o ChickenChess da mesa da fase. Errar demais quebra o cenário, e Tentar de novo conserta.',
       ] },
       { title: 'Pátio · Modo editor', items: [
-        'O Braço do violão está no grupo Cenário, com o número de rodadas e de erros até quebrar.',
+        'Grupo novo Jogos musicais nos Elementos, com os treze jogos para qualquer Pátio.',
+        'Rodadas, erros, velocidade, notas, ajuda visual, o que acontece ao completar uma rodada e ao vencer: tudo se muda em Editar.',
       ] },
     ],
   },

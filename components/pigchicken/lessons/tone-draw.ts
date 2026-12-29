@@ -5,7 +5,7 @@ import { KEYS, KEY_COUNT, LOW, SINGER, isBlack, keyBox } from "@/lib/pigchicken/
 import { CONTOUR_NOTE, DOWN, UP } from "@/lib/pigchicken/lessons/contour"
 import { STONES, stoneX } from "@/lib/pigchicken/lessons/interval"
 import { SCALE_STEP, STAIR, stepTop, stepX, stepWide } from "@/lib/pigchicken/lessons/scale"
-import { PLACES, SHEEP, STAFF, bellX, placeMidi, placeY, sheepX } from "@/lib/pigchicken/lessons/staff"
+import { PLACES, SHEEP, bellX, placeMidi, placeY, sheepX } from "@/lib/pigchicken/lessons/staff"
 import { NOTE_NAMES } from "@/lib/pigchicken/music"
 import { INK, box, clamp01, disc, ease, glowOf, hopOf, mixN, noise, personOf, poly, text } from "./pen"
 import { fallenOf, type LessonDraw, type View } from "./view"

@@ -1,6 +1,6 @@
 // The campaign playgrounds that are a Jogo musical each (lib/pigchicken/lessons/): one walk for all of them, the way
 // back, who tells what to listen to, the game in the middle of its city and the table its Chave opens. What makes each
-// city itself is its entry in PHASES: sky, ground, what grows or is built there, and the numbers its game starts with.
+// city itself is its entry in LESSON_PHASES_LIST: sky, ground, what grows or is built there, and the numbers its game starts with.
 // A new one, or a variation of a game in another city: one entry here, one in lib/campaign-playgrounds.ts and
 // scripts/example-patios-migration.cjs. The database keeps its own copy of each: after a change here,
 // scripts/example-layout-migration.cjs writes the migration that puts that layout in it.

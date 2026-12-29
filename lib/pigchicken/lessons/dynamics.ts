@@ -2,7 +2,7 @@
 // strong each one is, from a whisper to full. Too strong lets the snow go; too soft does not light the lantern.
 import { msg } from '../../i18n'
 import { note } from './tones'
-import type { Ctx, Cue, LessonGame, LessonValues } from './types'
+import type { Ctx, Cue, LessonGame } from './types'
 
 // phrases on a grand piano, in A minor (each round takes one), and the shapes their strength draws, from 0 to 1
 const PHRASES = [[69, 72, 76, 74, 72, 71, 69], [76, 77, 76, 74, 72, 74, 71], [64, 69, 72, 76, 81, 80, 76], [81, 79, 77, 76, 74, 72, 69]]

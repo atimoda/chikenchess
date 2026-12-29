@@ -3,7 +3,7 @@
 // song, and a wrong key shuts a window of the building.
 import { msg } from '../../i18n'
 import { MAJOR, tonicField } from './tones'
-import type { Ctx, Cue, LessonGame, LessonValues, Sound } from './types'
+import type { Cue, LessonGame, LessonValues, Sound } from './types'
 
 /** The songs: the degree each chord stands on (0: the first). */
 export const SONGS: Record<string, readonly number[]> = { doowop: [0, 5, 3, 4], pop: [0, 4, 5, 3], fourth: [0, 3, 4, 0], jazz: [1, 4, 0], long: [0, 5, 3, 4, 0, 5, 1, 4] }

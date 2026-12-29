@@ -5,7 +5,7 @@ import { HOCKET_BAR, HOCKET_STEPS, halvesOf, mineHocket } from "@/lib/pigchicken
 import { METER_SLAB, groupsOf, meterPattern } from "@/lib/pigchicken/lessons/meter"
 import { POLY_MARK, minePoly, polyPattern, wheelsOf } from "@/lib/pigchicken/lessons/poly"
 import { bpmOf, stepNow, type Pattern } from "@/lib/pigchicken/lessons/rhythm"
-import { INK, Pen, box, disc, ease, glowOf, hopOf, personOf, poly, text } from "./pen"
+import { INK, box, disc, ease, glowOf, hopOf, personOf, poly, text } from "./pen"
 import { fallenOf, type LessonDraw, type View } from "./view"
 
 const runs = (o: View) => o.s.phase === "show" || o.s.phase === "play"

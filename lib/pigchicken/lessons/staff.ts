@@ -2,7 +2,7 @@
 // notes on the bells under the fence, from left to right; the flute counts too. A wrong one snaps a wire.
 import { msg } from '../../i18n'
 import { MAJOR, degreeMidi, gapField, note, pick } from './tones'
-import type { Ctx, Cue, LessonGame, LessonValues } from './types'
+import type { Cue, LessonGame, LessonValues } from './types'
 
 // nine places, from the lowest line to the highest: the note of the first one in each clef, by its degree over C
 const CLEFS = { treble: { low: 2, octave: 60 }, bass: { low: 4, octave: 36 } } as const

@@ -4,7 +4,7 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAM
 
 Código: `lib/pigchicken/win-event.ts` (`WinEvent`: valor salvo, padrões, limpeza e disparo) e `components/pigchicken/win-event-fields.tsx` (os campos no Editar). Teste: `tests/pigchicken-fretboard.cases.cjs`.
 
-Vale em todos os modos do Pátio. Por enquanto quem usa é o [Braço do violão](fretboard.md). Todo jogo ou boss novo usa este evento, em vez de um prêmio fixo no código, e deixa as suas regras editáveis no Modo editor.
+Vale em todos os modos do Pátio. Quem usa são o [Braço do violão](fretboard.md) e os [Jogos musicais](lessons.md). Todo jogo ou boss novo usa este evento, em vez de um prêmio fixo no código, e deixa as suas regras editáveis no Modo editor.
 
 ## O evento (28/12, v2.42.0)
 

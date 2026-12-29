@@ -2,7 +2,7 @@
 // it stayed or it went down. A wrong one bends the radio's mast.
 import { msg } from '../../i18n'
 import { gapField, note, pick } from './tones'
-import type { Ctx, Cue, LessonGame, LessonValues, Sound } from './types'
+import type { Cue, LessonGame, LessonValues, Sound } from './types'
 
 /** Her three drums: tight goes up, loose goes down. */
 export const DOWN = 0, STAY = 1, UP = 2
