@@ -169,3 +169,22 @@ test('in time: the last stroke missed is a mistake and still ends the round', ()
   const p = { steps: 4, step: 0.5, hits: [[0]] }, c = { v: { window: 0.1, laps: 1 }, q: [], lit: true, s: { t: 0, at: [1, 0, 1] } }
   c.s.t = 0.5; assert.equal(rhythmTick(c, p, 0), 'last')
 })
+test('a press outside her turn is never a mistake, in any game, up to the very turn of the phase', () => {
+  for (const [id, g] of Object.entries(LESSONS)) for (const opt of id === 'clave' ? ['son32', 'son23', 'rumba23', 'own'] : [null]) {
+    // (own: a clave with no stroke near the start)
+    const v = core.normalizeValues(g, { ...defaultLesson(id).v, ...(opt ? { pattern: opt, steps: 0b1000100000 } : {}) })
+    for (const every of [1, 7]) {
+      const s = core.newLesson(), r = rand(), seen = []
+      core.stepLesson(g, v, s, DT, 1, true, 0, r)
+      for (let n = 0; s.phase === 'show'; n++) {
+        if (n % every === 0) for (const o of g.spots(core.ctxOf(g, v, s))) seen.push(...core.pressLesson(g, v, s, o.i, core.pressTime(g, v, s)))
+        seen.push(...core.stepLesson(g, v, s, DT, 1, true, 0, r))
+      }
+      assert.equal(s.misses, 0, `${id} ${opt}`); assert.equal(count(seen, 'miss') + count(seen, 'soft') + count(seen, 'break'), 0, `${id} ${opt}`)
+      // the round won: nothing more counts until the next one
+      core.stepLesson(g, v, Object.assign(s, { phase: 'clear', t: 0 }), DT, 1, true, 0, r)
+      for (const o of g.spots(core.ctxOf(g, v, s))) core.pressLesson(g, v, s, o.i, s.t)
+      assert.equal(s.misses, 0, id)
+    }
+  }
+})
