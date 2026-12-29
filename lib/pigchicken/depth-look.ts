@@ -47,7 +47,7 @@ export function depthRuns(elements: LayoutElement[]): DepthRun[] {
   return runs
 }
 
-const mayShine = (el: LayoutElement) => el.kind === 'lighthouse' || el.kind === 'streetlamp' || !!poleLamp(el) || shiningHouse(el)
+const mayShine = (el: LayoutElement) => el.kind === 'factory' || el.kind === 'lighthouse' || el.kind === 'streetlamp' || !!poleLamp(el) || shiningHouse(el)
 /** What a layer of the world draws, back to front. Its Postes and Torres (drawnApart), with the wires, and its lights stay
  * out of the light that the hour puts on the rest, so a depth that has any of them closes the scenery behind it. */
 export type DrawPass = { what: 'scenery' | 'power' | 'light'; elements: LayoutElement[] }

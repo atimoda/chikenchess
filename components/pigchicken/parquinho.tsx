@@ -2969,10 +2969,11 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
         const inWorld = () => { ctx.save(); ctx.translate(jx, camY + jy) }
         inWorld()
         drawOperas(ctx, operaPlay.operas.values(), camX, view, glowFrom, now / 1000)
-        drawFactories(ctx, factoryPlay.factories.values(), camX, view, factoryPlay.shots, now / 1000)
+        const begun = drawFactories(ctx, factoryPlay.factories.values(), camX, view, factoryPlay.shots, now / 1000, direct)
+        if (seePrimary && growNotes.notes.length) begun?.paint()
         if (seePrimary) drawGrowNotes(ctx, growNotes.notes, camX, view, combat.music.beat, now / 1000)
         direct.raise = over => { over.setTransform(dpr, 0, 0, dpr, 0, 0); over.save(); projectPane(over, camera, main, pane); over.save(); over.translate(jx, camY + jy) }
-        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct, showsFoe)
+        const after = drawWorld(ctx, combat, camX, view, itemGlowRef.current, showsRoom, glowFrom, closedDomes, direct, showsFoe, begun)
         if (after !== ctx) { ctx.restore(); ctx.restore(); ctx = after }
         drawFactoryRooms(ctx, factoryPlay.factories.values(), camX, view)
         for (const ghost of ghosts?.armed() ?? []) {

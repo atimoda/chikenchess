@@ -2,6 +2,8 @@
 // cut open, eight machines standing behind them, the press at the end of the top one and the cabin over it all. In
 // pixels from its left side and up from its floor. Pure, shared by what happens in it, what is solid and the drawing.
 export const FACTORY_SIZE = { w: 2900, h: 1120 } as const
+/** How far its roof, its sign and their light go over its box. */
+export const FACTORY_ROOF = 380
 export type Floor = 0 | 1 | 2
 /** The belts, from the ground up. way: where each one pulls (-1 left, 1 right; the top one goes with Pig). */
 export const FACTORY_BELTS = [
@@ -48,7 +50,7 @@ export function factoryPipe(i: number): P[] {
   const m = FACTORY_MACHINES[i], k = FACTORY_MACHINES.filter((q, n) => q.floor === m.floor && n < i).length, { x, high, r } = FACTORY_WHEEL
   if (m.floor === 2) { const side = Math.sign(x - m.x); return [[m.x + side * (MACHINE.half - 10), high], [x - side * r, high]] }
   const top = FACTORY_BELTS[m.floor].high + MACHINE.high, duct = top + 24 + k * 11, up = 1172 + (m.floor * 3 + k) * 12, into = high - 40 + (m.floor * 3 + k) * 12 + (m.floor ? 8 : 0)
-  return [[m.x, top - 10], [m.x, duct], [up, duct], [up, into], [x - r + 20, into]]
+  return [[m.x, top - 50], [m.x, duct], [up, duct], [up, into], [x - r + 20, into]]
 }
 const text = (lines: P[][]) => lines.map(l => l.map(([x, high]) => `${x},${FACTORY_SIZE.h - high}`).join(' ')).join('|')
 /** The floors that stay where they are, for the boneco to stand on (the lift and the walkway come and go). */
