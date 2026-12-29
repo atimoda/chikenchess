@@ -30,7 +30,8 @@ export function rhythmPress(c: Ctx, p: Pattern, i: number, x: number, strict = f
     // the first press that falls on a stroke starts it, for every target
     let k = 0
     while (hitTime(p, i, k) < time - w) k++
-    if (Math.abs(hitTime(p, i, k) - time) > w) return strict ? 'miss' : 'soft'
+    // (a press from before her turn, or on the turn itself, that falls on no stroke does not count)
+    if (Math.abs(hitTime(p, i, k) - time) > w) return x < w ? 'none' : strict ? 'miss' : 'soft'
     at[0] = 1
     p.hits.forEach((o, j) => {
       let n = 0

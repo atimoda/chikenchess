@@ -36,14 +36,14 @@ Um só tipo de elemento, com `params.lesson = { game, v, clear, win }`. A paleta
 
 Seis segundos sem ninguém perto voltam o jogo à espera. Um jogo vencido continua vencido até apertarem Jogar de novo ou o Pátio fechar. Nada é salvo. No Modo editor o jogo para e mostra tudo.
 
-- **Ritmo** (clave, carreta, roda que manca, metade para cada um): a contagem começa na primeira batida certa do jogador. Quem entra um pouco antes da hora (até a Folga de tempo) já vale. Perder a última batida é um erro e encerra a rodada. Cada batida é julgada pela hora em que foi dada, no relógio do som, dentro da Folga de tempo.
+- **Ritmo** (clave, carreta, roda que manca, metade para cada um): a contagem começa na primeira batida certa do jogador. Quem entra um pouco antes da hora (até a Folga de tempo) já vale. Fora da vez do jogador (enquanto se ouve e entre as rodadas) nada é erro: um toque de antes da vez que não cai numa batida é ignorado. Perder a última batida é um erro e encerra a rodada. Cada batida é julgada pela hora em que foi dada, no relógio do som, dentro da Folga de tempo.
 - **Metade para cada um** com uma pessoa perto: o Pátio toca o outro lado. Com duas, cada uma fica com um.
 
 ## A roda da clave
 
 - **Contagem:** enquanto se ouve, “Sua vez em...” com 4, 3, 2, 1 aparece em cima das lâmpadas das rodadas, piscando a cada número. Depois, “Sua vez!” fica até a primeira batida.
 - **Casais:** são os **Erros até quebrar**: 10 erros, 10 casais (com 0, Nunca, são 5 e ninguém sai). Eles entram correndo durante a contagem, se seguram ao chegar no lugar e dançam. A cada erro um casal para, faz cara de raiva e sai correndo pelo lado do salão. Quando os erros são por rodada, todos voltam na rodada seguinte.
-- **Lâmpadas:** na vez do jogador, as cinco batidas ficam acesas, mais fracas. Batida certa: a lâmpada dela pisca em verde forte. Batida fora de hora ou perdida: pisca em vermelho. Batida fora de hora conta como erro desde a primeira.
+- **Lâmpadas:** na vez do jogador, as cinco batidas ficam acesas, mais fracas. Batida certa: a lâmpada dela pisca em verde forte. Batida fora de hora ou perdida: pisca em vermelho. Na vez do jogador, batida fora de hora conta como erro desde a primeira.
 - **Com as [Baquetas](sticks.md) na mão**, Atirar em qualquer lugar bate a clave. **Sem elas**, é preciso clicar no círculo do meio (ou Usar).
 
 ## Tocar
