@@ -105,6 +105,11 @@ export const drawTuning: LessonDraw = (p, o) => {
     for (let x = RIVER.l - len * 2 + drift; x < RIVER.r; x += len) { const a = Math.max(RIVER.l, x), b = Math.min(RIVER.r, x + len); if (b - a > 6) p.line(a, y, b, y, r % 2 ? "#a6d2d2" : "#79b3b8", 3.5, 0.75, [(a + b) / 2, y + (Math.round((x - drift) / len) % 2 ? high * 2 : -high * 2)]) }
   }
   if (!seen) p.put("tuning-mist", 1300, 170, g => { const s = g.createLinearGradient(0, -80, 0, 80); s.addColorStop(0, "rgba(233,228,214,0)"); s.addColorStop(0.4, "rgba(233,228,214,.8)"); s.addColorStop(1, "rgba(233,228,214,.15)"); g.fillStyle = s; g.fillRect(-650, -85, 1300, 170) }, 650, 380, { alpha: 0.8 })
+  // the river comes round a bend on one side and goes on round another
+  for (const side of [-1, 1]) p.put(`tuning-bend${side}`, 150, 190, g => {
+    g.beginPath(); g.moveTo(-side * 60, 92); g.quadraticCurveTo(-side * 40, 10, side * 6, -24); g.quadraticCurveTo(side * 30, -70, side * 72, -84); g.lineTo(side * 72, 92); g.closePath(); g.fillStyle = "#6c7f4b"; g.fill()
+    g.beginPath(); g.moveTo(-side * 22, 92); g.quadraticCurveTo(side * 4, 24, side * 72, -20); g.lineTo(side * 72, 92); g.closePath(); g.fillStyle = "#5f7345"; g.fill()
+  }, side < 0 ? 72 : 1228, 370)
   // the boat, its lamp and who holds the note on it
   const come = calm ? ease(o.s.phase === "won" ? 1 : o.s.t / 1.2) * 150 : 0, bx = 250 + come, rock = Math.sin(o.time * 1.4) * 0.02 + (hold && seen ? Math.sin(o.time * 9) * high * 0.0035 : 0)
   p.person("tuning-boatman", personOf("humano-homem", { skin: "#7a4a2f", top: "#f4ead6", band: "#2c3350", legs: "#2c3350", shoes: "#17120f", hair: { style: "chapeu", color: "#1d1412", cap: "#d9c08c", tie: "#b8322f" } }), bx - 20, 356, { tall: 118, a: rock, pose: ["horn", () => ({ rootLift: 0, hipDx: 0, hipDrop: 0, lean: -4, head: -6, footF: { x: 6, y: 0, pitch: 0 }, footB: { x: -9, y: 0, pitch: 0 }, armF: { a: 92, b: 14 }, armB: { a: 70, b: 44 } })] })

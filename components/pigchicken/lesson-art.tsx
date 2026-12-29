@@ -28,7 +28,7 @@ const STILLS: Record<LessonId, () => ReactNode> = {
   </>,
   // the field: grass, and the beam the bells hang from
   staff: () => <>
-    <path d="M0 600V420Q150 392 300 408T640 398T960 410T1200 396V600Z" fill="#8ba35d" /><path d="M0 600V452Q200 434 420 446T860 440T1200 446V600Z" fill="#76904d" />
+    <path d="M0 600Q40 424 300 408T640 398T960 412Q1170 420 1200 600Z" fill="#8ba35d" /><path d="M0 600Q60 452 420 446T860 440Q1150 446 1200 600Z" fill="#76904d" />
     {range(26).map(i => <path key={i} d={`M${20 + i * 46} 598q-3 -14 -9 -20m9 20q0 -16 3 -24m-3 24q4 -12 11 -17`} stroke="#5d7739" strokeWidth="4" fill="none" strokeLinecap="round" />)}
     <path d="M176 600V424M1020 600V424" stroke="#6b4a1e" strokeWidth="18" /><rect x="156" y="426" width="884" height="17" rx="6" fill="#a9743f" stroke="#6b4a1e" strokeWidth="4" />
   </>,
@@ -36,12 +36,12 @@ const STILLS: Record<LessonId, () => ReactNode> = {
   blues: () => <>
     <path d="M150 640V20M1150 640V20" stroke="#2c2622" strokeWidth="16" /><rect x="104" y="12" width="1092" height="108" rx="14" fill="#2c2622" /><rect x="114" y="22" width="1072" height="88" rx="9" fill="#17120f" />
     <path d="M60 640V486H1240V640Z" fill="#6f655c" /><path d="M60 486H1240V498H60Z" fill="#8d8276" />
-    <path d="M90 250H1210V480H90Z" fill="#a08b73" opacity=".38" />
+    <path d="M60 486L96 246H1204L1240 486Z" fill="#8b7d6b" /><path d="M94 246H1206L1207 256H92Z" fill="#a39480" />
   </>,
   // the machine: its cabinet, its shelf and its pipes
   timbre: () => <>
     <path d="M60 600V160Q60 120 100 120H1020Q1060 120 1060 160V600Z" fill="#33465c" stroke="#1c2430" strokeWidth="8" /><rect x="84" y="292" width="952" height="222" rx="14" fill="#1f2c3b" /><rect x="70" y="496" width="980" height="22" rx="6" fill="#8fa3b8" stroke="#1c2430" strokeWidth="5" />
-    <path d="M200 120V70Q200 44 226 44H470M920 120V70Q920 44 894 44H650" stroke="#8fa3b8" strokeWidth="18" fill="none" /><rect x="460" y="66" width="200" height="88" rx="16" fill="#46566b" stroke="#1c2430" strokeWidth="6" />
+    <path d="M200 120V70Q200 44 226 44H508V70M920 120V70Q920 44 894 44H612V70" stroke="#8fa3b8" strokeWidth="18" fill="none" /><rect x="460" y="66" width="200" height="88" rx="16" fill="#46566b" stroke="#1c2430" strokeWidth="6" />
     <rect x="110" y="536" width="900" height="44" rx="8" fill="#26364a" />{range(14).map(i => <rect key={i} x={132 + i * 62} y="550" width="38" height="8" rx="4" fill="#46566b" />)}
   </>,
   // the road out of the village
@@ -76,19 +76,24 @@ const STILLS: Record<LessonId, () => ReactNode> = {
   },
   // the slope of the lanterns, over the clearing of the piano
   dynamics: () => <>
-    <path d="M330 600Q470 470 640 390T980 210T1250 120V600Z" fill="#cfdce6" /><path d="M330 600Q480 486 660 410T1010 236T1250 150V600Z" fill="#e6eef4" /><path d="M0 600V572Q240 556 480 566T1250 556V600Z" fill="#f4f8fb" />
+    <path d="M330 600Q470 470 640 390T980 210Q1090 128 1170 122Q1226 122 1238 260L1250 600Z" fill="#cfdce6" /><path d="M330 600Q480 486 660 410T1010 236Q1100 160 1160 156Q1206 160 1216 300L1236 600Z" fill="#e6eef4" /><path d="M0 600V572Q240 556 480 566T1250 566V600Z" fill="#f4f8fb" />
     {[[880, 470, 1], [1010, 400, 1.2], [1160, 360, 1.35], [760, 520, 0.8]].map(([x, y, k]) => <path key={x} transform={`translate(${x} ${y}) scale(${k})`} d="M0 -90L34 -34H18L44 8H8V26H-8V8H-44L-18 -34H-34Z" fill="#6f8ba0" />)}
     {range(5).map(k => { const p = lanternAt(k, 5); return <ellipse key={k} cx={p.x} cy={p.y + 46} rx="26" ry="7" fill="#f4f8fb" /> })}
   </>,
   // the threshing floor, round and of stone
   meter: () => <>
-    <ellipse cx="550" cy="456" rx="462" ry="124" fill="#b9ab8d" /><ellipse cx="550" cy="440" rx="456" ry="118" fill="#d8ccae" /><ellipse cx="550" cy="440" rx="412" ry="98" fill="#c9bb9a" /><ellipse cx="550" cy="440" rx="284" ry="62" fill="#d8ccae" />
+    <ellipse cx="550" cy="446" rx="462" ry="122" fill="#b9ab8d" /><ellipse cx="550" cy="440" rx="456" ry="118" fill="#d8ccae" /><ellipse cx="550" cy="440" rx="412" ry="98" fill="#c9bb9a" /><ellipse cx="550" cy="440" rx="284" ry="62" fill="#d8ccae" />
     {range(20).map(i => { const a = i / 20 * Math.PI * 2; return <path key={i} d={`M${550 + Math.cos(a) * 414} ${440 + Math.sin(a) * 99}L${550 + Math.cos(a) * 454} ${440 + Math.sin(a) * 117}`} stroke="#a99b7c" strokeWidth="4" /> })}
   </>,
   // the ground the stair and the stones stand on
   scale: () => <>
-    <path d="M150 640V604H1160V640Z" fill="#b8935a" /><path d="M150 604H1160V614H150Z" fill="#dcbf86" />
-    <path d="M836 640V604q0 -8 8 -8H1166q8 0 8 8V640Z" fill="#9a7442" />
+    <path d="M824 640V196H812V178H1176V640Z" fill="#c9a468" /><path d="M836 178V60H1160V178Z" fill="#d6b57c" />
+    <path d="M824 60v-18h26v-16h26v16h26v18h26v-18h26v-16h26v16h26v18h26v-18h26v-16h26v16h26v18h26v-18h10v18Z" fill="#d6b57c" />
+    <rect x="796" y="192" width="380" height="16" fill="#8a6234" />
+    {[960, 1060].map(x => <g key={x}><rect x={x - 32} y="84" width="64" height="76" rx="6" fill="#7a5228" />{range(3).map(i => <path key={i} d={`M${x - 28 + i * 20} 90l16 16l-16 16l-0 0l16 16l-16 16`} stroke="#c9a468" strokeWidth="4" fill="none" />)}</g>)}
+    {[250, 296, 342].map((y, r) => range(3).map(i => <rect key={`${r}-${i}`} x={870 + i * 104} y={y} width="70" height="20" rx="3" fill={r % 2 ? "#bd9658" : "#b88f52"} />))}
+    <path d="M150 640V604H1176V640Z" fill="#b8935a" /><path d="M150 604H1176V614H150Z" fill="#dcbf86" />
+    <path d="M836 640V452q0 -10 10 -10H1164q10 0 10 10V640Z" fill="#8a6234" />
   </>,
   // the temple's yard: steps up to the gate, an umbrella on each side
   hocket: () => <>

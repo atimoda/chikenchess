@@ -19,11 +19,12 @@ export const STAIRS: Record<string, { label: string; steps: readonly number[] }>
 }
 const PATHS: Record<string, readonly string[]> = { cairo: ['major', 'minor', 'hijaz', 'double'], west: ['major', 'minor', 'dorian', 'harmonic'], moods: ['major', 'hijaz', 'minor', 'phrygian'], short: ['penta', 'major', 'hijaz', 'minor'] }
 export const stairOf = (v: LessonValues, round: number) => STAIRS[v.stair === 'path' ? PATHS[v.path as string][round % 4] : v.stair as string].steps
-const START = { x: 240, w: 78 }
-export const STAIR = { rise: 27, foot: 560, ...START }
+export const STAIR = { x: 240, wide: 546, rise: 27, foot: 560 }
+/** How wide each step is: the stair always ends at the same door, however many it has. */
+export const stepWide = (steps: readonly number[]) => STAIR.wide / Math.max(1, steps.length)
 /** The top of the n-th step (0: the one she starts on). */
 export const stepTop = (steps: readonly number[], n: number) => STAIR.foot - 40 - steps.slice(0, n).reduce((a, b) => a + b, 0) * STAIR.rise
-export const stepX = (n: number) => STAIR.x + n * STAIR.w
+export const stepX = (steps: readonly number[], n: number) => STAIR.x + n * stepWide(steps)
 const SOUND = (c: Ctx, half: number, d = 0.5, g = 0.75) => note(c.v.voice as VoiceId, 57 + (Number(c.v.tonic) + 3) % 12 + half, d, g)
 const heights = (q: readonly number[]) => q.reduce<number[]>((out, s) => [...out, out[out.length - 1] + s], [0])
 export const SCALE_STEP = 100

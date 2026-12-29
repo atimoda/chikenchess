@@ -18,6 +18,7 @@ import { CLIMB_NAME, climbLayout } from './example-climb'
 import { DORTMUND_ID, DORTMUND_NAME, dortmundLayout } from './playground-dortmund'
 import { DUSSELDORF_ID, DUSSELDORF_NAME, dusseldorfLayout } from './playground-dusseldorf'
 import { PARIS_ID, PARIS_NAME, parisLayout } from './playground-paris'
+import { LESSON_PHASES_LIST, lessonPhaseLayout } from './playground-lessons'
 import { RIO_ID, RIO_NAME, rioLayout } from './playground-rio'
 import type { PatioLayout } from './layout'
 
@@ -43,4 +44,6 @@ export const EXAMPLE_PATIOS: ExamplePatio[] = [
   { id: DORTMUND_ID, name: DORTMUND_NAME, layout: dortmundLayout },
   { id: DUSSELDORF_ID, name: DUSSELDORF_NAME, layout: dusseldorfLayout },
   { id: RIO_ID, name: RIO_NAME, layout: rioLayout },
+  // (one for each Jogo musical)
+  ...LESSON_PHASES_LIST.map(p => ({ id: p.id, name: p.name, layout: () => lessonPhaseLayout(p) })),
 ]
