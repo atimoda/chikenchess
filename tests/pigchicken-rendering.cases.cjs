@@ -417,3 +417,11 @@ test('everything the scenery art animates is known to its WebGL drawing', () => 
     for (const [, rule] of css.matchAll(/^\s*([^{}\n@]*)\{[^{}\n]*animation: (?!none)[\w-]+ /gm)) assert.ok(known.some(k => rule.includes(k)), `${file}: ${rule.trim()}`)
   }
 })
+
+test('the world never opens the WebGL layer again once its last batch is shown: that would wipe it from the screen', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../components/pigchicken/draw/world.ts'), 'utf8')
+  const parts = src.split('ctx = layer.finish()')
+  assert.equal(parts.length, 2)
+  const rest = parts[1].slice(0, parts[1].indexOf('\n}\n'))
+  assert.doesNotMatch(rest, /\blayer\?*\.|\blayer,/)
+})

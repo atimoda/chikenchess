@@ -48,7 +48,7 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 ## As fases dos Jogos musicais (29/12, v2.43.0)
 
-- Treze fases de 1 cena, todas com o mesmo caminho, da esquerda para a direita: portal de volta, entrada, um NPC com três falas que dizem o que escutar (em Havana, uma quarta entrega as [Baquetas](sticks.md)), o jogo ([lessons.md](lessons.md)), a mesa da fase e outro portal de volta. A Chave que o jogo solta abre o ChickenChess da mesa.
+- Treze fases de 1 cena, todas com o mesmo caminho, da esquerda para a direita: portal de volta, entrada, um NPC com três falas que dizem o que escutar (em Havana, uma quarta entrega as [Baquetas](sticks.md), também a quem sai da conversa antes), o jogo ([lessons.md](lessons.md)), a mesa da fase e outro portal de volta. A Chave que o jogo solta abre o ChickenChess da mesa.
 - Tudo o que muda de uma para outra é uma entrada de `LESSON_PHASES_LIST` em `lib/pigchicken/playground-lessons.ts`: céu, chão, casas, árvores, falas e os valores do jogo. A zona da fase só dá o tom, sem bateria nem baixo: o que se ouve é o jogo.
 - Brilho dos itens ligado, de 33% a 100%. Sem cutscene nem prêmios próprios ainda. Migração `202612290001_example_patios.sql`.
 
