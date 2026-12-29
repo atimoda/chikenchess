@@ -18,7 +18,7 @@ const RECENT = [
       ] },
       { title: 'Pátio · Instrumentos', items: [
         'Todo clique em Atirar toca a nota. Antes, um personagem com pouca habilidade no instrumento falhava alguns cliques e travava por um instante. Ele continua desafinando e com a nota mais fraca.',
-        'Tamanho no boneco: em Itens → Desenho, cada instrumento e arma tem o seu tamanho na mão, de 0,4 a 3 vezes. A saída do tiro e as mãos acompanham.',
+        'Tamanho no boneco: no Modo editor, em Config de Itens → Desenho, cada instrumento e arma tem o seu tamanho na mão, de 0,4 a 3 vezes. A saída do tiro e as mãos acompanham.',
         'O Synth de mão ficou 60% maior na mão do boneco.',
       ] },
     ],

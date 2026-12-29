@@ -18,7 +18,7 @@ Código: campos `pivotAt`, `pivotX/Y`, `handOn`, `handX/Y`, `backOn`, `backX/Y` 
 
 Código: `artScale` em `ItemDef` (`lib/pigchicken/items.ts`, grupo Desenho de `ITEM_PARAM_META`); `heldItemPose` passa `size` ao `setHeld`; o engine aplica a escala no desenho, nos pontos e em `heldPoint`.
 
-- **Onde muda:** Itens → escolha o item → **Desenho → Tamanho no boneco**, de 0,4 a 3 ×, um valor por item (instrumentos e armas). Vale na hora e entra no Salvar no game, no Salvar no Pátio e no Reverter para o padrão. Os grupos Desenho e Pontos não aparecem nos consumíveis nem nos instrumentos fixos.
+- **Onde muda:** Modo editor → Config de Itens → escolha o item → **Desenho → Tamanho no boneco**, de 0,4 a 3 ×, um valor por item (instrumentos e armas). Vale na hora e entra no Salvar no game, no Salvar no Pátio e no Reverter para o padrão. Os grupos Desenho e Pontos não aparecem nos consumíveis nem nos instrumentos fixos.
 - **Efeito:** o item cresce em volta do Eixo de giro (nos bastões, da mão). A Saída do tiro, o Eixo, as mãos, a corda do Arco e o arco do violino acompanham: os números de Pontos continuam em unidades do desenho e o editor de pontos não muda. Vale mirando, no golpe, no arremesso carregado e no segundo Boomerang.
 - **Não muda:** dano, alcance do tiro e do golpe (Comprimento no golpe é outro número), o tamanho da nota em voo, o item no chão, no suporte, no inventário e voando depois de arremessado.
 - **Padrão:** 1, menos o Synth de mão, 1,6.
