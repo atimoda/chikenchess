@@ -2,7 +2,7 @@
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). A mesa, os Piks e a Chave de ouro ficam em [chess-table.md](chess-table.md).
 
-Código: `lib/chess-prizes.ts` (as peças), `lib/pigchicken/chess-table-store.ts` (`takeChessRewards`, `takeChessDuels`), `lib/online/chess-ranking.ts` (envio e leitura), `components/chicken/ranking-board.tsx` (o quadro) e a migração `202612280004_chess_ranking.sql`. Testes: `tests/campaign-rewards.cases.cjs`, `tests/pigchicken-chess-table.cases.cjs`, `supabase/tests/chess-ranking.test.cjs`.
+Código: `lib/chess-prizes.ts` (as peças), `lib/pigchicken/chess-table-store.ts` (`takeChessRewards`, `takeChessDuels`), `lib/online/chess-ranking.ts` (envio e leitura), `components/chicken/ranking-board.tsx` (o quadro), `lib/chicken/ranking-place.ts` (onde ele fica) e a migração `202612280004_chess_ranking.sql`. Testes: `tests/campaign-rewards.cases.cjs`, `tests/pigchicken-chess-table.cases.cjs`, `tests/globe-ranking.cases.cjs`, `supabase/tests/chess-ranking.test.cjs`.
 
 ## Itens estéticos (28/12, v2.42.0)
 
@@ -32,4 +32,5 @@ Código: `lib/chess-prizes.ts` (as peças), `lib/pigchicken/chess-table-store.ts
 - Uma lousa estreita, no estilo do Quadro de lousa do Pátio, em cima do portal: “Placar da semana” e os cinco players com mais pontos desde segunda-feira (horário de São Paulo). No empate, vem antes quem chegou primeiro àquela pontuação. A linha da sua conta aparece em giz amarelo.
 - Sem pontos na semana, ou sem conexão, aparecem só os lugares 1, 2 e 3 vazios.
 - Lido ao abrir o globo e ao voltar para a aba (no máximo uma vez por minuto). Quem não tem conta também vê.
-- É cenário: não recebe cliques e não é plataforma. Fica menor no celular e em telas baixas, e some quando não cabe entre o portal e o botão do LAB. A lista de lobbies passa na frente dele.
+- **Arrastar** (29/12, v2.42.1): com o mouse ou o dedo, segurando em qualquer parte do quadro. Ele fica onde for solto, salvo neste navegador (`chickenchess:globe-ranking-place`) como proporção do espaço livre: em outro tamanho de tela, continua inteiro e na mesma região. Não sai da tela nem cobre os botões do rodapé. O arraste não gira o globo, não atira e não faz a galinha andar.
+- Não é plataforma. Fica menor no celular. Em cima do portal, some quando não cabe entre ele e o botão do LAB, e a lista de lobbies passa na frente. Depois de arrastado, aparece em qualquer tela e fica na frente da lista, para sempre dar para pegá-lo de novo.

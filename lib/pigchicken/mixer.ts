@@ -121,3 +121,12 @@ export function mixGain(layer: MixLayer) {
   const m = getMix()
   return m.master * m[layer]
 }
+
+/** Nothing sounds: muted, or the master volume at zero. */
+export const isSilent = () => isMuted() || getMix().master <= 0
+/** The globe's speaker: silences the game, or brings the sound back whichever of the two had silenced it. */
+export function toggleSilence() {
+  if (!isSilent()) { setMuted(true); return }
+  if (getMix().master <= 0) setMix({ master: DEFAULT_MIX.master || 1 })
+  setMuted(false)
+}
