@@ -67,8 +67,8 @@ Ordem e regras:
 - O foco começa na primeira classe. ←→ andam pela fileira; ↓ vai às raças e depois aos diagramas.
 - O losango em foco acende como no hover e mostra a prévia.
 - **Diagrama:** A pega uma categoria. Então:
-  - ↑↓ mudam a fatia em ±1 e LT/RT em ±5;
-  - o analógico esquerdo puxa a fatia para o centro ou para fora (até 40 %/s);
+  - ↑↓ sobem ou descem um nível e LT/RT dois;
+  - o analógico esquerdo puxa a categoria para o centro ou para fora, de nível em nível (até 5 por segundo);
   - A solta mantendo o valor; B solta e restaura o valor anterior.
 - Start é Jogar.
 

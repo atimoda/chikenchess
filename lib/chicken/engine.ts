@@ -18,7 +18,7 @@ import { dressArt, gearSize, lookWithWear, wornAccessory } from './accessories'
 import { NO_WEAR, type GearWear } from './gear-wear'
 import { LOOK_ART, type ChickenArtSet, type ChickenLook } from './look-art'
 import { speciesParams, type BirdSpecies } from './species'
-import { roleParams, type RoleShares } from './roles'
+import { roleParams, type RoleLevels } from './roles'
 import { variantClass } from './beast-art'
 import { armMarkup, armPoseMarkup, armPoseTo, type ArmPose, type ArmsSpec } from './arm-rig'
 import { BEAST_FEEL, beastBlend, beastGait, beastGaitOf, beastHeld, beastLegAngles, beastState, beastStep, type BeastArms, type BeastKind, type BeastPose } from './beast-gait'
@@ -218,7 +218,7 @@ export type ChickenEngine = {
   // her look, apart from the central configuration's (another local player's chicken); null follows the configuration
   setLook: (look: ChickenLook | null) => void
   /** The character selection's abilities (lib/chicken/roles.ts) over her class's numbers; null: the class as it is. */
-  setRoles: (roles: RoleShares | null) => void
+  setRoles: (roles: RoleLevels | null) => void
   /** Her species from now on (lib/chicken/species.ts): the tuning of her body and movement; her art is setArt's. */
   setSpecies: (species: BirdSpecies | undefined) => void
   // a whole set of parts of her own (a chick's style), over the look; null goes back to the look
@@ -601,7 +601,7 @@ export function createChickenEngine(host: HTMLElement, opts: { groundHeight: num
   // ---------- params (scaled down on small screens, except in a fixed-size world such as the Pátio's) ----------
   let species = opts.species
   // the character selection's abilities (roles.ts): they bend her class's numbers; a Kid keeps its own
-  let roles: RoleShares | null = null
+  let roles: RoleLevels | null = null
   const bodyParams = () => roleParams(speciesParams(species ?? lookSpecies, { ...CHICKEN_PARAMS, ...config.params } as ChickenParams, config.classes), species === 'chick' ? null : roles)
   const R = bodyParams()
   paramsReady = true
