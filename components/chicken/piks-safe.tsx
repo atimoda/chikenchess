@@ -164,7 +164,7 @@ export function PiksSafe({ engine, eggs }: { engine: ChickenEngine | null; eggs:
         data-chicken-platform
         role="img"
         aria-label={t("Cofre: {n} Piks, {e} ovos de ouro", { n: amount, e: eggAmount })}
-        className="pointer-events-none fixed z-[66]"
+        className="pointer-events-none fixed z-[66] select-none"
         style={{ width: w, height: h, left, bottom: CHICKEN_GROUND_H - 3, transformOrigin: "50% 100%" }}
       >
         <svg viewBox="0 0 100 132" className="absolute inset-0 h-full w-full" aria-hidden="true">
