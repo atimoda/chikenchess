@@ -4,9 +4,9 @@
 //   Salvar: the name (the first one makes it a saved lobby, kept for good, and its giver the godparent; after that
 //   only the creator or the godparent rename it), favourite, "Salvar agora" (it also saves itself every minute),
 //   a conflict with someone else's save, and the people: creator, godparent, who edited and who played.
-//   Playgrounds (Abrir): a new Pátio (a copy of the default, or an empty one), then three folding blocks: Destaques
-//   (the default and the Pátios an admin featured), Favoritos and Salvos (mine, or for the admin everyone's), with a
-//   star to favourite, delete, duplicate, "set as default" and the admin's Destaque.
+//   Playgrounds (Abrir): a new Pátio (a copy of the default, or an empty one), then four folding blocks: Destaques
+//   (the default and the Pátios an admin featured), Campanha (the cities' phases, which leave Destaques and Salvos),
+//   Favoritos and Salvos (mine, or for the admin everyone's), with a star to favourite, delete, duplicate, "set as default" and the admin's Destaque.
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Award, Copy, Crown, FolderOpen, Home, Loader2, Plus, Save, Star, Trash2, X } from "lucide-react"
 import { GlobeGridIcon } from "@/components/game-presentation"
@@ -14,6 +14,7 @@ import { FloatingPanel } from "@/components/ui/floating-panel"
 import { cn } from "@/lib/utils"
 import type { NewPatioKind, PatioRecord } from "@/lib/pigchicken/patio-store"
 import { localPatios } from "@/lib/pigchicken/patio-store"
+import { isPlaygroundPatio } from "@/lib/campaign-playgrounds"
 import {
   deletePatioLobby, duplicatePatioLobby, favoritePatioLobby, listFeaturedPatios, listPatioLobbies, patioErrorMessage, patioOnlineAvailable, setDefaultPatioLobby, setPatioLobbyFeatured, unsavedDaysLeft,
   UNSAVED_DAYS, type PatioLobby, type PatioLobbyInfo, type PatioPerson,
@@ -251,8 +252,10 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
   const [savedSort, setSavedSort] = useState<Sort>("recent")
   const [favSort, setFavSort] = useState<Sort>("played")
   const [featSort, setFeatSort] = useState<Sort>("recent")
+  // the phases' titles start with the year: by name, they come in the order of time
+  const [campSort, setCampSort] = useState<Sort>("name")
   // the folding blocks: Destaques open, the others closed until opened
-  const [open, setOpen] = useState<Record<string, boolean>>({ feat: true, fav: false, saved: false })
+  const [open, setOpen] = useState<Record<string, boolean>>({ feat: true, camp: false, fav: false, saved: false })
   const fold = (k: string) => (v: boolean) => setOpen(o => ({ ...o, [k]: v }))
   const [filter, setFilter] = useState<Filter>("all")
   const [rows, setRows] = useState<PatioLobbyInfo[] | null>(null)
@@ -286,10 +289,12 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
   const known = new Set(rows?.map(r => r.id))
   const localOnly = local.filter((r): r is PatioRecord & { id: string } => !!r.id && !known.has(r.id) && (r.revision === 0 || !server))
   const others = (rows ?? []).filter(r => !r.isDefault)
-  const saved = sortRows(others.filter(r => (r.mine || (savedAll && (!!r.name || isAdmin))) && (filter === "all" || (filter === "saved" ? !!r.name : !r.name))), savedSort, live)
+  const saved = sortRows(others.filter(r => !isPlaygroundPatio(r.id) && (r.mine || (savedAll && (!!r.name || isAdmin))) && (filter === "all" || (filter === "saved" ? !!r.name : !r.name))), savedSort, live)
   const favorites = sortRows(others.filter(r => r.favorite || (favAll && r.favorites > 0)), favSort, live)
   const def = rows?.find(r => r.isDefault)
-  const featured = sortRows(server ? others.filter(r => r.featured) : guestFeatured.filter(r => !r.isDefault), featSort, live)
+  const shown = server ? others : guestFeatured.filter(r => !r.isDefault)
+  const featured = sortRows(shown.filter(r => r.featured && !isPlaygroundPatio(r.id)), featSort, live)
+  const campaign = sortRows(shown.filter(r => isPlaygroundPatio(r.id)), campSort, live)
   const act = async (id: string, fn: () => Promise<unknown>) => {
     setBusy(id)
     setError("")
@@ -363,6 +368,12 @@ export function PatioOpenPanel({ currentId, me, isAdmin, isAccount, onOpen, onNe
           </Row>
           {featured.map(r => lobbyRow(r, "feat"))}
         </ListBox>
+
+        {patioOnlineAvailable() && (
+          <ListBox title={tr("Campanha")} open={open.camp} onToggle={fold("camp")} emptyText={tr("Nenhuma fase da campanha ainda.")} sort={campSort} onSort={setCampSort} loading={server && rows === null}>
+            {campaign.map(r => lobbyRow(r, "camp"))}
+          </ListBox>
+        )}
 
         {server && (
           <ListBox

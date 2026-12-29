@@ -7,6 +7,7 @@ import { useEffect, useState } from "react"
 import { Plus } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { ElementParams, LayoutElement } from "@/lib/pigchicken/layout"
+import { isPlaygroundPatio } from "@/lib/campaign-playgrounds"
 import { lobbyFromUrl, localPatios } from "@/lib/pigchicken/patio-store"
 import { listFeaturedPatios, listPatioLobbies, patioErrorMessage, patioOnlineAvailable } from "@/lib/pigchicken/patio-online"
 import { checkPatioTarget, createPatioForPortal, DEFAULT_PATIO_TARGET, type PatioTargetStatus } from "@/lib/pigchicken/portal-links"
@@ -67,6 +68,8 @@ export function PortalTargetFields({ el, hasPartner, me, signedIn, onChange }: {
   const here = lobbyFromUrl() ?? DEFAULT_PATIO_TARGET
   const list = (options ?? []).filter(o => o.id !== here)
   if (target && !list.some(o => o.id === target)) { const name = el.params.portalTargetName ?? "Pátio escolhido"; list.unshift({ id: target, name, label: el.params.portalTargetName ?? tr("Pátio escolhido") }) }
+  // the campaign's phases in a group of their own, in the order of time (their titles start with the year)
+  const campaign = list.filter(o => isPlaygroundPatio(o.id)).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
   const choose = (id: string) => {
     onChange({ portalTarget: id, portalTargetName: list.find(o => o.id === id)?.name })
   }
@@ -99,7 +102,8 @@ export function PortalTargetFields({ el, hasPartner, me, signedIn, onChange }: {
           <span>{hasPartner ? tr("Pátio") : tr("Destino")}</span>
           <StepSelect aria-label={tr("Pátio de destino")} value={target} onChange={e => choose(e.target.value)} className={field} disabled={options === null}>
             <option value="" data-skip>{options === null ? tr("Carregando…") : tr("Escolha um Pátio")}</option>
-            {list.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            {list.filter(o => !isPlaygroundPatio(o.id)).map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+            {!!campaign.length && <optgroup label={tr("Campanha")}>{campaign.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</optgroup>}
           </StepSelect>
         </label>
         {status === "missing" && <p role="alert" className="text-[#ff8a7a]">{tr("Este pátio não existe mais. Escolha outro destino ou crie um Pátio novo.")}</p>}
