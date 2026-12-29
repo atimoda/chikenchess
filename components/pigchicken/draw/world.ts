@@ -27,6 +27,8 @@ import { drawForceField, fieldMiddle, fieldReach, glForceField } from "./force-f
 import { drawItem, type Ctx } from "./shared"
 import { drawFootball, footballInView, glFootball } from "./football"
 import { drawFretboards, fretboardsInView, glFretboards } from "./fretboard"
+import { drawLessons, glLessons, lessonsInView } from "./lessons"
+import { drawStickTaps } from "./stick-taps"
 import { glAlien, glFloor, glFlying, glPerson, glZombie } from "./gl/figures"
 import { glLayer, type DirectView, type GlLayer } from "./gl/layer"
 import { chestMarks, drawChest } from "./chests"
@@ -74,6 +76,7 @@ export function bindLabel(c: ChickenControls, devices: readonly InputDeviceId[] 
   return tok ? chickenBindName(tok, tok.startsWith("Pad:") ? padStyleAt(pad ? Number(pad.slice(3)) : undefined) : undefined) : ""
 }
 export const grabLabel = (c: ChickenControls, devices: readonly InputDeviceId[] | null) => bindLabel(c, devices, "grab")
+export const meleeLabel = (c: ChickenControls, devices: readonly InputDeviceId[] | null) => bindLabel(c, devices, "melee")
 // the keys shown left of each inventory group on the big bar: Próximo instrumento, Próxima arma, Próximo utilitário
 export const groupBindLabels = (c: ChickenControls, devices: readonly InputDeviceId[] | null) =>
   (["nextInstrument", "nextWeapon", "nextUtility"] as const).map(a => bindLabel(c, devices, a).toUpperCase() || null)
@@ -106,12 +109,16 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
   const necks = fretboardsInView(view, layer?.at.z ?? ctx.getTransform().a)
   if (layer) {
     if (necks.length) glFretboards(layer.open(), necks, camX, layer.at)
+    // (and the Jogos musicais)
+    const lessons = lessonsInView(view, layer.at.z)
+    if (lessons.length) glLessons(layer.open(), lessons, camX, layer.at)
     if (fx.stains.length || fx.pieces.length || fx.bodies.length) glFloor(layer.open(), fx, camX, layer.at, visible, foeVisible)
     // (with nothing lying about to go over it, it waits: each batch laid on the canvas costs)
     const near = (o: { x: number; y: number }) => visible(o.x, o.y + 80, 320, 640)
     if (combat.headgear.pieces.length || combat.racks.some(r => near({ x: r.x, y: r.y ?? floorY })) || combat.chests.some(near) || combat.seats.some(near) || combat.pickups.some(near) || combat.thrown.some(near)) layer.paint()
   } else {
     drawFretboards(ctx, necks, camX)
+    drawLessons(ctx, lessonsInView(view, ctx.getTransform().a), camX)
     drawStains(ctx, fx, camX, visible)
     drawPieces(ctx, fx, camX, visible)
     drawRemains(ctx, fx, camX, visible, foeVisible)
@@ -275,6 +282,8 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     ctx.globalAlpha = Math.min(1, tx.life * 2); ctx.fillStyle = "#000"; ctx.fillText(tx.text, X(tx.x) + 1, tx.y + 1); ctx.fillStyle = tx.color; ctx.fillText(tx.text, X(tx.x), tx.y)
   })
   ctx.globalAlpha = 1
+  drawStickTaps(ctx, layer, combat.stickTaps, camX, view)
+  if (combat.stickTaps.length) layer?.paint()
   drawSkyFlash(ctx, combat, camX, view)
   // the tips of destroyed dummies, above everything
   combat.targets.forEach(g => { if (g.dummy && (g.dummy.tipT > 0 || visible(g.x, g.y, 400, g.h + 300))) drawDummyTip(ctx, g, X(g.x), t) })

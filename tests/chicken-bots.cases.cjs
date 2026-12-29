@@ -483,3 +483,12 @@ test("a challenger's invitation: every way through its talk ends in a match, a g
   assert.deepEqual(talk(N.npcKeyChallenge(), ['Bora'], false), [['ask', 'nokey'], 'chess'])
   assert.deepEqual(talk(N.npcKeyChallenge(), ['Agora não'], false), [['ask', 'nokey', 'bye'], 'end'])
 })
+
+test('an NPC line that gives an item: kept only when the item exists, and skipped by who already has it', () => {
+  const N = loadTs('lib/pigchicken/npc.ts')
+  const n = N.normalizeNpc({ lines: [{ id: 'a', text: 'Oi' }, { id: 'b', text: 'Tome', give: 'sticks' }, { id: 'c', text: 'Vai', give: 'nope' }] })
+  assert.equal(n.lines[1].give, 'sticks'); assert.equal(n.lines[2].give, undefined)
+  assert.equal(N.npcTalkSaid(n, 'b', () => false), 'b')
+  assert.equal(N.npcTalkSaid(n, 'b', i => i === 'sticks'), 'c')
+  assert.equal(N.npcTalkSaid({ ...n, lines: n.lines.slice(0, 2) }, 'b', () => true), null)
+})

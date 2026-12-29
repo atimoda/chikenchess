@@ -4,6 +4,7 @@ import type { ItemId } from './items'
 import { CAGE_ART, cageItemArt } from './cage-art'
 import { MINE_BOMB_BOX, mineBombSvg } from './mine-bomb-art'
 import { pikBillSvg } from './piks-art'
+import { sticksSvg } from './sticks'
 import { goldEggSvg } from './egg-art'
 
 type Art = { svg: string; box: [number, number, number, number]; pic?: Pic }
@@ -190,6 +191,8 @@ const ART: Partial<Record<ItemId, Art>> = {
     <path d="M-9.5 0 C-9.5 -4.6 -4 -5 0 -3.4 C2.6 -2.4 5 -1.8 6.6 -1.6 L6.6 1.6 C5 1.8 2.6 2.4 0 3.4 C-4 5 -9.5 4.6 -9.5 0 Z" fill="#c8925a" stroke="#7a5230" stroke-width="0.8" stroke-linejoin="round"/>
     <path d="M-7 -2.2 C-5 -3.4 -2 -3 0.6 -2" fill="none" stroke="#e8bd88" stroke-width="0.9" stroke-linecap="round"/>`,
   },
+  // Baquetas: the pair, crossed (in her hands: lib/pigchicken/sticks.ts)
+  sticks: { box: [-12, -9, 76, 58], svg: sticksSvg(1) },
   // Passaguá: a hand-sized grip at (0,0), a light shaft and, stuck to its tip and going on the same way, the hoop
   // with its mesh (seen from the side of the net: the hoop is long along the shaft)
   passagua: {

@@ -5,7 +5,7 @@ import { CHANGELOG_ARCHIVE } from './changelog-archive'
 // Only the current release lives here: edit the top entry. Older ones are rotated into changelog-archive.ts by npm run version:set.
 const RECENT = [
   {
-    version: '2.42.1',
+    version: '2.43.0',
     date: '29/12/2026',
     title: 'A fábrica de mostarda de Düsseldorf ganha o desenho final',
     groups: [

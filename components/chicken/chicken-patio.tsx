@@ -113,6 +113,7 @@ import { resetChessTables } from "@/lib/pigchicken/chess-table-store"
 import { resetGoldBirds } from "@/lib/pigchicken/gold-bird-store"
 import { resetFootball } from "@/lib/pigchicken/football-store"
 import { resetFretboards } from "@/lib/pigchicken/fretboard-store"
+import { resetLessons } from "@/lib/pigchicken/lesson-store"
 import { resetTractors } from "@/lib/pigchicken/tractor-store"
 import { resetPlayground } from "@/lib/pigchicken/playground-store"
 import { resetSoulMatch, setMatchBirthTeam, soulMatchStore } from "@/lib/pigchicken/soul-match-store"
@@ -1042,7 +1043,7 @@ export function ChickenPatio() {
   useEffect(() => { resetMineActivators() }, [patioKey])
   // the Mesas de chickenchess: no queue nor match of the last Pátio stays
   useEffect(() => { resetChessTables() }, [patioKey])
-  useEffect(() => { resetGoldBirds(); resetTractors(); resetFootball(); resetFretboards(); resetPlayground() }, [patioKey])
+  useEffect(() => { resetGoldBirds(); resetTractors(); resetFootball(); resetFretboards(); resetLessons(); resetPlayground() }, [patioKey])
   // the Pátio's match: nothing of the last Pátio's stays; the team of the portal they were born at (teams by portal)
   const birthTeam = portalTeam(spawn) as ElementTeam
   useEffect(() => { resetSoulMatch(); setMatchBirthTeam(birthTeam) }, [patioKey, birthTeam])

@@ -12,6 +12,7 @@ import { cleanMarks, NO_WEAR, type GearMarks, type GearWear } from '../chicken/g
 import { gearArt } from './headgear'
 import type { Wound } from './hurt-spray'
 import { SCALE_BASE } from '../chicken/params'
+import { TAP_TIME } from './sticks'
 
 // pk: a Bicada let go (angle, pull, reach, its time); pp: its wind-up while Atirar is held (sent again every batch)
 // sw: a Golpe that starts (its pose and air: angle, arc, wing's reach, reach, time, 1 for the bare wing, direction,
@@ -36,11 +37,13 @@ export type NetAct =
   // gear-wear.ts). When one was knocked off: which (o), from where (x, y), its size and the side it faced (z, f)
   | { k: 'hh'; s: number; d: number; h: GearMarks; g: GearMarks; o?: string; x?: number; y?: number; z?: number; f?: number }
 
+  // tk: the Baquetas knocked together at (x, y), at her size (z); q: 1 when what is heard is a game's (a Jogo musical sends its own)
+  | { k: 'tk'; s: number; x: number; y: number; z: number; q?: number }
   // hu: something hurt her there: how much of her life it took (v), which way it went (d), z: 1 when it was the last of
   // it, m: more than usual came off her, her size (sc) and what it is: feathers of these colours (c), or blood
   | { k: 'hu'; s: number; x: number; y: number; v: number; d: number; sc: number; z?: number; m?: number; c?: string[] }
 
-export const ACT_KINDS = ['pk', 'pp', 'sw', 'vb', 'hp', 'hu', 'hh'] as const
+export const ACT_KINDS = ['pk', 'pp', 'sw', 'vb', 'hp', 'hu', 'hh', 'tk'] as const
 export const isActKind = (k: unknown) => (ACT_KINDS as readonly unknown[]).includes(k)
 // a drawn blow's move travels with at most this many points
 const PATH_MAX = 48
@@ -145,6 +148,7 @@ export function cleanAct(o: unknown, items: Record<string, unknown>): NetAct | n
     if (num(a.ih)) hp.ih = cap(Math.round(a.ih), 0, 14)
     return hp
   }
+  if (a.k === 'tk' && all('x', 'y', 'z')) return { k: 'tk', s, x: a.x as number, y: a.y as number, z: cap(a.z as number, 0.05, 10), ...(a.q ? { q: 1 } : {}) }
   if (a.k === 'hh') {
     const off = typeof a.o === 'string' && a.o.length < 60 && all('x', 'y') && gearArt(a.o) ? { o: a.o, x: a.x as number, y: a.y as number, z: num(a.z) ? cap(a.z, 0.05, 80) : 0.5, f: num(a.f) && a.f < 0 ? -1 : 1 } : {}
     return { k: 'hh', s, d: num(a.d) ? Math.sign(a.d) : 0, h: cleanMarks(a.h), g: cleanMarks(a.g), ...off }
@@ -170,6 +174,7 @@ type Live = {
   prep?: { a: number; p: number; r: number; until: number }
   swing?: { sw: Swing; at: number; prevAt?: number }
   bowUntil?: number
+  tapAt?: number // when she last knocked the Baquetas
   hold?: { hp: Extract<NetAct, { k: 'hp' }>; until: number }
   // her shoulder on the screen, as the online chickens last drew her (the air of her blows is drawn from it)
   origin?: { x: number; y: number }
@@ -200,14 +205,15 @@ export function createNetActStore() {
           l.swing = { sw, at: now, ...(keep ? { prevAt: old.at } : {}) }
           delete l.peck; delete l.prep
         }
+        else if (a.k === 'tk') l.tapAt = now
         else if (a.k === 'vb') l.bowUntil = now + ACT_HOLD_MS
         else if (a.k === 'hp') l.hold = { hp: a, until: now + ACT_HOLD_MS }
       }
     },
     /** her pose now: the beak, the blow (its t brought to now) and whether a bow plays her violin */
-    pose(pid: number, slot: number, now: number): { peck: PeckPose | null; swing: Swing | null; bowing: boolean; hold: Extract<NetAct, { k: 'hp' }> | null } {
+    pose(pid: number, slot: number, now: number): { peck: PeckPose | null; swing: Swing | null; bowing: boolean; hold: Extract<NetAct, { k: 'hp' }> | null; tap: number | null } {
       const key = `${pid}:${slot}`, l = live.get(key)
-      if (!l) return { peck: null, swing: null, bowing: false, hold: null }
+      if (!l) return { peck: null, swing: null, bowing: false, hold: null, tap: null }
       let peck: PeckPose | null = null
       if (l.peck) {
         const t = (now - l.peck.at) / 1000
@@ -232,8 +238,10 @@ export function createNetActStore() {
       const bowing = (l.bowUntil ?? 0) > now
       if (l.hold && l.hold.until < now) delete l.hold
       const hold = l.hold?.hp ?? null
-      if (!l.peck && !l.prep && !l.swing && !bowing && !l.origin && !hold) live.delete(key)
-      return { peck, swing, bowing, hold }
+      const tap = l.tapAt === undefined || now - l.tapAt > TAP_TIME * 1000 ? null : (now - l.tapAt) / 1000
+      if (tap === null) delete l.tapAt
+      if (!l.peck && !l.prep && !l.swing && !bowing && !l.origin && !hold && tap === null) live.delete(key)
+      return { peck, swing, bowing, hold, tap }
     },
     /** her hat and glasses now, and her last headshot (at: when it came) */
     head(pid: number, slot: number) { return heads.get(`${pid}:${slot}`) ?? { wear: NO_WEAR, snap: null } },

@@ -63,6 +63,7 @@ const HIDDEN: Partial<Record<ItemId, string[]>> = {
   bat: ["Disparo", "Projétil", "Espalhamento", "Explosão", "Efeito"],
   lightstaff: ["Disparo", "Projétil", "Espalhamento", "Explosão", "Efeito"],
   baton: ["Disparo", "Munição", "Projétil", "Espalhamento", "Explosão", "Efeito", "Música", "Choque", "Especial"],
+  sticks: ["Golpe forte", "Disparo", "Munição", "Projétil", "Espalhamento", "Explosão", "Efeito", "Música", "Choque", "Especial"],
   epee: ["Disparo", "Munição", "Projétil", "Espalhamento", "Explosão", "Efeito", "Música", "Choque", "Especial"],
   passagua: ["Disparo", "Munição", "Projétil", "Espalhamento", "Manuseio", "Arremesso", "Desenho", "Explosão", "Efeito", "Música", "Rebate"],
   mjolnir: ["Disparo", "Munição", "Projétil", "Espalhamento", "Explosão", "Efeito", "Música"],
@@ -146,7 +147,7 @@ export function ItemsPanel({ onClose, onEquip }: { onClose: () => void; onEquip?
   useTuningVersion()
   const it = items[sel], base = DEFAULT_ITEMS[sel]
   const bassNeck = it.scales.every(s => BASS_SCALES.includes(s) || !NECK_SCALES.includes(s)) && it.scales.some(s => BASS_SCALES.includes(s))
-  const hasStrong = (isStaff(it) || BARE_BLOWS.includes(sel)) && !it.returnThrow && !it.grapple && !it.deck
+  const hasStrong = (isStaff(it) || BARE_BLOWS.includes(sel)) && !it.returnThrow && !it.grapple && !it.deck && !it.taps
   const pit = classItem(it, pcls), pbase = classItem(base, pcls)
   // the Gaiolas are one entry of the dropdown: the six models at once (sel is then any of them)
   const cages = CAGE_IDS.includes(sel)

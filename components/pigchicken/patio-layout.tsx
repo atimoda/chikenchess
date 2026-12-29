@@ -33,6 +33,7 @@ import { IslandStyles, SurfaceArt } from "./surface-art"
 import { OperaArt } from "./opera-art"
 import { FactoryArt, FactoryGlow } from "./factory-art"
 import { FretboardArt } from "./fretboard-art"
+import { LessonArt } from "./lesson-art"
 import { NECK, fretLines } from "@/lib/pigchicken/fretboard"
 import { FACTORY_LIFT, FACTORY_WALKWAY, factoryLines } from "@/lib/pigchicken/factory"
 import { FACTORY_ROOF } from "@/lib/pigchicken/factory-building"
@@ -73,6 +74,7 @@ export const ElementArt = memo(function ElementArt({ el, worldX, worldY, editing
   if (el.kind === "opera") return <OperaArt />
   if (el.kind === "factory") return <FactoryArt />
   if (el.kind === "fretboard") return <FretboardArt />
+  if (el.kind === "lesson") return <LessonArt game={el.params.lesson?.game ?? "clave"} />
   if (el.kind === "windmill") return <WindmillArt windmill={el.params.windmill ?? defaultWindmill()} />
   if (el.kind === "windvane") return <WindVaneArt vane={el.params.windvane ?? defaultWindVane()} w={el.w} h={el.h} x={worldX} y={worldY} />
   if (el.kind === "lighthouse") return <LighthouseArt lighthouse={el.params.lighthouse ?? defaultLighthouse()} showBeam={withBeam} />

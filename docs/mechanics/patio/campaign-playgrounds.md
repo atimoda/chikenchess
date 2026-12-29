@@ -2,11 +2,11 @@
 
 Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../../GAME_MECHANICS.md). Os Pátios de exemplo ficam em [lobbies.md](lobbies.md), a mesa em [chess-table.md](chess-table.md) e a Espada de esgrima em [fencing.md](fencing.md).
 
-Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isCampaignTable`), um layout por fase em `lib/pigchicken/playground-<cidade>.ts`. Teste: `tests/campaign-playgrounds.cases.cjs`.
+Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isCampaignTable`), um layout por fase em `lib/pigchicken/playground-<cidade>.ts`, e as dos Jogos musicais juntas em `lib/pigchicken/playground-lessons.ts`. Teste: `tests/campaign-playgrounds.cases.cjs`.
 
 ## O que é (25/12, v2.40.0)
 
-- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de xadrez com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966, Düsseldorf 1970 (em construção), Paris 1913 e Rio de Janeiro 1960.
+- Cada fase da campanha pode ter o seu playground: um Pátio de exemplo com visual próprio, às vezes uma mecânica própria, e sempre uma Mesa de xadrez com a cidade da fase escolhida. As fases ganham o seu uma a uma; por enquanto Dortmund 1966, Düsseldorf 1970 (em construção), Paris 1913, Rio de Janeiro 1960 e as treze dos [Jogos musicais](#as-fases-dos-jogos-musicais-2912-v2430).
 - **Botão Playground**: no popup da cidade, embaixo de Campaign e Lobby, em largura total. Só aparece na cidade/ano que tem playground (trocar de ano no popup troca junto) e abre `/patio?lobby=<id>`.
 - **Cutscene antes da fase**: toda vez que a fase abre, a cutscene dela passa antes, quando existe uma (`lib/cutscene/phases.ts`; hoje só Dortmund). Vale pelo botão Playground, por link, ao recarregar a página, pelo painel Playgrounds e por portal. Dá para pular com um clique ([cutscenes.md](../cutscenes.md)).
 - **Só a cidade na tela**: num playground de campanha não aparece o letreiro com o nome da zona musical ao entrar nela.
@@ -45,3 +45,25 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 - **Chave:** vencer o jogo solta fogos e uma Chave comum ([chests.md](chests.md)), que pula da boca do violão para o lado ([win-event.md](win-event.md)). A fase não tem Baú.
 - O Brilho dos itens está ligado, de 33% a 100%.
 - Sem cutscene nem prêmios próprios ainda. Migração `202612280001_example_patios.sql`.
+
+## As fases dos Jogos musicais (29/12, v2.43.0)
+
+- Treze fases de 1 cena, todas com o mesmo caminho, da esquerda para a direita: portal de volta, entrada, um NPC com três falas que dizem o que escutar (em Havana, uma quarta entrega as [Baquetas](sticks.md)), o jogo ([lessons.md](lessons.md)), a mesa da fase e outro portal de volta. A Chave que o jogo solta abre o ChickenChess da mesa.
+- Tudo o que muda de uma para outra é uma entrada de `LESSON_PHASES_LIST` em `lib/pigchicken/playground-lessons.ts`: céu, chão, casas, árvores, falas e os valores do jogo. A zona da fase só dá o tom, sem bateria nem baixo: o que se ouve é o jogo.
+- Brilho dos itens ligado, de 33% a 100%. Sem cutscene nem prêmios próprios ainda. Migração `202612290001_example_patios.sql`.
+
+| Título | Jogo | Cenário |
+| --- | --- | --- |
+| 1950 Havana - Roda da clave | `clave` | Rua de sobrados coloridos e palmeiras. |
+| 1961 Nova York - Quatro vozes na esquina | `chords` | Rua de tijolo à noite, prédios acesos ao longe. |
+| 1723 Leipzig - Ovelhas na pauta | `staff` | Campo de manhã, com casas e carvalhos. Um suporte com a flauta, que também responde. |
+| 1958 Chicago - Doze compassos nos trilhos | `blues` | Rua de tijolo com trilhos no fim da tarde. |
+| 1991 Tóquio - Sons nos vidros | `timbre` | Rua à noite, com letreiros. |
+| 1960 Santiago del Estero - Carreta de duas rodas | `poly` | Estrada de terra, cerca e casas baixas. |
+| 1982 Lagos - Tambor que fala | `contour` | Terra vermelha, casas de zinco e baobás. |
+| 1953 Nova Orleans - Rio que treme | `tuning` | Cais no fim da tarde, salgueiros e vaga-lumes. |
+| 1725 Veneza - Pontes que cantam | `interval` | Calçada entre palácios. Um suporte com o violino, que também responde. |
+| 1869 Copenhague - Neve que escuta | `dynamics` | Casas de madeira e pinheiros na neve. |
+| 1930 Kalamata - Roda que manca | `meter` | Aldeia branca, ciprestes e gaivotas. |
+| 1960 Cairo - Escada que falta degrau | `scale` | Casas de barro e palmeiras. |
+| 1935 Ubud - Metade para cada um | `hocket` | Jardim com palmeiras e morros verdes. |
