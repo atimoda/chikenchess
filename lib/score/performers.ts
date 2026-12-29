@@ -19,6 +19,6 @@ export type Stage = { score: ScoreId; volume: number; rest: number; performers: 
 export const STAGES: Record<Performer['stage'], Stage> = {
   globe: {
     score: 'bach-bwv853', volume: 1.6, rest: 12,
-    performers: [{ id: 'globe-organist', stage: 'globe', breed: 'polonesa', fixture: 'organ', part: 'organ' }],
+    performers: [{ id: 'globe-organist', stage: 'globe', breed: 'angola', fixture: 'organ', part: 'organ' }],
   },
 }

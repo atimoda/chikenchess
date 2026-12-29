@@ -5,15 +5,26 @@ export type Fixture = {
   w: number; h: number
   // where the player's feet are, along it
   seat: number
-  // the instrument alone (what is clicked, and a platform to stand on): its left end, its width and the height of the part to stand on
+  // the instrument alone (what is clicked): its left end, its width and the height of its highest part
   from: number; body: number; deck: number
+  // its outline, clockwise, as drawn (from the set's top left corner): what the chickens stand on and climb
+  outline: [number, number][]
   // each wing over the keys, from the shoulder; how far it goes down on a key and along the keyboard
   hands: { front: { x: number; y: number }; back: { x: number; y: number }; dip: number; sway: number }
 }
 export type FixtureId = 'organ'
 export const FIXTURES: Record<FixtureId, Fixture> = {
-  organ: { w: 206, h: 196, seat: 32, from: 92, body: 114, deck: 184, hands: { front: { x: 58, y: 42 }, back: { x: 66, y: 36 }, dip: 5, sway: 5 } },
+  organ: {
+    w: 206, h: 196, seat: 32, from: 92, body: 114, deck: 184,
+    // the crown goes down from the longest pipe to the shortest
+    outline: [[96, 17], [105, 12], [110, 13], [198, 58], [205, 65], [206, 196], [96, 196]],
+    hands: { front: { x: 58, y: 42 }, back: { x: 66, y: 36 }, dip: 5, sway: 5 },
+  },
 }
+
+/** The outline in the pixels of the instrument's own box (from `from`, `deck` high) at a size: `data-chicken-shape`. */
+export const outlineShape = ({ h, from, deck, outline }: Fixture, size: number) =>
+  outline.map(([x, y]) => `${((x - from) * size).toFixed(2)},${((y - (h - deck)) * size).toFixed(2)}`).join(' ')
 
 /** The pipe that sounds for a note, among `count` from the lowest to the highest of the part. */
 export const pipeOf = (midi: number, low: number, high: number, count: number) => Math.max(0, Math.min(count - 1, Math.round((midi - low) / Math.max(1, high - low) * (count - 1))))

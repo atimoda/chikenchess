@@ -4,11 +4,11 @@ Uma partitura é uma peça escrita, dividida em partes, uma por instrumento. Um 
 
 ## O organista do globo
 
-- À direita do Cofre, uma Chic Polonesa sentada num banco toca um órgão de tubos pequeno: o **Prelúdio em mi bemol menor, BWV 853**, de Bach, com as notas originais, em pouco mais de três minutos. Depois de 12 s de silêncio, a peça recomeça.
+- À direita do Cofre, uma Chi D'Angola sentada num banco toca um órgão de tubos pequeno: o **Prelúdio em mi bemol menor, BWV 853**, de Bach, com as notas originais, em pouco mais de três minutos. Depois de 12 s de silêncio, a peça recomeça.
 - É só música de fundo: quem joga ouve. O NPC não conversa, não anda e não leva golpes.
 - As asas descem nas teclas (a da frente toca as notas agudas; a de trás, as graves) e os tubos acendem com as notas que estão soando.
 - Clicar ou tocar no órgão para a música: os tubos apagam e as asas descansam. Outro clique continua de onde parou. A escolha fica guardada no navegador.
-- O órgão é uma plataforma: dá para subir nele. A entrada da galinha evita cair em cima do conjunto.
+- O órgão é uma plataforma com o contorno do desenho (`outline` em `lib/score/fixtures.ts`): dá para subir nele e andar pela madeira de cima, que desce na diagonal. A entrada da galinha evita cair em cima do conjunto.
 - O navegador só permite som depois do primeiro clique, toque ou tecla. A música começa aí.
 - Com a página escondida (outra aba), a música para e continua de onde estava na volta. Ao sair do globo, ela para.
 - Dentro de uma sala do lobby, onde se ouvem as notas dos kits, a música fica muda e volta ao fechar.

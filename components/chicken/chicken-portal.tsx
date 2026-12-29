@@ -578,7 +578,7 @@ export function ChickenPortal({ engine, href = "/patio", visible = true, world, 
         <div
           data-chicken-ignore
           ref={el => { buttonRef.current = el; if (el && Math.abs(el.offsetWidth - buttonW) > 1) setButtonW(el.offsetWidth) }}
-          className="pointer-events-auto fixed z-[195] flex flex-col items-center gap-1.5 animate-in fade-in zoom-in-95 duration-200"
+          className="pointer-events-auto fixed z-[195] flex select-none flex-col items-center gap-1.5 animate-in fade-in zoom-in-95 duration-200"
           style={{ ...btnStyle, touchAction: "manipulation" }}
         >
           <button
