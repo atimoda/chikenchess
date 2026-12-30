@@ -10,8 +10,8 @@ const RECENT = [
     title: 'Prelúdios no globo e partitura em movimento',
     groups: [
       { title: 'Globo · Música', items: [
-        'A Chi D’Angola agora alterna entre o órgão de Bach e o piano de Scriabin. Toque nela para escolher um prelúdio ou deixar no aleatório.',
-        'Ative Mostrar partitura para acompanhar as duas pautas acima dela. As notas acendem enquanto soam. Tocar no instrumento pausa ou continua a música.',
+        'A Chi D’Angola agora alterna entre o órgão de Bach e o piano de Scriabin. Toque nela para escolher um prelúdio ou deixar no aleatório. A bolinha verde marca a opção escolhida.',
+        'Ative Mostrar partitura para acompanhar as duas pautas em bege claro, sem fundo. A partitura continua visível ao abrir as opções. As notas acendem enquanto soam. Tocar no instrumento pausa ou continua a música.',
       ] },
     ],
   },

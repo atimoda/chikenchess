@@ -53,10 +53,11 @@ export function ScrollingScore({ music, part, height }: { music: StageMusic; par
 
   if (!sheet || !score) return null
   return (
-    <div role="img" aria-label={score.title} className="relative overflow-hidden rounded-lg bg-[#fff9e9] shadow-lg" style={{ height }}>
-      <div className="absolute inset-y-0 left-[39%] w-px bg-amber-600/55" />
-      <div ref={strip} className="absolute left-[39%] h-full" style={{ width: height * sheet.width / sheet.height, background: `url(${path}.svg) 0 0 / 100% 100% no-repeat` }}>
-        <svg ref={lights} className="absolute inset-0 h-full w-full" viewBox={`0 0 ${sheet.width} ${sheet.height}`} fill="#ef7100" fillOpacity={0.78} />
+    <div role="img" aria-label={score.title} className="relative overflow-hidden drop-shadow-[0_1px_2px_#000]" style={{ height }}>
+      <div className="absolute inset-y-0 left-[39%] w-px bg-amber-300/70" />
+      <div ref={strip} className="absolute left-[39%] h-full" style={{ width: height * sheet.width / sheet.height }}>
+        <div className="absolute inset-0 bg-[#fff7e5]" style={{ mask: `url(${path}.svg) 0 0 / 100% 100% no-repeat` }} />
+        <svg ref={lights} className="absolute inset-0 h-full w-full" viewBox={`0 0 ${sheet.width} ${sheet.height}`} fill="#ffad33" fillOpacity={0.9} />
       </div>
     </div>
   )

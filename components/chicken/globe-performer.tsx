@@ -42,7 +42,7 @@ export function GlobePerformer() {
   const music = useStageMusic(STAGE, MUSIC_KEY)
   const { on, id, player: playerRef, score, choice, sheet } = music
   const { fixture, part } = WHO.parts[id]!
-  const instrument = FIXTURES[fixture], work = workOf(id)
+  const instrument = FIXTURES[fixture]
   const [open, setOpen] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -55,6 +55,7 @@ export function GlobePerformer() {
   }, [score, part])
   useEffect(() => {
     if (!open) return
+    menu.current?.querySelector("input:checked")?.scrollIntoView({ block: "nearest" })
     const dismiss = (e: PointerEvent) => {
       if (!menu.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -114,13 +115,21 @@ export function GlobePerformer() {
   const { scale = 1, left = 0, k = 1, width = 0, height = 0 } = spot ?? {}
   const unit = scale * k
   const center = left + KEYBOARD.seat * unit
-  const bottom = CHICKEN_GROUND_H + 190 * unit + 32
-  const panelWidth = Math.min(open ? 294 : 420, width - 20)
-  const panelLeft = Math.max(10, Math.min(width - panelWidth - 10, center - panelWidth * 0.4))
-  const label = (value: typeof id) => {
-    const w = workOf(value)
-    return `${w.composer.split(" ").pop()} · ${w.catalogue}`
-  }
+  const sheetHeight = Math.min(150, Math.max(90, height * 0.24))
+  const bottom = Math.min(CHICKEN_GROUND_H + 190 * unit + 32, height - sheetHeight - 120)
+  const menuWidth = Math.min(320, width - 20)
+  // In short landscape windows reserve a column beside the music, keeping the staff still when toggling.
+  const beside = width >= 560 && height - bottom < sheetHeight + 210
+  const menuOnLeft = center > width / 2
+  const sheetWidth = Math.min(420, width - 20 - (beside ? menuWidth + 8 : 0))
+  const sheetStart = beside && menuOnLeft ? menuWidth + 18 : 10
+  const sheetEnd = width - sheetWidth - (beside && !menuOnLeft ? menuWidth + 18 : 10)
+  const sheetLeft = Math.max(sheetStart, Math.min(sheetEnd, center - sheetWidth * 0.39))
+  const menuLeft = beside && sheet
+    ? (menuOnLeft ? sheetLeft - menuWidth - 8 : sheetLeft + sheetWidth + 8)
+    : Math.max(10, Math.min(width - menuWidth - 10, center - menuWidth * 0.39))
+  const menuBottom = sheet && !beside ? bottom + sheetHeight + 6 : bottom
+  const choices: Choice[] = ["random", ...music.ids]
   return (
     <>
       <div className="pointer-events-none fixed inset-0 z-[66]" style={{ visibility: spot ? undefined : "hidden" }}>
@@ -146,27 +155,34 @@ export function GlobePerformer() {
           <span className="rounded-full bg-black/75 px-2 pb-1 text-sm leading-4 tracking-widest group-hover:bg-black group-focus-visible:outline group-focus-visible:outline-amber-300" aria-hidden="true">•••</span>
         </button>
       </div>
-      {spot && (open || sheet) && (
-        <div className="pointer-events-none fixed z-[201]" style={{ bottom: Math.min(bottom, height - 165), width: panelWidth, left: panelLeft }}>
-          {open ? (
-            <div ref={menu} className="pointer-events-auto flex flex-col gap-2 rounded-xl border border-white/20 bg-zinc-950/95 p-3 text-sm text-white shadow-xl">
-              <select aria-label={t("Música")} value={choice} onChange={e => music.select(e.target.value as Choice)}
-                className="w-full cursor-pointer rounded-md border border-white/25 bg-zinc-900 px-2 py-1.5">
-                <option value="random">{t("Aleatório")}</option>
-                {music.ids.map(value => <option key={value} value={value}>{label(value)}</option>)}
-              </select>
-              <div className="leading-snug">
-                {work.title}
-                <div className="text-xs text-white/70">{work.composer} · {work.year} · {fixture === "piano" ? t("Piano de cauda") : t("Órgão")}</div>
-              </div>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" checked={sheet} onChange={() => { music.toggleSheet(); setOpen(false) }} className="size-4 accent-amber-400" />
-                {t("Mostrar partitura")}
-              </label>
-            </div>
-          ) : (
-            <ScrollingScore key={id} music={music} part={part} height={Math.min(150, Math.max(105, height * 0.24))} />
-          )}
+      {spot && sheet && (
+        <div className="pointer-events-none fixed z-[201]" style={{ bottom, width: sheetWidth, left: sheetLeft }}>
+          <ScrollingScore key={id} music={music} part={part} height={sheetHeight} />
+        </div>
+      )}
+      {spot && open && (
+        <div ref={menu} className="fixed z-[202] flex flex-col rounded-xl border border-white/20 bg-zinc-950/95 p-2 text-sm text-white shadow-xl"
+          style={{ bottom: menuBottom, width: menuWidth, left: menuLeft, maxHeight: height - menuBottom - 8 }}>
+          <div role="radiogroup" aria-label={t("Música")} className="max-h-36 min-h-0 snap-y snap-mandatory overflow-y-auto overscroll-contain">
+            {choices.map(value => {
+              const work = value === "random" ? null : workOf(value)
+              const piano = value !== "random" && WHO.parts[value]?.fixture === "piano"
+              return (
+                <label key={value} className="flex h-12 cursor-pointer snap-start items-center gap-2 rounded-md px-2 hover:bg-white/5 has-focus-visible:ring-1 has-focus-visible:ring-inset has-focus-visible:ring-white">
+                  <input type="radio" name={MUSIC_KEY} value={value} checked={choice === value} onChange={() => music.select(value)}
+                    className={`size-1.5 shrink-0 cursor-pointer appearance-none rounded-full checked:bg-green-400 ${work ? "mb-4" : ""}`} />
+                  <span className="min-w-0 leading-snug">
+                    <span className="block truncate">{work?.title ?? t("Aleatório")}</span>
+                    {work && <span className="block truncate text-xs text-white/70">{work.composer} · {work.year} · {piano ? t("Piano de cauda") : t("Órgão")}</span>}
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+          <label className="flex h-9 shrink-0 cursor-pointer items-center gap-2 px-2">
+            <input type="checkbox" checked={sheet} onChange={() => { music.toggleSheet(); setOpen(false) }} className="size-4 accent-amber-400" />
+            {t("Mostrar partitura")}
+          </label>
         </div>
       )}
     </>
