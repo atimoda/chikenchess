@@ -19,7 +19,7 @@ import { emitFireworkEvent, queueFireworkBurst } from "@/lib/pigchicken/firework
 // the tables a player of this screen is at now (the ones with fixed options show them: draw/chess-table.ts)
 export const chessNear = new Set<string>()
 // what Usar would do on each stool a player of this screen stands on now (on the table: at its nearer stool), with that player's key (`${table}:${side}`)
-export const chessHints = new Map<string, { prompt: ChessPrompt; key: string }>()
+export const chessHints = new Map<string, { prompt: ChessPrompt; key: string; by: string }>()
 
 const bodyOf = (e: ChickenEngine) => {
   const st = e.getMotionState()
@@ -134,7 +134,7 @@ export function bindChessTablePlay(combat: Combat, o: { engines: () => [string, 
         : on.stool ? here && { side: on.side, prompt: here } : chessTopPrompt(st, on.side, me)
       if (!does) return
       const { side, prompt } = does, at = `${on.box.id}:${side}`
-      if (!chessHints.has(at)) chessHints.set(at, { prompt, key })
+      if (!chessHints.has(at)) chessHints.set(at, { prompt, key, by: who })
       if (input.grab && prompt === "unlock") unlock(on.box)
       else if (input.grab) chessTableUse(on.box.id, side, who, performance.now())
       input.grab = false; input.grabReleased = false

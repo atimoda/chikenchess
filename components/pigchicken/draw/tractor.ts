@@ -3,6 +3,7 @@
 // stand in front of them). In front of the characters: the trailer's near wall (its slats let the riders show through),
 // the wheels, the cab's frame and glass, the hood, the exhaust and its smoke, and what Usar does there.
 // Drawn in the element's own box facing right; `flip` mirrors it. Running, the body shakes a little over its wheels.
+import { addTextTag } from "@/lib/pigchicken/use-tags"
 import { CAB, EXHAUST, HOOD, TRACTOR_BOX, TRAILER, WHEELS, smokeRate, tractorShake, tractorX } from "@/lib/pigchicken/tractor"
 import { tractorsSeen, type TractorSeen } from "@/lib/pigchicken/tractor-store"
 import { t as tr } from "@/lib/i18n"
@@ -207,6 +208,7 @@ export function drawTractorsFront(ctx: Ctx, camX: number, view: ViewRect, time =
     ctx.font = "bold 12px ui-monospace, monospace"
     ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.strokeText(text, x, y)
     ctx.fillStyle = GOLD; ctx.fillText(text, x, y)
+    addTextTag(ctx, hint.by, text, x + camX, y)
   }
 }
 

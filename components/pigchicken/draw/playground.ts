@@ -2,6 +2,7 @@
 // Balanço (swing), Gangorra (seesaw), Escorregador (slide) and Trepa-trepa (monkeybars).
 // Back pass draws frames/decks/chute beds behind characters; front pass draws near A-frame legs,
 // near slide railings/trough wall, seesaw front pivot cap and minimalist Usar hints on active swings.
+import { addUseTag } from "@/lib/pigchicken/use-tags"
 import {
   PLAYGROUND_PALETTES, monkeyBarsGeometry, seesawGeometry, seesawPlank, slideGeometry,
   swingGeometry, swingSeatPose, type Box, type PlaygroundPalette,
@@ -361,6 +362,7 @@ export function drawPlaygroundFront(ctx: Ctx, camX: number, view: ViewRect) {
       roundRect(ctx, x - tw / 2, y - 11, tw, 22, 6); ctx.stroke()
       ctx.fillStyle = "#ffd34a"
       ctx.fillText(h.key, x, y + 0.5)
+      addUseTag(h.by, h.x, y, tw, 22)
     }
     ctx.restore()
   }

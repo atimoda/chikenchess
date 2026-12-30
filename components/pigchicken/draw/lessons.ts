@@ -1,6 +1,7 @@
 // The Jogos musicais in the Pátio's frame: each one's drawing (components/pigchicken/lessons/*-draw.ts) and what they all
 // have: the lamps of the rounds, the button, and what Usar would press. What stands still in each one is
 // components/pigchicken/lesson-art.tsx.
+import { addUseTag, type UseTagAction } from "@/lib/pigchicken/use-tags"
 import { t } from "@/lib/i18n"
 import { lessonsEdited, lessonsSeen, type LessonSeen } from "@/lib/pigchicken/lesson-store"
 import { BUTTON, buttonShown, roundsOf } from "@/lib/pigchicken/lessons/core"
@@ -17,7 +18,7 @@ const DRAWS: Record<LessonId, LessonDraw> = {
   tuning: drawTuning, interval: drawInterval, dynamics: drawDynamics, meter: drawMeter, scale: drawScale, hocket: drawHocket,
 }
 /** What Usar would press for each player near (lesson-play.ts); spot -1: the button. */
-export type LessonMark = { spot: number; key: string; key2?: string }
+export type LessonMark = { spot: number; key: string; key2?: string; by: string }
 export const lessonMarks = new Map<string, LessonMark[]>()
 /** The target or the button under the mouse. */
 export const lessonHover: { id: string; spot: number } = { id: "", spot: -1 }
@@ -39,17 +40,20 @@ function shapes(b: LessonSeen): Shape[] {
   }
   const spots = b.game.spots(o.c)
   for (const m of lessonMarks.get(b.id) ?? []) {
-    if (m.spot < 0) { if (m.key) keyOf(p, m.key, hub.x, hub.y - BUTTON.h / 2 - 14); continue }
+    if (m.spot < 0) { if (m.key) keyOf(p, m.key, hub.x, hub.y - BUTTON.h / 2 - 14, m.by); continue }
     const at = spots.find(q => q.i === m.spot)
     if (!at) continue
     p.put("lesson-here", 34, 22, g => { g.beginPath(); g.moveTo(-12, 7); g.lineTo(12, 7); g.lineTo(0, -8); g.closePath(); g.fillStyle = "#7bdff2"; g.fill(); g.strokeStyle = "#123"; g.lineWidth = 3; g.stroke() }, at.x, Math.min(size.h - 6, at.y + at.h / 2 + 8))
-    if (m.key) keyOf(p, m.key, at.x, at.y - at.h / 2 - 10)
+    if (m.key) keyOf(p, m.key, at.x, at.y - at.h / 2 - 10, m.by)
     const other = m.key2 ? spots.find(q => q.i !== m.spot) : undefined
-    if (other && m.key2) keyOf(p, m.key2, other.x, other.y - other.h / 2 - 10)
+    if (other && m.key2) keyOf(p, m.key2, other.x, other.y - other.h / 2 - 10, m.by, "melee")
   }
   return p.out
 }
-const keyOf = (p: Pen, key: string, x: number, y: number) => p.put(`lesson-key:${key}`, 90, 26, g => { g.font = "700 15px ui-monospace, Menlo, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 4; g.strokeStyle = "rgba(20,12,8,.85)"; g.strokeText(key, 0, 0); g.fillStyle = "#ffffff"; g.fillText(key, 0, 0) }, x, y)
+const keyOf = (p: Pen, key: string, x: number, y: number, by: string, action: UseTagAction = "grab") => {
+  addUseTag(by, p.ox + x, p.oy + y, Math.max(20, key.length * 9), 20, action)
+  p.put(`lesson-key:${key}`, 90, 26, g => { g.font = "700 15px ui-monospace, Menlo, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 4; g.strokeStyle = "rgba(20,12,8,.85)"; g.strokeText(key, 0, 0); g.fillStyle = "#ffffff"; g.fillText(key, 0, 0) }, x, y)
+}
 
 const SPREAD = 160
 /** The games in view (z: px of the screen per world px). */

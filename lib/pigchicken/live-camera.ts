@@ -244,6 +244,17 @@ export const screenToWorld = (sx: number, clientY: number) => {
   return { x: x + liveCamera.x, y: y - liveCamera.y }
 }
 
+/** A point on the window in world units, by the camera of the split screen's pane it is in (zoom: that camera's). */
+export function paneToWorld(sx: number, clientY: number) {
+  const sy = stageY(clientY)
+  for (const [camera, p] of secondaryPanes) {
+    if (sx < p.x || sx >= p.x + p.w || sy < p.y || sy >= p.y + p.h) continue
+    const v = cameraView(camera)
+    return { x: v.x + (sx - p.x) / camera.zoom, y: v.y + (sy - p.y) / camera.zoom, zoom: camera.zoom }
+  }
+  return { ...screenToWorld(sx, clientY), zoom: liveCamera.zoom }
+}
+
 // a world point on the stage (not the window: the stage starts stageTop() below it)
 export const worldToScreen = (wx: number, wy: number) => {
   const cx = stageWidth() / 2, cy = stageHeight() / 2, z = liveCamera.zoom

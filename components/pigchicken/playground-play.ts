@@ -31,7 +31,7 @@ import {
 } from "@/lib/pigchicken/playground-store"
 
 // Minimalist Usar hint shown above an interactive swing or Star Flyer seat (`key` = bound Use key, `leave` = seated)
-export const swingHints = new Map<string, { x: number; y: number; key: string; leave: boolean }>()
+export const swingHints = new Map<string, { x: number; y: number; key: string; leave: boolean; by: string }>()
 
 export type ToyRide = { kind: 'swing' | 'flyer' | 'ferris'; id: string }
 
@@ -294,7 +294,7 @@ export function bindPlaygroundPlay(o: {
         const st = eng.getMotionState()
         const steer = (a.right ? 1 : 0) - (a.left ? 1 : 0)
         pumpSwing(local, steer, st.weight || CHICKEN_PARAMS.weight)
-        swingHints.set(`${riding.box.id}:${riding.index}`, { x: pose.cx, y: pose.cy - 54, key, leave: true })
+        swingHints.set(`${riding.box.id}:${riding.index}`, { x: pose.cx, y: pose.cy - 54, key, leave: true, by: local })
 
         if (a.jump && !was) {
           const left = getOffSwing(local)
@@ -488,7 +488,7 @@ export function bindPlaygroundPlay(o: {
       if (!best) return
       const pick = best as { kind: 'swing' | 'flyer' | 'ferris' | 'coaster'; id: string; index: number; dist: number; cx: number; cy: number }
       const hk = `${pick.kind}:${pick.id}:${pick.index}`
-      if (!swingHints.has(hk)) swingHints.set(hk, { x: pick.cx, y: pick.cy - 44, key, leave: false })
+      if (!swingHints.has(hk)) swingHints.set(hk, { x: pick.cx, y: pick.cy - 44, key, leave: false, by: local })
       if (input.grab) {
         const face: 1 | -1 = eng.getMotionState().face < 0 ? -1 : 1
         if (pick.kind === 'swing') getOnSwing(pick.id, pick.index, local, face)

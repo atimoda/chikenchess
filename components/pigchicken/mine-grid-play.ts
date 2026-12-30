@@ -1,6 +1,7 @@
 // The Grade de blocos in the Parquinho (lib/pigchicken/mine-round.ts has the rules, mine-grid-store.ts the round):
 // what the notes, the shots, the blasts and the shocks of the combat do to the blocks, Usar at a bomb, installing a
 // bomb from the inventory, and what happens when a block's bomb goes off (the blast, the deaths, the Filhotes).
+import { addUseTag } from "@/lib/pigchicken/use-tags"
 import type { ChickenEngine } from "@/lib/chicken/engine"
 import { playerChickArt } from "@/lib/chicken/chick-art"
 import type { Combat, FrameInput } from "@/lib/pigchicken/combat"
@@ -35,7 +36,7 @@ export type MineHint = { use?: { at: MineSpot; use: MineBombUse }; install?: Min
 export const mineHints = new Map<string, MineHint>()
 // a locked Ativador de grid with a player of this screen by it: the bind of Usar and whether she has a Chave de ouro
 // (by the activator's id; a player with a key wins the hint)
-export const activatorHints = new Map<string, { key: string; has: boolean }>()
+export const activatorHints = new Map<string, { key: string; has: boolean; by: string }>()
 
 // where a chicken is for the grid: just off her feet, up her body (the same point her side is read at)
 export const FEET_UP = 3
@@ -227,7 +228,7 @@ export function bindMinePlay(combat: Combat, o: { engines: () => [string, Chicke
       const b = mineActivatorStore.boxes.find(o => o.params.lock && s.x >= o.x && s.x <= o.x + o.w && s.y >= o.y - 8 && s.y <= o.y + o.h + 4)
       if (!b) return
       const has = combat.count("chesskey") > 0
-      if (has || !activatorHints.has(b.id)) activatorHints.set(b.id, { key, has })
+      if (has || !activatorHints.has(b.id)) activatorHints.set(b.id, { key, has, by: who })
       if (!has || !input.grab || combat.hover) return
       if (openMineActivator(b.id)) combat.spend("chesskey")
       input.grab = false; input.grabReleased = false
@@ -255,6 +256,8 @@ export function bindMinePlay(combat: Combat, o: { engines: () => [string, Chicke
         const use = at && near ? mineBombUse(round.grid, at, { key: combat.count("goldkey") > 0, crouch }) : null
         if (at && use) {
           hint.use = { at, use }
+          // (the bomb and the word over it)
+          { const b = centre(round, at), size = round.grid.geo.cell; addUseTag(who, b.x, b.y - size * 0.1, Math.max(90, size * 0.4), size * 0.55) }
           if (input.grab && !combat.hover) {
             if (!waiting.has(who)) ask(who, { k: "use", c: at.c, r: at.r, use, by: who })
             input.grab = false; input.grabHeld = false; input.grabReleased = false; input.runPressed = false

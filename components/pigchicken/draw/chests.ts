@@ -1,6 +1,7 @@
 // The Baús (lib/pigchicken/chests.ts) drawn in the world: a wooden chest with metal trims and the glow of its rarity
 // (simples: soft yellow; lendário: a stronger blue). The lock shows what opens it: a latch (free), a padlock (key) or
 // a seal with the souls it asks for (merit). Open, the lid stands up, light pours out and the glow calms down.
+import { addTextTag } from "@/lib/pigchicken/use-tags"
 import { CHEST_GLOW } from "@/lib/pigchicken/chests"
 import { type Chest } from "@/lib/pigchicken/combat"
 import { drawMission, missionShown } from "./mission"
@@ -9,7 +10,7 @@ import { t as tr } from "@/lib/i18n"
 
 // the hint over the Baú a local player is next to (set every frame): the first player next to one shows theirs
 // key: the grab bind's name; block: what keeps it shut for them; souls: how many they have in their Gaiolas
-export const chestMarks = new Map<Chest, { key: string; block: "key" | "chesskey" | "souls" | "mission" | null; souls: number }>()
+export const chestMarks = new Map<Chest, { key: string; block: "key" | "chesskey" | "souls" | "mission" | null; souls: number; by: string }>()
 
 const W = 84, BODY = 44, LID = 24
 
@@ -105,6 +106,7 @@ export function drawChest(ctx: Ctx, c: Chest, x: number, now: number) {
     // under it, like the items' hint (over it the chicken would hide it)
     ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.strokeText(text, x, floor + 16)
     ctx.fillStyle = mark.block ? "#ffb4a8" : g.color; ctx.fillText(text, x, floor + 16)
+    if (!mark.block) addTextTag(ctx, mark.by, text, c.x, floor + 16)
   }
 }
 

@@ -4,6 +4,7 @@
 // options as tags (block, gap, corners), each with a little drawing of what it changes; a locked one has a gold
 // padlock and no bars. While it waits ("incólume") it is a small grey tile, standing where it stood. Under it, what
 // Usar does for a player of this screen by a locked one.
+import { addTextTag } from "@/lib/pigchicken/use-tags"
 import { MINE_ACTIVATOR_SMALL, MINE_ACTIVATOR_TILE, mineActivatorOptions, mineActivatorTile, type MineActivatorOption, type MineActivatorParams } from "@/lib/pigchicken/mine-activator"
 import { hexOutline } from "@/lib/pigchicken/mine-hex"
 import { mineActivatorStore } from "@/lib/pigchicken/mine-activator-store"
@@ -139,6 +140,7 @@ export function drawMineActivators(ctx: Ctx, camX: number, view: ViewRect, color
       ctx.font = "bold 11px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"
       ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.strokeText(text, cx, tile.bottom + 16)
       ctx.fillStyle = hint.has ? GOLD : "#e8e8e8"; ctx.fillText(text, cx, tile.bottom + 16)
+      if (hint.has) addTextTag(ctx, hint.by, text, cx + camX, tile.bottom + 16)
       ctx.restore()
     }
   }

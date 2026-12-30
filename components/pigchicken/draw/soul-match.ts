@@ -2,6 +2,7 @@
 // post with a round face that shows the time left), the Botão de partida (a big button on a stand), the Placa de
 // time (a board in the team's colour), the Ninho de almas (a nest on a stand, with its team's flag and score), the
 // pennant over each player with a team, and the scoreboard at the top of the screen.
+import { addTextTag } from "@/lib/pigchicken/use-tags"
 import { t as tr } from "@/lib/i18n"
 import { stageHeight, stageWidth } from "@/lib/stage-size"
 import { BUTTON_PROMPT_LABELS, MATCH_TEAMS, matchClockText, matchCount, matchRanking, matchTimeLeft, openTeams, teamOf, type MatchState, type MatchTeam } from "@/lib/pigchicken/soul-match"
@@ -14,13 +15,14 @@ const WOOD = "#7a5230", WOOD_DARK = "#4a3320", GOLD = "#ffd34a", ANYONE = "#e7ef
 const FONT = "ui-monospace, monospace"
 const off = (box: { x: number; w: number }, view: ViewRect) => box.x + box.w < view.x - 60 || box.x > view.x + view.w + 60
 
-function hintUnder(ctx: Ctx, id: string, x: number, floor: number, join: string) {
+function hintUnder(ctx: Ctx, id: string, camX: number, x: number, floor: number, join: string) {
   const hint = matchHints.get(id)
   if (!hint) return
   const label = `${hint.key ? `${hint.key} - ` : ""}${hint.prompt === "join" ? join : tr(BUTTON_PROMPT_LABELS[hint.prompt])}`
   ctx.font = `bold 11px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"
   ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.7)"; ctx.strokeText(label, x, floor + 16)
   ctx.fillStyle = GOLD; ctx.fillText(label, x, floor + 16)
+  addTextTag(ctx, hint.by, label, x + camX, floor + 16)
 }
 // the players it has and the ones it takes, while a match waits for them ("1/2"; "": it waits for nobody)
 function waitText(s: MatchState): string {
@@ -100,7 +102,7 @@ export function drawSoulMatch(ctx: Ctx, camX: number, view: ViewRect, editing = 
     if (ready) { ctx.shadowColor = ctx.fillStyle; ctx.shadowBlur = 8 + pulse * 10 }
     ctx.beginPath(); ctx.ellipse(x, b.y + 22, 24, 14, 0, Math.PI, 0); ctx.fill()
     ctx.shadowBlur = 0
-    hintUnder(ctx, b.id, x, floor, "")
+    hintUnder(ctx, b.id, camX, x, floor, "")
     ctx.restore()
   }
   for (const n of signs) {
@@ -118,7 +120,7 @@ export function drawSoulMatch(ctx: Ctx, camX: number, view: ViewRect, editing = 
     // who is of this team already
     ctx.font = `bold 22px ${FONT}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "rgba(11,17,14,0.85)"
     ctx.fillText(String(size), x, n.y + 31)
-    hintUnder(ctx, n.id, x, floor, tr("Entrar no time {team}", { team: tr(MATCH_TEAMS[n.team].name) }))
+    hintUnder(ctx, n.id, camX, x, floor, tr("Entrar no time {team}", { team: tr(MATCH_TEAMS[n.team].name) }))
     ctx.restore()
   }
   for (const n of nests) {
