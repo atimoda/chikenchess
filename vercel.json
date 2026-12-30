@@ -20,6 +20,15 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    },
+    {
+      "source": "/subway-chickens/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -44,6 +53,14 @@
     {
       "source": "/chicken-voice-simulator",
       "destination": "/chicken-voice-simulator/index"
+    },
+    {
+      "source": "/subway-chickens",
+      "destination": "/subway-chickens/index.html"
+    },
+    {
+      "source": "/subway-chickens/",
+      "destination": "/subway-chickens/index.html"
     }
   ]
 }
