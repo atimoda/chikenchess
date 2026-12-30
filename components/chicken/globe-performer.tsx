@@ -55,7 +55,7 @@ export function GlobePerformer() {
   }, [score, part])
   useEffect(() => {
     if (!open) return
-    menu.current?.querySelector("input:checked")?.scrollIntoView({ block: "nearest" })
+    menu.current?.querySelector("input[type=radio]:checked")?.closest("label")?.scrollIntoView({ block: "nearest" })
     const dismiss = (e: PointerEvent) => {
       if (!menu.current?.contains(e.target as Node) && !trigger.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -170,6 +170,7 @@ export function GlobePerformer() {
               return (
                 <label key={value} className="flex h-12 cursor-pointer snap-start items-center gap-2 rounded-md px-2 hover:bg-white/5 has-focus-visible:ring-1 has-focus-visible:ring-inset has-focus-visible:ring-white">
                   <input type="radio" name={MUSIC_KEY} value={value} checked={choice === value} onChange={() => music.select(value)}
+                    onFocus={e => e.currentTarget.closest("label")?.scrollIntoView({ block: "nearest" })}
                     className={`size-1.5 shrink-0 cursor-pointer appearance-none rounded-full checked:bg-green-400 ${work ? "mb-4" : ""}`} />
                   <span className="min-w-0 leading-snug">
                     <span className="block truncate">{work?.title ?? t("Aleatório")}</span>
