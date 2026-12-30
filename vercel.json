@@ -22,7 +22,7 @@
       ]
     },
     {
-      "source": "/subway-chickens/assets/(.*)",
+      "source": "/cluck-n-roll/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -47,6 +47,21 @@
       "source": "/chicken-voice-simulator/index.html",
       "destination": "/chicken-voice-simulator?mode=bestiary&creature=chicken",
       "permanent": false
+    },
+    {
+      "source": "/subway-chickens",
+      "destination": "/cluck-n-roll",
+      "permanent": true
+    },
+    {
+      "source": "/subway-chickens/",
+      "destination": "/cluck-n-roll",
+      "permanent": true
+    },
+    {
+      "source": "/subway-chickens/:path*",
+      "destination": "/cluck-n-roll/:path*",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -55,12 +70,12 @@
       "destination": "/chicken-voice-simulator/index"
     },
     {
-      "source": "/subway-chickens",
-      "destination": "/subway-chickens/index.html"
+      "source": "/cluck-n-roll",
+      "destination": "/cluck-n-roll/index.html"
     },
     {
-      "source": "/subway-chickens/",
-      "destination": "/subway-chickens/index.html"
+      "source": "/cluck-n-roll/",
+      "destination": "/cluck-n-roll/index.html"
     }
   ]
 }
