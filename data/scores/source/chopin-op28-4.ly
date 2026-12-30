@@ -11,7 +11,7 @@ paperOFF = { \set Score.skipTypesetting = ##t }
 paperON = { \set Score.skipTypesetting = ##f }
 
 hidePP = \tweak #'stencil ##f \pp
-ppWhiteOut = \markup { \whiteout { \dynamic "pp" } }
+ppWhiteOut = \markup { { \dynamic "pp" } }
 
 posBeamA = \once \override Beam.damping = #2
 
@@ -36,7 +36,7 @@ playRH =  \relative c' {
 
   % 0
   \phrasingSlurUp
-  \partial 4 \posBeamA \shpSlurA b8.\(\p b'16_\markup{ \italic \whiteout "espressivo"} |
+  \partial 4 \posBeamA \shpSlurA b8.\(\p b'16_\markup{ \italic "espressivo"} |
 
   % 1 - 4
   b2. c4 |

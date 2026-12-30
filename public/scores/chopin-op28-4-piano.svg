@@ -2064,11 +2064,6 @@ c202 118 412 265 412 493c0 120 -63 235 -171 235c-74 0 -129 -54 -154 -126c11 5 22
 <g transform="translate(516.3275, 10.1070)">
 <rect x="-0.0650" y="-2.0000" width="0.1300" height="3.3139" ry="0.0400" fill="currentColor"/>
 </g>
-<g color="rgb(100.0000%, 100.0000%, 100.0000%)">
-<g transform="translate(533.3457, 16.8800)">
-<rect x="0.0000" y="-1.1680" width="2.9363" height="1.7520" ry="0.0000" fill="currentColor"/>
-</g>
-</g>
 <g transform="translate(533.3457, 16.8800)">
 <g>
 <use xlink:href="#g7"/>
@@ -4004,12 +3999,7 @@ c-7 0 -14 -3 -16 -9l-29 -86c-1 -2 -1 -5 -1 -7c0 -20 21 -26 44 -28c9 -1 13 -8 13 
 <use xlink:href="#g0"/>
 </g>
 </g>
-<g color="rgb(100.0000%, 100.0000%, 100.0000%)">
-<g transform="translate(13.7062, 15.5746)">
-<rect x="0.0000" y="-1.6743" width="10.6527" height="2.2023" ry="0.0000" fill="currentColor"/>
-</g>
-</g>
-<g transform="translate(13.7062, 15.5746)">
+<g transform="translate(13.7062, 15.0796)">
 <text font-family="serif" font-style="italic" font-size="2.2001" text-anchor="start" fill="currentColor">
 <tspan>espressivo</tspan>
 </text>
