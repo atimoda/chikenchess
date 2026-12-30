@@ -7,10 +7,10 @@ const RECENT = [
   {
     version: '2.44.0',
     date: '30/12/2026',
-    title: 'Prelúdios no globo e partitura em movimento',
+    title: 'Repertório no globo e partitura em movimento',
     groups: [
       { title: 'Globo · Música', items: [
-        'A Chi D’Angola agora alterna entre o órgão de Bach e o piano de Scriabin. Toque nela para escolher um prelúdio ou deixar no aleatório. A bolinha verde marca a opção escolhida.',
+        'A Chi D’Angola toca Bach no órgão e seis solos de piano de Scriabin, Chopin, Burgmüller, Schumann e Tchaikovsky. Toque nela para escolher uma obra ou deixar no aleatório. A bolinha verde marca a opção escolhida.',
         'Ative Mostrar partitura para acompanhar as duas pautas em bege claro, sem fundo. A partitura continua visível ao abrir as opções. As notas acendem enquanto soam. Tocar no instrumento pausa ou continua a música.',
       ] },
     ],

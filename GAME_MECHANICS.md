@@ -86,7 +86,7 @@
 | Pátio: barra do inventário, munição, recarga, desgaste e trocas | [inventory-bar.md](docs/mechanics/patio/inventory-bar.md) |
 | Pátio: almas capturadas (raridade, abdução, Callback, online) | [souls.md](docs/mechanics/patio/souls.md) |
 | Pátio: Piks, saco de dinheiro, ovos de ouro, cesto e Cofre do globo | [piks.md](docs/mechanics/patio/piks.md) |
-| Partituras de NPCs, repertório e leitura no globo (Bach e Scriabin) | [scores.md](docs/mechanics/scores.md) |
+| Partituras de NPCs, repertório e leitura no globo (órgão e piano) | [scores.md](docs/mechanics/scores.md) |
 | Pátio: Gaiolas (modelos, limites, captura, negação, espanto, online) | [cages.md](docs/mechanics/patio/cages.md) |
 | Pátio: pássaros e almas que exploram, pousos, fuga e cocô | [birds-explore.md](docs/mechanics/patio/birds-explore.md) |
 | Pátio: beija-flores e almas caçadoras | [gold-bird.md](docs/mechanics/patio/gold-bird.md) |

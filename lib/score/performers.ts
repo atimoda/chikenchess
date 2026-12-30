@@ -18,6 +18,11 @@ export const STAGES: Record<'globe', Stage> = {
       parts: {
         'bach-bwv853': { part: 'organ', fixture: 'organ' },
         'scriabin-op16-4': { part: 'piano', fixture: 'piano' },
+        'chopin-op28-4': { part: 'piano', fixture: 'piano' },
+        'burgmuller-op100-2': { part: 'piano', fixture: 'piano' },
+        'schumann-op15-1': { part: 'piano', fixture: 'piano' },
+        'tchaikovsky-op39-1': { part: 'piano', fixture: 'piano' },
+        'tchaikovsky-op39-16': { part: 'piano', fixture: 'piano' },
       },
     }],
   },

@@ -114,7 +114,7 @@ test('catalogue connects an arrangement and all its parts to the historical work
     assert.equal(score.workId, entry.workId)
     assert.equal(work.title, score.title)
     assert.equal(work.composer, score.composer)
-    assert.ok(work.year <= work.edition.year)
+    assert.ok(work.year <= (work.edition.year ?? work.edition.yearLatest))
     assert.ok(work.edition.url && work.collection && work.catalogue && work.key && work.timeSignature)
     assert.equal(work.edition.rights, 'Public domain')
     assert.equal(score.source, work.edition.url)
@@ -124,7 +124,7 @@ test('catalogue connects an arrangement and all its parts to the historical work
 test('the stage selects a playable solo, fixed or shuffled without immediate repeats', () => {
   const stage = STAGES.globe, ids = repertoire(stage)
   assert.equal(stage.score, 'random')
-  assert.deepEqual(ids.sort(), ['bach-bwv853', 'scriabin-op16-4'])
+  assert.deepEqual(ids.sort(), Object.keys(SCORES).sort())
   for (const id of ids) {
     for (const p of stage.performers) {
       const { part, fixture } = p.parts[id]
@@ -137,6 +137,23 @@ test('the stage selects a playable solo, fixed or shuffled without immediate rep
   }
   const second = { parts: { 'bach-bwv853': { part: 'second' } } }
   assert.deepEqual(repertoire({ ...stage, performers: [...stage.performers, second] }), ['bach-bwv853'])
+})
+
+test('piano solos include pickups, written repeats and closing bars', () => {
+  const lengths = {
+    'chopin-op28-4': 1 + 25 * 4,
+    'burgmuller-op100-2': (2 + 2 * 8 + 2 * 16 + 5) * 2,
+    'schumann-op15-1': 2 * (8 + 14) * 2,
+    'tchaikovsky-op39-1': 24 * 3,
+    'tchaikovsky-op39-16': 0.5 + 32 * 2,
+  }
+  for (const [id, beats] of Object.entries(lengths)) {
+    const score = load(id)
+    assert.ok(SCORES[id])
+    assert.equal(score.beats, beats)
+    assert.deepEqual(score.parts.map(p => p.instrument), ['piano'])
+    assert.ok(score.parts[0].notes.some(n => n[0] + n[1] === beats))
+  }
 })
 
 test('Scriabin: all twelve bars, dynamics, short articulated chords and the final rest', () => {
