@@ -2,7 +2,7 @@
 // MIDI does not say: which track goes to which instrument, the rolled chords, the trills, the tempo.
 //   node scripts/score-from-midi.cjs data/scores/source/bach-bwv853.recipe.json      (add --check to only compare)
 // The recipe (places are [bar, beat], bars from 1 and beats from 0, in quarter notes):
-//   midi: the file, next to the recipe; id, title, composer, source, meter;
+//   midi: the file, next to the recipe; id, workId (works.json), meter, bars (when the last note stops before the end);
 //   tempo: [[bar, beat, bpm]…]; hold: beats added to the notes that end the piece (a fermata);
 //   parts: [{ id, instrument, tracks: [names of the MIDI's tracks], add: [[bar, beat, beats, midi]…] (notes the MIDI
 //     lost), rolls: { "bar": [beats…] }, trills: [[bar, beat, midi, upper, "prall" | "trill"]…], dynamics: [[bar, beat, 0..1]…] }]
@@ -15,6 +15,8 @@ const { SCORE_INSTRUMENT_IDS } = loadTs('lib/score/instruments.ts')
 
 function buildScore(recipeFile) {
   const r = JSON.parse(fs.readFileSync(recipeFile, 'utf8'))
+  const work = require('../data/scores/works.json')[r.workId]
+  if (!work) throw new Error(`unknown work ${r.workId}`)
   const midi = parseMidi(new Uint8Array(fs.readFileSync(path.join(path.dirname(recipeFile), r.midi))))
   const at = (bar, beat) => (bar - 1) * r.meter + beat, round = v => Math.round(v * 1000) / 1000
   const parts = r.parts.map(p => {
@@ -28,9 +30,9 @@ function buildScore(recipeFile) {
       ...(p.dynamics ? { dynamics: p.dynamics.map(([bar, beat, v]) => [at(bar, beat), v]) } : {}),
     }
   })
-  const end = Math.max(...parts.flatMap(p => p.notes.map(n => n[0] + n[1])))
+  const end = r.bars ? r.bars * r.meter : Math.max(...parts.flatMap(p => p.notes.map(n => n[0] + n[1])))
   if (r.hold) for (const p of parts) for (const n of p.notes) if (Math.abs(n[0] + n[1] - end) < 0.01) n[1] = round(n[1] + r.hold)
-  const score = { id: r.id, title: r.title, composer: r.composer, source: r.source, meter: r.meter, beats: round(end + (r.hold ?? 0)), tempo: r.tempo.map(([bar, beat, v]) => [at(bar, beat), v]), parts }
+  const score = { id: r.id, workId: r.workId, title: work.title, composer: work.composer, source: work.edition.url, meter: r.meter, beats: round(end + (r.hold ?? 0)), tempo: r.tempo.map(([bar, beat, v]) => [at(bar, beat), v]), parts }
   const bad = scoreProblems(score, SCORE_INSTRUMENT_IDS)
   if (bad.length) throw new Error(bad.join('\n'))
   return score

@@ -1,4 +1,6 @@
 {
+ "Opções de música": {"pt":"Opções de música","en":"Music options","es":"Opciones de música","zh":"音乐选项","hi":"संगीत के विकल्प","ja":"音楽の設定","ru":"Настройки музыки","fr":"Options de musique"},
+ "Mostrar partitura": {"pt":"Mostrar partitura","en":"Show sheet music","es":"Mostrar partitura","zh":"显示乐谱","hi":"स्वरलिपि दिखाएँ","ja":"楽譜を表示","ru":"Показать ноты","fr":"Afficher la partition"},
  "Parar a música": {"pt":"Parar a música","en":"Stop the music","es":"Parar la música","zh":"停止音乐","hi":"संगीत रोकें","ja":"音楽を止める","ru":"Остановить музыку","fr":"Arrêter la musique"},
  "Tocar a música": {"pt":"Tocar a música","en":"Play the music","es":"Tocar la música","zh":"播放音乐","hi":"संगीत चलाएँ","ja":"音楽を流す","ru":"Включить музыку","fr":"Jouer la musique"},
  "About": {"pt":"Sobre","en":"About","es":"Acerca de","zh":"关于","hi":"परिचय","ja":"概要","ru":"О игре","fr":"À propos"},

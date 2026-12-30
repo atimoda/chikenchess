@@ -107,14 +107,17 @@ function voiceInstrument(sound: VoiceSound, to: AudioNode): Instrument | null {
   if (!out) return null
   return {
     ready: () => true,
-    note: (n, at) => out.schedule(() => { playNote(sound.voice, n.midi, { at: at - out.clock.currentTime, dur: n.dur, vel: sound.level * n.vel }) }),
+    note: (n, at) => out.schedule(() => {
+      const duration = sound.voice === 'grandPiano' ? { dur: 1.5, dampAfter: n.dur } : { dur: n.dur }
+      playNote(sound.voice, n.midi, { at: at - out.clock.currentTime, ...duration, vel: sound.level * n.vel })
+    }),
     stop: () => out.stop(),
   }
 }
 
 export type ScorePlayer = {
   /** the keys a part has down now (MIDI), as they sound */
-  keys: (part: string) => number[]
+  sounding: (part: string) => PlayedNote[]
   playing: () => boolean
   /** seconds from the start of the piece (to go on from there later) */
   position: () => number
@@ -122,15 +125,18 @@ export type ScorePlayer = {
 }
 
 /**
- * Plays a score from its start, again and again with `rest` seconds between (null: once). `parts`: only these (all of
+ * Plays a score once. After the rest, hand off to the next piece on the same clock. `parts`: only these (all of
  * them when missing). `volume`: over the game's Ambiente volume. `start`: seconds into the piece to start at.
  */
-export function playScore(score: Score, opts: { parts?: string[]; volume?: number; rest?: number | null; start?: number } = {}): ScorePlayer {
+export function playScore(score: Score, opts: { parts?: string[]; volume?: number; rest?: number; start?: number; onEnded?: () => void } = {}): ScorePlayer {
   const parts = score.parts.filter(p => !opts.parts || opts.parts.includes(p.id)), ids = new Set(parts.map(p => p.id))
-  const piece = perform(score), notes = piece.notes.filter(n => ids.has(n.part))
+  const piece = perform(score), end = piece.seconds + (opts.rest ?? 3)
+  const start = Math.min(opts.start ?? 0, end)
+  // On resume, include the remaining duration of held keys, even in the last chord.
+  const notes = piece.notes.filter(n => ids.has(n.part) && n.at + n.dur > start)
+    .map(n => n.at < start ? { ...n, at: start, dur: n.at + n.dur - start } : n)
   let a: AudioContext | null = null, out: GainNode | null = null, instruments: Map<string, Instrument> | null = null
-  const start = opts.start && opts.start < piece.seconds ? opts.start : 0
-  let from = 0, begun = false, next = Math.max(0, notes.findIndex(n => n.at >= start)), over = false, down: (PlayedNote & { from: number })[] = []
+  let from = 0, begun = false, next = 0, over = false, down: PlayedNote[] = []
   const level = () => (scoresHeld() ? 0 : (opts.volume ?? 1) * mixGain('ambience'))
   const relevel = () => { if (a && out) out.gain.setTargetAtTime(level(), a.currentTime, 0.15) }
   const offMix = subscribeMix(relevel), offHold = subscribeHold(relevel)
@@ -156,20 +162,16 @@ export function playScore(score: Score, opts: { parts?: string[]; volume?: numbe
       from = ctx.currentTime + 0.3 - start; begun = true
     }
     const now = ctx.currentTime
-    down = down.filter(n => n.from + n.at + n.dur > now)
-    for (;;) {
-      if (next >= notes.length) {
-        if (opts.rest === null || opts.rest === undefined) { if (now > from + piece.seconds + 3) stop(); return }
-        if (now < from + piece.seconds) return
-        from += piece.seconds + opts.rest; next = 0
-      }
+    down = down.filter(n => from + n.at + n.dur > now)
+    if (now >= from + end) { stop(); opts.onEnded?.(); return }
+    while (next < notes.length) {
       const n = notes[next], at = from + n.at
       if (at > now + AHEAD) return
       next++
       // (a note whose time has long gone, after the page froze, is left out)
       if (at < now - 0.05) continue
       instruments.get(n.part)?.note(n, Math.max(now, at))
-      down.push({ ...n, from })
+      down.push(n)
     }
   }
   const timer = setInterval(tick, TICK)
@@ -184,13 +186,13 @@ export function playScore(score: Score, opts: { parts?: string[]; volume?: numbe
     down = []
   }
   return {
-    keys(part) {
+    sounding(part) {
       if (!a) return []
       const now = a.currentTime
-      return down.filter(n => n.part === part && n.from + n.at <= now && n.from + n.at + n.dur > now).map(n => n.midi)
+      return down.filter(n => n.part === part && from + n.at <= now && from + n.at + n.dur > now)
     },
-    playing: () => !over && begun,
-    position: () => (a && begun ? Math.max(0, Math.min(piece.seconds, a.currentTime - from)) : start),
+    playing: () => !over && begun && !!a && a.currentTime < from + piece.seconds,
+    position: () => (a && begun ? Math.max(start, Math.min(end, a.currentTime - from)) : start),
     stop,
   }
 }

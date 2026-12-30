@@ -21,6 +21,7 @@ export type ScorePart = {
 }
 export type Score = {
   id: string
+  workId: import('./catalog').WorkId
   title: string
   composer: string
   // where the notes come from, and their terms
@@ -35,7 +36,7 @@ export type Score = {
 }
 
 /** One note as it sounds: seconds from the start, the part it belongs to. */
-export type PlayedNote = { part: string; at: number; dur: number; midi: number; vel: number }
+export type PlayedNote = { written: ScoreNote; part: string; at: number; dur: number; midi: number; vel: number }
 export type Performance = { seconds: number; notes: PlayedNote[] }
 
 export const DEFAULT_VEL = 0.7
@@ -82,7 +83,7 @@ export function perform(score: Score): Performance {
       const [beat, beats, midi] = n
       const start = at(beat) + (late.get(n) ?? 0), end = at(beat + beats)
       const vel = part.dynamics?.length ? along(part.dynamics, beat) : DEFAULT_VEL
-      const put = (from: number, to: number, m: number) => { if (to - from > 0.01) notes.push({ part: part.id, at: from, dur: to - from, midi: m, vel }) }
+      const put = (from: number, to: number, m: number) => { if (to - from > 0.01) notes.push({ written: n, part: part.id, at: from, dur: to - from, midi: m, vel }) }
       const trill = part.trills?.find(t => t[0] === beat && t[1] === midi)
       if (!trill) { put(start, end, midi); continue }
       // an even number of notes, so the last of them is the upper one and it settles on the note itself

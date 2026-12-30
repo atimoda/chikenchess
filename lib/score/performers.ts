@@ -1,24 +1,35 @@
-// Who plays which score, and where (docs/mechanics/scores.md): each performer is an NPC seated at an instrument, with
-// one part of one piece. A piece with several instruments is several performers of the same `score`, each with its
-// `part`; those of one `stage` play together.
+// One arrangement per stage, one part per musician. Only include pieces the cast can play.
 import type { ScoreId } from './catalog'
 import type { FixtureId } from './fixtures'
 
+export type Choice = ScoreId | 'random'
 export type Performer = {
   id: string
-  // the place: 'globe' is the ground of the home screen, to the right of the Cofre
-  stage: 'globe'
-  // the chicken (a ready look: LOOK_ART.breedLook), the instrument it sits at and the part it plays
   breed: string
-  fixture: FixtureId
-  part: string
+  parts: Partial<Record<ScoreId, { part: string; fixture: FixtureId }>>
 }
-export type Stage = { score: ScoreId; volume: number; rest: number; performers: Performer[] }
+export type Stage = { score: Choice; volume: number; rest: number; performers: Performer[] }
 
-// volume: over the Ambiente volume; rest: seconds of silence before the piece starts again
-export const STAGES: Record<Performer['stage'], Stage> = {
+export const STAGES: Record<'globe', Stage> = {
   globe: {
-    score: 'bach-bwv853', volume: 1.6, rest: 12,
-    performers: [{ id: 'globe-organist', stage: 'globe', breed: 'angola', fixture: 'organ', part: 'organ' }],
+    score: 'random', volume: 1.6, rest: 12,
+    performers: [{
+      id: 'globe-organist', breed: 'angola',
+      parts: {
+        'bach-bwv853': { part: 'organ', fixture: 'organ' },
+        'scriabin-op16-4': { part: 'piano', fixture: 'piano' },
+      },
+    }],
   },
+}
+
+export function repertoire(stage: Stage): ScoreId[] {
+  const ids = Object.keys(stage.performers[0].parts) as ScoreId[]
+  return ids.filter(id => stage.performers.every(p => p.parts[id]))
+}
+
+export function chooseScore(ids: ScoreId[], choice: Choice, previous?: ScoreId): ScoreId {
+  if (choice !== 'random' && ids.includes(choice)) return choice
+  const pool = ids.length > 1 ? ids.filter(id => id !== previous) : ids
+  return pool[Math.floor(Math.random() * pool.length)]
 }

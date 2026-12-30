@@ -1,0 +1,54 @@
+{
+  "bach-bwv853": {
+    "title": "Prelúdio em mi bemol menor, BWV 853",
+    "originalTitle": "Praeludium VIII",
+    "composer": "Johann Sebastian Bach",
+    "composerYears": [1685, 1750],
+    "year": 1722,
+    "yearBasis": "Data do manuscrito do Livro I",
+    "collection": "Das Wohltemperierte Clavier I",
+    "catalogue": "BWV 853",
+    "number": 8,
+    "form": "Prelúdio",
+    "period": "Barroco",
+    "key": "Mi bemol menor",
+    "timeSignature": "3/2",
+    "tempoMark": null,
+    "instrumentation": "Teclado solo",
+    "edition": {
+      "publisher": "Breitkopf & Härtel",
+      "city": "Leipzig",
+      "year": 1866,
+      "rights": "Public domain",
+      "source": "Mutopia Project 563 · Davide Castellone (CC0)",
+      "url": "https://github.com/MutopiaProject/MutopiaProject/blob/0aa3694357e5ff0b18b5de7ba5e8d1506d1f6731/ftp/BachJS/BWV853/bwv853a/bwv853a.ly"
+    }
+  },
+  "scriabin-op16-4": {
+    "title": "Prelúdio em mi bemol menor, op. 16 nº 4",
+    "originalTitle": "Prélude nº 4",
+    "composer": "Aleksandr Scriabin",
+    "composerYears": [1872, 1915],
+    "year": 1895,
+    "yearBasis": "Composição",
+    "collection": "Cinq Préludes",
+    "catalogue": "Op. 16 nº 4",
+    "number": 4,
+    "form": "Prelúdio",
+    "period": "Romantismo tardio",
+    "key": "Mi bemol menor",
+    "timeSignature": "3/4",
+    "tempoMark": "Lento · ♩ = 44",
+    "instrumentation": "Piano solo",
+    "edition": {
+      "publisher": "M. P. Belaïeff",
+      "city": "Leipzig",
+      "year": 1897,
+      "plate": "1396",
+      "page": 10,
+      "rights": "Public domain",
+      "source": "Primeira edição · Sibley Music Library · IMSLP #78332",
+      "url": "https://imslp.org/wiki/5_Preludes,_Op.16_(Scriabin,_Aleksandr)#IMSLP78332"
+    }
+  }
+}
