@@ -122,30 +122,32 @@ export function GlobePerformer() {
     return `${w.composer.split(" ").pop()} · ${w.catalogue}`
   }
   return (
-    <div className="pointer-events-none fixed inset-0 z-[67]" style={{ visibility: spot ? undefined : "hidden" }}>
-      <div className="absolute inset-0" style={{ transform: k < 1 ? `scale(${k})` : undefined, transformOrigin: `${left}px ${height - CHICKEN_GROUND_H}px`, width: width || undefined }}>
-        <div ref={artRef} className="absolute" style={{ left, bottom: CHICKEN_GROUND_H - 2, width: instrument.w * scale, height: instrument.h * scale }}>
-          {fixture === "piano" ? <PianoArt /> : <OrganArt />}
-          <button
-            type="button"
-            data-chicken-platform
-            data-chicken-id={`map:${fixture}`}
-            data-chicken-shape={outlineShape(instrument, unit)}
-            aria-label={on ? t("Parar a música") : t("Tocar a música")}
-            onClick={music.toggle}
-            className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70"
-            style={{ left: instrument.from * scale, width: instrument.body * scale, height: instrument.deck * scale }}
-          />
+    <>
+      <div className="pointer-events-none fixed inset-0 z-[66]" style={{ visibility: spot ? undefined : "hidden" }}>
+        <div className="absolute inset-0" style={{ transform: k < 1 ? `scale(${k})` : undefined, transformOrigin: `${left}px ${height - CHICKEN_GROUND_H}px`, width: width || undefined }}>
+          <div ref={artRef} className="absolute" style={{ left, bottom: CHICKEN_GROUND_H - 2, width: instrument.w * scale, height: instrument.h * scale }}>
+            {fixture === "piano" ? <PianoArt /> : <OrganArt />}
+            <button
+              type="button"
+              data-chicken-platform
+              data-chicken-id={`map:${fixture}`}
+              data-chicken-shape={outlineShape(instrument, unit)}
+              aria-label={on ? t("Parar a música") : t("Tocar a música")}
+              onClick={music.toggle}
+              className="pointer-events-auto absolute bottom-0 cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/70"
+              style={{ left: instrument.from * scale, width: instrument.body * scale, height: instrument.deck * scale }}
+            />
+          </div>
+          <div ref={hostRef} className="absolute inset-0" />
         </div>
-        <div ref={hostRef} className="absolute inset-0" />
+        <button ref={trigger} type="button" aria-label={t("Opções de música")} aria-expanded={open} onClick={() => setOpen(v => !v)}
+          className="group pointer-events-auto absolute flex cursor-pointer items-start justify-center text-white focus-visible:outline-none"
+          style={{ left: center - Math.max(20, 34 * unit), width: Math.max(40, 68 * unit), height: 174 * unit + 24, bottom: CHICKEN_GROUND_H + 16 * unit }}>
+          <span className="rounded-full bg-black/75 px-2 pb-1 text-sm leading-4 tracking-widest group-hover:bg-black group-focus-visible:outline group-focus-visible:outline-amber-300" aria-hidden="true">•••</span>
+        </button>
       </div>
-      <button ref={trigger} type="button" aria-label={t("Opções de música")} aria-expanded={open} onClick={() => setOpen(v => !v)}
-        className="group pointer-events-auto absolute flex cursor-pointer items-start justify-center text-white focus-visible:outline-none"
-        style={{ left: center - Math.max(20, 34 * unit), width: Math.max(40, 68 * unit), height: 174 * unit + 24, bottom: CHICKEN_GROUND_H + 16 * unit }}>
-        <span className="rounded-full bg-black/75 px-2 pb-1 text-sm leading-4 tracking-widest group-hover:bg-black group-focus-visible:outline group-focus-visible:outline-amber-300" aria-hidden="true">•••</span>
-      </button>
       {spot && (open || sheet) && (
-        <div className="absolute" style={{ bottom: Math.min(bottom, height - 165), width: panelWidth, left: panelLeft }}>
+        <div className="pointer-events-none fixed z-[201]" style={{ bottom: Math.min(bottom, height - 165), width: panelWidth, left: panelLeft }}>
           {open ? (
             <div ref={menu} className="pointer-events-auto flex flex-col gap-2 rounded-xl border border-white/20 bg-zinc-950/95 p-3 text-sm text-white shadow-xl">
               <select aria-label={t("Música")} value={choice} onChange={e => music.select(e.target.value as Choice)}
@@ -167,6 +169,6 @@ export function GlobePerformer() {
           )}
         </div>
       )}
-    </div>
+    </>
   )
 }
