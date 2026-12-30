@@ -21,7 +21,7 @@ import { LOOK_ART } from "@/lib/chicken/look-art"
 import { floorUnder, roofOver } from "@/lib/pigchicken/bot-sense"
 import type { Box } from "@/lib/pigchicken/combat"
 import { layoutFloorBelow, type LayoutElement } from "@/lib/pigchicken/layout"
-import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcLeader, npcTalkNext, npcTalkSaid, npcTalkStart, npcTalkWay, type NpcParams } from "@/lib/pigchicken/npc"
+import { NPC_NAME_NEAR, NPC_TALK_FAR, NPC_TALK_NEAR, normalizeNpc, npcBotParams, npcGiftAhead, npcLeader, npcTalkNext, npcTalkSaid, npcTalkStart, npcTalkWay, type NpcParams } from "@/lib/pigchicken/npc"
 import { npcNames, takeNpcTalkRequest } from "@/lib/pigchicken/npc-talk-store"
 import { chessStool, chessTop } from "@/lib/pigchicken/chess-table"
 import { chessInMatch, chessNpcOffer, chessNpcs, chessTableNpc, chessTableStore, chessTableUse, chessWaiting } from "@/lib/pigchicken/chess-table-store"
@@ -134,8 +134,8 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
   // the line a talk comes to: past the ones that hand over what she already has; the item of this one jumps to her
   const worldX = (e: ChickenEngine) => e.getMotionState().x + frame.camX
   const said = (n: Npc, local: string, id: string | null) => npcTalkSaid(n.npc, id, item => !!gifts?.has(local, item, worldX(n.eng)))
-  const hand = (n: Npc, t: Talk) => {
-    const give = n.npc.lines.find(l => l.id === t.line)?.give, at = n.eng.getMotionState()
+  const hand = (n: Npc, t: Talk, line = t.line) => {
+    const give = n.npc.lines.find(l => l.id === line)?.give, at = n.eng.getMotionState()
     if (give && gifts && !frame.editing) gifts.drop(give, worldX(n.eng), at.y - frame.camY - 70, t.eng.getMotionState().x < at.x ? -1 : 1)
   }
   // a talk opens on its start line (none: nothing to say), goes on after a line or an answer, or ends
@@ -272,7 +272,13 @@ export function createPatioNpcs(host: HTMLElement, talkHost: HTMLElement | null 
         const n = npcs.get(t.npc)
         const line = n?.npc.lines.find(l => l.id === t.line)
         const far = !n || Math.hypot(n.eng.getMotionState().x - xs.x, n.eng.getMotionState().y - xs.y) > NPC_TALK_FAR
-        if (!n || !line || (a.jump && !was.jump) || (!t.test && (far || frame.editing))) { talks.delete(local); return }
+        if (!n || !line || (a.jump && !was.jump) || (!t.test && (far || frame.editing))) {
+          talks.delete(local)
+          // (who leaves before the end still gets what was to be handed over, with its line)
+          const left = n && !t.test && !frame.editing ? npcGiftAhead(n.npc, t.line, item => !!gifts?.has(local, item, worldX(n.eng))) : null
+          if (n && left) { hand(n, t, left.id); n.bark = { text: left.text, left: BARK_FOR } }
+          return
+        }
         if (line.choices.length) {
           if (a.up && !was.up) t.sel = (t.sel + line.choices.length - 1) % line.choices.length
           if (a.crouch && !was.crouch) t.sel = (t.sel + 1) % line.choices.length

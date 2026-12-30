@@ -118,6 +118,19 @@ export function npcTalkSaid(npc: Pick<NpcParams, 'lines' | 'chess'>, id: string 
   }
   return null
 }
+/** A talk left in the middle: the first line still to come that hands over something the player does not have (up to a
+ *  line with answers, whose way is not known), so that who leaves early does not go without it. */
+export function npcGiftAhead(npc: Pick<NpcParams, 'lines' | 'chess'>, id: string, has: (item: ItemId) => boolean): NpcLine | null {
+  let at: string | null = id
+  for (let k = 0; k < NPC_LINES_MAX; k++) {
+    if (npc.lines.find(l => l.id === at)?.choices.length) return null
+    at = npcTalkNext(npc, at!)
+    const line = npc.lines.find(l => l.id === at)
+    if (!line) return null
+    if (line.give && !has(line.give)) return line
+  }
+  return null
+}
 /** The line after this one (with answers, after the answer chosen); null: the talk is over. hasKey: the player has a
  * Chave, or the table's ChickenChess is already open. */
 export function npcTalkNext(npc: Pick<NpcParams, 'lines' | 'chess'>, id: string, choice = 0, hasKey = false): string | null {

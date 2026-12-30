@@ -245,11 +245,14 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     if (fx.drops.length || fx.feathers.length) glFlying(layer.open(), fx, camX, layer.at, visible)
     // the Campo de força of the bass's notes (the ones over a dome are drawn with it, in front)
     for (const b of combat.bullets) if (hasField(b)) glForceField(layer.open(), b, X(fieldMiddle(b).x), layer.at, t)
+    drawStickTaps(ctx, layer, combat.stickTaps, camX, view)
+    // (from here on nothing opens the layer: its canvas may be the one on the page, and a new batch would wipe it)
     ctx = layer.finish()
   } else {
     drawFootball(ctx, football, camX)
     drawSpray(ctx, fx, camX, visible)
     drawFeathers(ctx, fx, camX, visible)
+    drawStickTaps(ctx, null, combat.stickTaps, camX, view)
   }
   const pulse = Math.pow(1 - combat.music.beatPhase, 3)
   if (!layer) for (const b of combat.bullets) if (hasField(b)) drawForceField(ctx, b, X(fieldMiddle(b).x), t)
@@ -282,8 +285,6 @@ export function drawWorld(ctx: Ctx, combat: Combat, camX: number, view: ViewRect
     ctx.globalAlpha = Math.min(1, tx.life * 2); ctx.fillStyle = "#000"; ctx.fillText(tx.text, X(tx.x) + 1, tx.y + 1); ctx.fillStyle = tx.color; ctx.fillText(tx.text, X(tx.x), tx.y)
   })
   ctx.globalAlpha = 1
-  drawStickTaps(ctx, layer, combat.stickTaps, camX, view)
-  if (combat.stickTaps.length) layer?.paint()
   drawSkyFlash(ctx, combat, camX, view)
   // the tips of destroyed dummies, above everything
   combat.targets.forEach(g => { if (g.dummy && (g.dummy.tipT > 0 || visible(g.x, g.y, 400, g.h + 300))) drawDummyTip(ctx, g, X(g.x), t) })
