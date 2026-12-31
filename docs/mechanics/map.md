@@ -4,6 +4,8 @@ Parte da mecânica em funcionamento; índice em [GAME_MECHANICS.md](../../GAME_M
 
 ## Mapa e entrada na fase
 
+No chão ao lado do Cofre, toque na Chi D’Angola para escolher Bach, Scriabin ou Aleatório e exibir a partitura em movimento. Toque no instrumento para pausar ou continuar. Veja [Partituras de NPCs](scores.md).
+
 A frase junto ao logo da abertura do site é sorteada uma vez a cada entrada no mapa a partir do catálogo comum (`data/ui/opening-phrases.json`). A frase permanece oculta durante o pré-carregamento/hidratação inicial e surge diretamente com o item sorteado, sem exibir previamente a primeira frase da lista nem piscar durante o carregamento, mantendo a frase durante a animação e sem alterar as frases próprias da introdução de cada cidade. É a abertura comum aos modos, independente da engine de áudio.
 
 Ao abrir a raiz do site, a espera de hidratação mostra somente o fundo preto, sem nome, descrição, “Loading the game…” ou links legais centrais. Quando o cliente fica pronto, entra na apresentação do globo já em movimento contínuo (sem pausa inicial parada): o zoom-out começa mais rente à superfície (`z = 2,16`, logo fora do raio `2,0`, dos pins e do plano próximo da câmera) e afasta suavemente ao longo dos `6,5 s` inteiros (`3,0 s` da antiga espera somados aos `3,5 s` do zoom-out) até `75%`, acompanhando o encolhimento do logo; não há nova ação ou clique de introdução. Os permalinks legais continuam acessíveis diretamente e pelos popups About/login. Esse carregamento não altera o processamento dos parâmetros de convite, partida, cidade ou callback Auth.

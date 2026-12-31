@@ -45,12 +45,12 @@ const gameVoices: Live[] = []
 
 // Only nodes created synchronously by a preview tick go through its faders. They still follow
 // the main mixer, but stopping the preview also silences scheduled hits and long releases.
-type PreviewOutput = { notes: GainNode; backing: GainNode; live: Live[] }
+type PreviewOutput = { external: boolean; notes: GainNode; backing: GainNode; live: Live[] }
 let preview: PreviewOutput | null = null
 export function createPreviewOutput(to?: AudioNode) {
   const a = ctx()
   if (!a || !bus || !amb) return null
-  const out: PreviewOutput = { notes: a.createGain(), backing: a.createGain(), live: [] }
+  const out: PreviewOutput = { external: !!to, notes: a.createGain(), backing: a.createGain(), live: [] }
   out.notes.connect(to ?? bus)
   out.backing.connect(to ?? amb)
   return {
@@ -219,11 +219,11 @@ export const muteFilter = (m: number) => { const k = Math.max(0, Math.min(1, m))
 // plays one note; `at` is a delay in seconds (to land on the grid), `dur` how long it is held; `fade` (seconds)
 // adds a gentle fade-in on top of the voice's own attack, so even plucked voices start without a click; `legato`: the
 // note is tied to the one before it (no attack: a recorded wind starts on its sustain, the others fade in LEGATO_FADE)
-export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?: number; vel?: number; sustain?: boolean; fade?: number; vib?: Vibrato; legato?: boolean } = {}): Held | null {
+export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?: number; vel?: number; sustain?: boolean; dampAfter?: number; fade?: number; vib?: Vibrato; legato?: boolean } = {}): Held | null {
   // the Bateria: the note's number is the piece's on the General MIDI drum map
   if (voice === 'kit') return playKit(pieceOfMidi(midi), { at: opts.at, vel: opts.vel })
   const a = ctx()
-  if (!a || !bus || noteVol <= 0) return null
+  if (!a || !bus || (noteVol <= 0 && !preview?.external)) return null
   // a recorded wind (the Trompa): its recordings once the files are ready (lib/pigchicken/wind-play.ts); the voice
   // below until then
   const bank = windBankOf(voice)
@@ -646,7 +646,13 @@ export function playNote(voice: VoiceId, midi: number, opts: { at?: number; dur?
       const tg = a.createGain(); env(a, tg, t, 0.12 * vel, 0.001, 0, 0.035); th.connect(tf); tf.connect(tg); tg.connect(out)
       sources.push(th)
       out.gain.setValueAtTime(0.42 * vel, t)
-      end = t + 0.003 + ring; break
+      end = t + 0.003 + ring
+      // A written key release drops the damper. Free play retains its natural decay.
+      if (opts.dampAfter !== undefined && opts.dampAfter < ring) {
+        out.gain.setTargetAtTime(0, t + opts.dampAfter, 0.045)
+        end = Math.min(end, t + opts.dampAfter + 0.25)
+      }
+      break
     }
     case 'bells': {
       const c = osc(a, 'sine', f * 2, t), m = osc(a, 'sine', f * 2 * 3.5, t), mg = a.createGain()

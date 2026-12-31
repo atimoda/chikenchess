@@ -10,7 +10,9 @@ const { SCORE_INSTRUMENTS, SCORE_INSTRUMENT_IDS } = loadTs('lib/score/instrument
 const { FIXTURES, handsOf, outlineShape, pipeOf } = loadTs('lib/score/fixtures.ts')
 const { shapeEdges } = loadTs('lib/chicken/hard-shapes.ts')
 const { performerSpot } = loadTs('lib/score/globe-spot.ts')
-const { STAGES } = loadTs('lib/score/performers.ts')
+const { SCORES, WORKS, loadScore } = loadTs('lib/score/catalog.ts')
+const { followScore } = loadTs('lib/score/notation.ts')
+const { STAGES, repertoire, chooseScore } = loadTs('lib/score/performers.ts')
 const { windSampleOf } = loadTs('lib/pigchicken/wind-samples.ts')
 
 const DIR = path.join(__dirname, '../data/scores')
@@ -21,7 +23,7 @@ const piece = part => ({ id: 'x', title: '', composer: '', source: '', meter: 4,
 
 test('every score file is sound and is what its recipe writes', () => {
   const recipes = fs.readdirSync(path.join(DIR, 'source')).filter(f => f.endsWith('.recipe.json'))
-  assert.deepEqual(recipes.map(f => f.replace('.recipe', '')).sort(), fs.readdirSync(DIR).filter(f => f.endsWith('.json')).sort())
+  assert.deepEqual(recipes.map(f => f.replace('.recipe', '')).sort(), fs.readdirSync(DIR).filter(f => f.endsWith('.json') && f !== 'works.json').sort())
   for (const f of recipes) {
     const score = buildScore(path.join(DIR, 'source', f))
     assert.equal(fs.readFileSync(path.join(DIR, `${score.id}.json`), 'utf8'), scoreText(score))
@@ -105,8 +107,89 @@ test('every note of a score is close to a recording of its instrument', () => {
   }
 })
 
-test('the stages name parts their scores have', () => {
-  for (const s of Object.values(STAGES)) for (const p of s.performers) assert.ok(load(s.score).parts.some(x => x.id === p.part), p.id)
+test('catalogue connects an arrangement and all its parts to the historical work', async () => {
+  for (const [id, entry] of Object.entries(SCORES)) {
+    const score = await loadScore(id), work = WORKS[entry.workId]
+    assert.equal(score.id, id)
+    assert.equal(score.workId, entry.workId)
+    assert.equal(work.title, score.title)
+    assert.equal(work.composer, score.composer)
+    assert.ok(work.year <= (work.edition.year ?? work.edition.yearLatest))
+    assert.ok(work.edition.url && work.collection && work.catalogue && work.key && work.timeSignature)
+    assert.equal(work.edition.rights, 'Public domain')
+    assert.equal(score.source, work.edition.url)
+  }
+})
+
+test('the stage selects a playable solo, fixed or shuffled without immediate repeats', () => {
+  const stage = STAGES.globe, ids = repertoire(stage)
+  assert.equal(stage.score, 'random')
+  assert.deepEqual(ids.sort(), Object.keys(SCORES).sort())
+  for (const id of ids) {
+    for (const p of stage.performers) {
+      const { part, fixture } = p.parts[id]
+      assert.equal(load(id).parts.find(x => x.id === part).instrument, fixture)
+      assert.ok(FIXTURES[fixture])
+    }
+    assert.equal(chooseScore(ids, id, id), id)
+    assert.notEqual(chooseScore(ids, 'random', id), id)
+    assert.equal(chooseScore([id], 'random', id), id)
+  }
+  const second = { parts: { 'bach-bwv853': { part: 'second' } } }
+  assert.deepEqual(repertoire({ ...stage, performers: [...stage.performers, second] }), ['bach-bwv853'])
+})
+
+test('piano solos include pickups, written repeats and closing bars', () => {
+  const lengths = {
+    'chopin-op28-4': 1 + 25 * 4,
+    'burgmuller-op100-2': (2 + 2 * 8 + 2 * 16 + 5) * 2,
+    'schumann-op15-1': 2 * (8 + 14) * 2,
+    'tchaikovsky-op39-1': 24 * 3,
+    'tchaikovsky-op39-16': 0.5 + 32 * 2,
+  }
+  for (const [id, beats] of Object.entries(lengths)) {
+    const score = load(id)
+    assert.ok(SCORES[id])
+    assert.equal(score.beats, beats)
+    assert.deepEqual(score.parts.map(p => p.instrument), ['piano'])
+    assert.ok(score.parts[0].notes.some(n => n[0] + n[1] === beats))
+  }
+})
+
+test('Scriabin: all twelve bars, dynamics, short articulated chords and the final rest', () => {
+  const score = load('scriabin-op16-4'), part = score.parts[0]
+  assert.equal(part.instrument, 'piano')
+  assert.equal(score.meter, 3)
+  assert.equal(score.beats, 36)
+  assert.equal(part.notes.length, 170)
+  const { notes, seconds } = perform(score)
+  near(seconds, 36 * 60 / 44)
+  assert.ok(notes.at(-1).at + notes.at(-1).dur < seconds)
+  assert.ok(notes.at(-1).vel < notes[0].vel)
+  assert.ok(Math.max(...notes.map(n => n.vel)) > notes[0].vel)
+  assert.equal(notes.filter(n => n.at === secondsAt(score, 6)).length, 7)
+})
+
+test('every attack lights its written notehead, including rolls, trills and grace notes', () => {
+  for (const id of Object.keys(SCORES)) {
+    const score = load(id)
+    for (const part of score.parts) {
+      const base = path.join(__dirname, '../public/scores', id + '-' + part.id)
+      assert.ok(fs.existsSync(base + '.svg'))
+      const sheet = JSON.parse(fs.readFileSync(base + '.json'))
+      const cursor = followScore(score, sheet)
+      for (const n of perform(score).notes.filter(n => n.part === part.id)) {
+        const head = cursor.head(n, n.at)
+        assert.ok(head, JSON.stringify(n))
+        assert.equal(head[1], n.written[2])
+        assert.ok(head[2] > 0 && head[2] < sheet.width && head[3] > 0 && head[3] < sheet.height)
+        if (n.at === secondsAt(score, n.written[0])) assert.ok(Math.abs(cursor.x(n.at) - head[2]) < 2, JSON.stringify(n))
+      }
+      const end = cursor.x(secondsAt(score, score.beats))
+      near(cursor.x(1000), end)
+      assert.ok(cursor.x(0) < end)
+    }
+  }
 })
 
 test('the hands and the pipes follow the keys', () => {
@@ -135,4 +218,43 @@ test('on the globe the set stays between the Cofre and the portal at every width
     assert.ok(left > after && k > 0 && k <= 1 && left + 140 * k <= before + 0.01, `${vw}: ${left} ${k}`)
   }
   assert.equal(performerSpot(140, 417, 1045).k, 1)
+})
+
+test('resume keeps a held piano chord, respects the rest and hands off once, never on stop', t => {
+  const { playScore } = loadTs('lib/score/player.ts')
+  const synth = loadTs('lib/pigchicken/synth.ts')
+  const clock = { currentTime: 0, state: 'running', createGain: () => ({ gain: {}, connect() {}, disconnect() {} }) }
+  const played = []
+  let tick, ended = 0
+  t.mock.method(global, 'setInterval', fn => { tick = fn; return 1 })
+  t.mock.method(global, 'clearInterval', () => { tick = null })
+  t.mock.method(loadTs('lib/pigchicken/sfx.ts'), 'audio', () => clock)
+  t.mock.method(synth, 'createPreviewOutput', () => ({ clock, schedule: fn => fn(), stop() {} }))
+  t.mock.method(synth, 'playNote', (voice, midi, opts) => played.push({ voice, midi, ...opts }))
+  const score = load('scriabin-op16-4'), end = secondsAt(score, score.beats)
+  const options = { rest: 12, onEnded: () => ended++ }
+  const last = secondsAt(score, 35) + 0.1
+  const player = playScore(score, { ...options, start: last })
+  near(player.position(), last)
+  assert.equal(played.length, 7)
+  assert.ok(played.every(n => n.voice === 'grandPiano' && n.dampAfter > 0 && n.dampAfter < 0.5))
+  clock.currentTime = 0.35
+  assert.equal(player.sounding('piano').length, 7)
+  clock.currentTime = end - last + 5.3
+  tick()
+  assert.equal(player.playing(), false)
+  const at = player.position()
+  near(at, end + 5)
+  player.stop()
+  assert.equal(ended, 0)
+  assert.equal(tick, null)
+  playScore(score, { ...options, start: at })
+  assert.equal(played.length, 7)
+  clock.currentTime += 7
+  tick()
+  assert.equal(ended, 0)
+  clock.currentTime += 0.4
+  tick()
+  assert.equal(ended, 1)
+  assert.equal(tick, null)
 })

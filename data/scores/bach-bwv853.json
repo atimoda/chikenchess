@@ -1,8 +1,9 @@
 {
   "id": "bach-bwv853",
+  "workId": "bach-bwv853",
   "title": "Prelúdio em mi bemol menor, BWV 853",
   "composer": "Johann Sebastian Bach",
-  "source": "Mutopia Project 563 (Davide Castellone), public domain, from the Breitkopf & Härtel edition of 1866: https://www.mutopiaproject.org/ftp/BachJS/BWV853/bwv853a/",
+  "source": "https://github.com/MutopiaProject/MutopiaProject/blob/0aa3694357e5ff0b18b5de7ba5e8d1506d1f6731/ftp/BachJS/BWV853/bwv853a/bwv853a.ly",
   "meter": 6,
   "beats": 241.5,
   "tempo": [[0,77],[220,77],[234,60]],
