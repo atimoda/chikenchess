@@ -2,6 +2,17 @@
 // changelog only open lib/changelog.ts; entries here no longer change, they are only shown in the release notes.
 export const CHANGELOG_ARCHIVE = [
 {
+    version: '2.44.0',
+    date: '30/12/2026',
+    title: 'Repertório no globo e partitura em movimento',
+    groups: [
+      { title: 'Globo · Música', items: [
+        'A Chi D’Angola toca Bach no órgão e seis solos de piano de Scriabin, Chopin, Burgmüller, Schumann e Tchaikovsky. Toque nela para escolher uma obra ou deixar no aleatório. A bolinha verde marca a opção escolhida.',
+        'Ative Mostrar partitura para acompanhar as duas pautas em bege claro, sem fundo. A partitura continua visível ao abrir as opções. As notas acendem enquanto soam. Tocar no instrumento pausa ou continua a música.',
+      ] },
+    ],
+  },
+{
     version: '2.43.0',
     date: '29/12/2026',
     title: 'Treze jogos musicais na campanha, a fábrica de mostarda pronta, portais em Ovo e Níveis de habilidade',

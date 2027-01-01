@@ -56,7 +56,7 @@ export function questionOf(g: LessonGame, v: LessonValues, s: LessonState): read
 export const ctxOf = (g: LessonGame, v: LessonValues, s: LessonState): Ctx => ({ v, s, q: questionOf(g, v, s), lit: s.phase === 'won' || s.round < (v.lights as number) })
 
 export const MEND_TIME = 1.2
-const AWAY_TIME = 6, PRIZE_AT = 1.5, CLEAR_WAIT = 0.35, BUTTON_AT = { broken: 1.5, won: 3.2 }
+const AWAY_TIME = 6, ASK_AFTER = { ok: 0.75, miss: 1.5 }, PRIZE_AT = 1.5, CLEAR_WAIT = 0.35, BUTTON_AT = { broken: 1.5, won: 3.2 }
 export const BUTTON = { w: 210, h: 52 }
 /** a question played again in the middle of a round starts a moment after the last press */
 export const isHinting = (g: LessonGame, c: Ctx) => c.s.phase === 'play' && !g.loop && c.s.hintT < g.demoTime(c)
@@ -77,6 +77,7 @@ function judge(g: LessonGame, v: LessonValues, s: LessonState, verdict: Verdict,
   if (verdict === 'none') return
   const good = verdict === 'ok' || verdict === 'done', place = verdict === 'soft' ? undefined : g.mark?.(ctxOf(g, v, s), i, x, good), mark = place === undefined ? {} : { mark: place }
   if (place !== undefined) s.marks.set(place, { t: 0, good })
+  askAgain(g, s, verdict === 'ok' ? 'ok' : 'miss')
   if (verdict === 'ok') { out.push({ kind: 'ok', ...mark }); return }
   if (verdict === 'done') { enter(s, 'clear'); out.push({ kind: 'clear', ...mark }); return }
   s.missT = 0; s.missI = verdict === 'soft' ? -2 : i // (-1: nobody pressed; -2: it cost nothing)
@@ -118,7 +119,7 @@ export function stepLesson(g: LessonGame, v: LessonValues, s: LessonState, dt: n
 /** Somebody presses a target (or lets go of a held one). x: Ctx's press. */
 export function pressLesson(g: LessonGame, v: LessonValues, s: LessonState, i: number, x: number): LessonEvent[] {
   const out: LessonEvent[] = [], c = ctxOf(g, v, s), early = s.phase === 'show' && onTheWay(g, v, x)
-  if (!(early || canPress(s)) || !g.spots(c).some(o => o.i === i)) return out
+  if (!(early || canPress(s)) || !g.spots(c).some(o => o.i === i || (o.hold === 'swell' && o.i + 1 === i))) return out
   s.rang.set(i, { t: 0, x }); out.push({ kind: 'press', i, x })
   if (early) { s.early = { i, x }; return out }
   if (s.phase !== 'play') return out
@@ -126,6 +127,8 @@ export function pressLesson(g: LessonGame, v: LessonValues, s: LessonState, i: n
   judge(g, v, s, g.press(c, i, x), i, x, out)
   return out
 }
+/** A follower of the lobby's owner hears the next question too. */
+export const askAgain = (g: LessonGame, s: LessonState, kind: 'ok' | 'miss') => { if (g.ask) s.hintT = -ASK_AFTER[kind] }
 /** The button: all goes back or, after a win, a new game. */
 export function pressLessonButton(g: LessonGame, v: LessonValues, s: LessonState, people: number, rand: () => number = Math.random): LessonEvent[] {
   if (!buttonShown(s)) return []

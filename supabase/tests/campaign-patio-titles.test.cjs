@@ -31,3 +31,14 @@ test('the titles become the code\'s, and nothing else changes', async () => {
   assert.equal((await db.query('select name from online_private.patio_lobbies where id=$1', [CAMPAIGN_PLAYGROUNDS.dusseldorf])).rows[0].name, 'Do admin')
   await db.close()
 })
+
+test('the two games made anew rename their Pátios (202701010002_campaign_patio_names.sql)', async () => {
+  const again = fs.readFileSync(path.join(__dirname, '../migrations/202701010002_campaign_patio_names.sql'), 'utf8'), db = new PGlite()
+  await db.exec(`create schema online_private; create table online_private.patio_lobbies(id uuid primary key, name text, updated_at timestamptz default now())`)
+  const [cph, kal] = [CAMPAIGN_PLAYGROUNDS['copenhagen-1869'], CAMPAIGN_PLAYGROUNDS['kalamata-1930']]
+  await db.query('insert into online_private.patio_lobbies(id,name) values($1,$2),($3,$4)', [cph, '1869 Copenhague - Neve que escuta', kal, 'Do admin'])
+  await db.exec(again); await db.exec(again)
+  const name = async id => (await db.query('select name from online_private.patio_lobbies where id=$1', [id])).rows[0].name
+  assert.equal(await name(cph), EXAMPLE_PATIOS.find(p => p.id === cph).name); assert.equal(await name(kal), 'Do admin')
+  await db.close()
+})

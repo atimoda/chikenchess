@@ -6,7 +6,7 @@
 // pressed since. The other browsers tell the owner what their players press, each press with its own time in the round
 // (a game in time is judged by when it was played, not by when it arrived), and hear their own at once.
 import { LESSONS } from './lessons/index'
-import { ctxOf, newLesson, pressLesson, pressTime, takesPress, pressLessonButton, stepLesson, type LessonEvent } from './lessons/core'
+import { askAgain, ctxOf, newLesson, pressLesson, pressTime, takesPress, pressLessonButton, stepLesson, type LessonEvent } from './lessons/core'
 import { LESSON_PHASES, type LessonGame, type LessonParams, type LessonState, type Spot } from './lessons/types'
 
 export type LessonHome = { id: string; x: number; y: number; params: LessonParams }
@@ -170,6 +170,7 @@ export function receiveLessonNet(raw: unknown, fromOwner: boolean) {
         const kind = kindOf(code)
         if (kind === 'soft') s.missT = 0
         if (x > 0 && Number.isInteger(x)) s.marks.set(x - 1, { t: 0, good: kind === 'ok' || kind === 'clear' })
+        if (kind === 'ok' || kind === 'miss') askAgain(b.game, s, kind)
         if (kind) news.push({ at: b, event: { kind } as LessonEvent })
       }
     }
