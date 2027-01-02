@@ -36,7 +36,7 @@ import { msg } from '../i18n'
 import { CHESS_TABLE_BOX, defaultChessTable } from './chess-table'
 import { GOLD_BIRD_BOX } from './gold-bird'
 import { SOUL_NEST_BOX, type MatchRules, type MatchTeam } from './soul-match'
-import { LOBBY_ROOM, lobbyRules, matchKit, matchKitBox } from './match-kits'
+import { lobbyRules, matchKit, matchKitBox } from './match-kits'
 
 const G = WORLD_GROUND_Y
 export const AVENUES_SCREENS = 4

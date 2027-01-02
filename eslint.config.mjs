@@ -12,6 +12,9 @@ export default [
       ".artifacts/**",
       "dist/**",
       "public/engine/**",
+      // built pages, kept as they come out of their own projects
+      "public/chicken-voice-simulator/**",
+      "public/cluck-n-roll/**",
       "scripts/**",
     ],
   },

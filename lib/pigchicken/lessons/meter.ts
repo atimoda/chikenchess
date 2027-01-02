@@ -2,7 +2,7 @@
 // dancers go over stones, far apart or close together, and she stamps each time they come down on one: how far apart the
 // stones are is how long each step lasts. A wrong step takes the last dancer out of the line.
 import { msg } from '../../i18n'
-import { bpmField, bpmOf, lapTime, lapsDone, lapsOf, rhythmFields, rhythmPress, rhythmSolve, rhythmStart, rhythmTick, type Pattern } from './rhythm'
+import { bpmField, bpmOf, lapTime, lapsDone, lapsOf, markTime, rhythmFields, rhythmPress, rhythmSolve, rhythmStart, rhythmTick, type Pattern } from './rhythm'
 import type { Ctx, Cue, LessonGame, LessonValues, Sound } from './types'
 
 /** The groups of each bar: how many quick beats each step lasts. */
@@ -43,7 +43,7 @@ export const meter: LessonGame = {
   spots: () => [{ i: 0, x: 575, y: 340, w: 1150, h: 440 }],
   press: (c, i, x) => rhythmPress(c, pat(c), i, x),
   // (the stone it fell on, or the nearest one, shows it)
-  mark: (c, _, x) => { const p = pat(c), { steps } = p, k = (Math.max(0, x) / p.step) % steps, far = (a: number) => Math.min(Math.abs(a - k), steps - Math.abs(a - k)); return [...p.hits[0]].sort((a, b) => far(a) - far(b))[0] },
+  mark: (c, i, x) => { const p = pat(c), { steps } = p, k = (markTime(c, i, x) / p.step) % steps, far = (a: number) => Math.min(Math.abs(a - k), steps - Math.abs(a - k)); return [...p.hits[0]].sort((a, b) => far(a) - far(b))[0] },
   tick: (c, grace) => rhythmTick(c, pat(c), grace),
   sound: () => STEP,
   reward: c => { const p = pat(c); return lapsOf(p, 2, n => [...band(p, 3, n), ...stones(p, true)]) },

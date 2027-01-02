@@ -229,3 +229,45 @@ test('a press outside her turn is never a mistake, in any game, up to the very t
     }
   }
 })
+
+test('blues: the last bar on the wrong track is a mistake and still ends the round', () => {
+  const g = LESSONS.blues
+  for (const form of ['twelve', 'turn', 'quick', 'eight']) {
+    const v = { ...defaultLesson('blues').v, form }, s = core.newLesson(), r = rand(), seen = []
+    for (let t = 0; t < 90 && s.round < 1; t += DT) {
+      seen.push(...core.stepLesson(g, v, s, DT, 1, true, 0, r))
+      if (s.phase !== 'play' || s.round) continue
+      const c = core.ctxOf(g, v, s), last = s.at[1] === c.q.length - 1, next = last ? { i: c.q.at(-1) === 1 ? 4 : 1 } : g.solve(c)
+      if (next && s.at[0] !== next.i) core.pressLesson(g, v, s, next.i, 0)
+    }
+    assert.equal(s.round, 1, form); assert.equal(count(seen, 'miss'), 1, form)
+  }
+})
+test('what a press sounds is the note of the moment it was pressed, not of the next one', () => {
+  const g = LESSONS.scale, { v } = defaultLesson('scale'), s = { ...core.newLesson(), phase: 'play', seed: 5, at: [0] }, c = core.ctxOf(g, v, s)
+  const stair = g.reward(c).map(q => q.s.m).slice(1, c.q.length + 1)
+  assert.deepEqual(c.q.map(i => core.pressLesson(g, v, s, i, 0)[0].s[0].m), stair)
+  const h = LESSONS.hocket, hv = defaultLesson('hocket').v, { hocketNote } = loadTs('lib/pigchicken/lessons/hocket.ts')
+  const { s: end, seen } = play(h, hv, { stop: x => x.phase === 'clear' }), strokes = hv.laps * 2
+  // (the slow round has two strokes of hers in each lap, on 0 and 4)
+  assert.equal(end.at[1], strokes); assert.equal(seen.filter(e => e.kind === 'press').at(-1).s[0].m, hocketNote(4, hv.laps - 1) + 12, 'the last stroke of the round too')
+})
+test('a stroke nobody played shows red on its own stone, with the wait for the net too', () => {
+  for (const id of ['meter', 'hocket']) for (const grace of [0, 0.3]) {
+    const g = LESSONS[id], { v } = defaultLesson(id), s = core.newLesson(), r = rand()
+    while (s.phase !== 'play') core.stepLesson(g, v, s, DT, 1, true, grace, r)
+    let want = null
+    for (let n = 0; n < 2000 && want === null; n++) { core.stepLesson(g, v, s, DT, 1, true, grace, r); const next = g.solve(core.ctxOf(g, v, s)); if (next.at <= s.t) { core.pressLesson(g, v, s, next.i, s.t); const miss = g.solve(core.ctxOf(g, v, s)); want = g.mark(core.ctxOf(g, v, s), miss.i, miss.at, true) } }
+    let seen = []
+    while (!seen.some(e => e.kind === 'miss')) seen = core.stepLesson(g, v, s, DT, 1, true, grace, r)
+    assert.equal(seen.find(e => e.kind === 'miss').mark, want, `${id}, ${grace}`)
+  }
+})
+test('the flute: a note that is not on the staff is never the right place', () => {
+  const g = LESSONS.staff
+  for (const clef of ['treble', 'bass']) for (let midi = 48; midi < 90; midi++) for (let place = 0; place < 9; place++) {
+    if ([0, 2, 4, 5, 7, 9, 11].includes(midi % 12)) continue
+    const c = { v: { ...defaultLesson('staff').v, clef }, q: [place], lit: true, s: { at: [0] } }, i = g.hear(c, 'flute', midi)
+    assert.ok(i >= 0 && i < 9 && i !== place, `${clef} ${midi} ${place}`)
+  }
+})

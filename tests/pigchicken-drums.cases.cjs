@@ -316,7 +316,7 @@ test('Bateria fixa: Pegar sits at the kit; clicks, sticks and shortcuts hit with
   const played = [], hat = { vol: [], stopped: 0 }, knocked = []
   c.setMusicOut({
     note() {}, hold: () => null, drum() {},
-    knock: (kind, vel) => { knocked.push(kind) },
+    knock: kind => { knocked.push(kind) },
     kit: (piece, at, vel, open, light) => { played.push({ piece, open, light }); return { setPitch() {}, setVolume(v) { if (piece === 'hatOpen') hat.vol.push(v) }, stop() { if (piece === 'hatOpen') hat.stopped++ } } },
   })
   c.give('flute')

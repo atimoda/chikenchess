@@ -58,7 +58,11 @@ export const staff: LessonGame = {
     if (!c.v.flute || (voice !== 'flute' && voice !== 'nativeFlute')) return -1
     // (the octave does not count: the place that is asked wins over the one an octave off)
     const same = Array.from({ length: PLACES }, (_, i) => i).filter(i => (placeMidi(c.v, i) - Math.round(midi)) % 12 === 0)
-    return same.includes(c.q[c.s.at[0]]) ? c.q[c.s.at[0]] : same[0] ?? (Math.round(midi) % PLACES)
+    const asked = c.q[c.s.at[0]]
+    if (same.length) return same.includes(asked) ? asked : same[0]
+    // (a note that is not on the staff is wrong: the nearest place shows it, never the one that is asked)
+    const far = (i: number) => { const d = (((placeMidi(c.v, i) - Math.round(midi)) % 12) + 12) % 12; return Math.min(d, 12 - d) }
+    return Array.from({ length: PLACES }, (_, i) => i).filter(i => i !== asked).reduce((a, b) => far(b) < far(a) ? b : a)
   },
 }
 // the first bars of the Menuet in G (Petzold, in the Notebook for Anna Magdalena Bach): out of copyright

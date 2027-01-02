@@ -1,7 +1,7 @@
 // What every Jogo musical shares (types.ts has the pieces of one): its clock, the rounds, the mistakes and the win. Pure.
 // Who decides and what goes over the network: lib/pigchicken/lesson-store.ts.
 import { msg } from '../../i18n'
-import type { Ctx, Cue, LessonField, LessonGame, LessonState, LessonValues, Verdict } from './types'
+import type { Ctx, Cue, LessonField, LessonGame, LessonState, LessonValues, Sound, Verdict } from './types'
 
 // ---------- the fields every game has ----------
 export const commonFields = (g: LessonGame): LessonField[] => [
@@ -34,7 +34,8 @@ export function normalizeValues(g: LessonGame, raw: unknown): LessonValues {
 
 // ---------- the state ----------
 export type LessonEvent =
-  | { kind: 'press'; i: number; x: number } // a target sounds
+  // a target sounds (s: what, as the round stood before the press was judged)
+  | { kind: 'press'; i: number; x: number; s: readonly Sound[] }
   // (mark: the place that shows it)
   | { kind: 'ok' | 'miss' | 'clear' | 'break'; mark?: number } | { kind: 'soft' } | { kind: 'mend' } | { kind: 'win' } | { kind: 'prize' }
 const LONG_AGO = 99
@@ -106,7 +107,7 @@ export function stepLesson(g: LessonGame, v: LessonValues, s: LessonState, dt: n
     if (s.t >= long) { enter(s, 'play', Math.min(0.1, s.t - long)); s.quiet = 0; const e = s.early; s.early = null; if (e) judge(g, v, s, g.press(ctxOf(g, v, s), e.i, e.x), e.i, e.x, out) }
   } else if (s.phase === 'play') {
     const c = ctxOf(g, v, s)
-    if (g.tick) judge(g, v, s, g.tick(c, grace), -1, s.t, out)
+    if (g.tick) judge(g, v, s, g.tick(c, grace), -1, s.t - grace, out)
     else if (v.again && s.quiet >= (v.again as number) && !s.hold) { s.quiet = -g.demoTime(c); s.hintT = 0 }
   } else if (s.phase === 'clear') {
     if (s.t >= CLEAR_WAIT + g.rewardTime(ctxOf(g, v, s))) {
@@ -120,7 +121,7 @@ export function stepLesson(g: LessonGame, v: LessonValues, s: LessonState, dt: n
 export function pressLesson(g: LessonGame, v: LessonValues, s: LessonState, i: number, x: number): LessonEvent[] {
   const out: LessonEvent[] = [], c = ctxOf(g, v, s), early = s.phase === 'show' && onTheWay(g, v, x)
   if (!(early || canPress(s)) || !g.spots(c).some(o => o.i === i || (o.hold === 'swell' && o.i + 1 === i))) return out
-  s.rang.set(i, { t: 0, x }); out.push({ kind: 'press', i, x })
+  s.rang.set(i, { t: 0, x }); out.push({ kind: 'press', i, x, s: g.sound(c, i, x) })
   if (early) { s.early = { i, x }; return out }
   if (s.phase !== 'play') return out
   s.quiet = 0; s.hintT = LONG_AGO

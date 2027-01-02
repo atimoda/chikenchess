@@ -40,11 +40,10 @@ export function usePatioLayers(patioKey: string, saved: PatioLayers | undefined)
   const base = saved ?? { ...LAYERS_DEFAULT }
   const savedKey = JSON.stringify(saved ?? null)
   const [layers, setLayers] = useState<PatioLayers>(base)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { setLayers(saved ?? { ...LAYERS_DEFAULT }) }, [patioKey, savedKey, defaultsVersion])
   // Lock: whoever may not edit the Pátio keeps its layers
   const locked = useTuningLocked()
-  useEffect(() => { if (locked) setLayers(saved ?? { ...LAYERS_DEFAULT }) }, [locked]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (locked) setLayers(saved ?? { ...LAYERS_DEFAULT }) }, [locked])
   const set = useCallback((p: Partial<PatioLayers>) => { if (!tuningLocked()) setLayers(l => ({ ...l, ...p })) }, [])
   return { layers, set, base }
 }

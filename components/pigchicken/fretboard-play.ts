@@ -80,6 +80,8 @@ export function bindFretboardPlay(combat: Combat, o: { engines: () => [string, C
       if (s && s !== "neck") use(s)
       return !!s
     },
+    /** Whether a note or the button is at a point of the world: it goes before the label of Usar drawn there. */
+    over(x: number, y: number): boolean { const s = spot(x, y); return !!s && s !== "neck" },
     /** The mouse is over a point of the world (null: over something else): whether a note or the button is there. */
     hover(p: { x: number; y: number } | null): boolean {
       const s = p ? spot(p.x, p.y) : null, on = !!s && s !== "neck"

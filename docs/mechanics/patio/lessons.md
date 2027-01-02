@@ -14,8 +14,8 @@ Um só tipo de elemento, com `params.lesson = { game, v, clear, win }`. A paleta
 | --- | --- | --- | --- |
 | A roda da clave (`clave`) | As cinco batidas que organizam o ritmo cubano | Bater quando a luz passa pelas cinco lâmpadas | Um casal se irrita e sai correndo do salão |
 | As quatro vozes da esquina (`chords`) | Ouvir o que falta num acorde | Chamar na janela do vizinho que completa o acorde | A janela errada bate e alguém da calçada vai embora |
-| As ovelhas na pauta (`staff`) | Ler a pauta | Apertar o arame ou o vão onde mora a nota da ovelha. A flauta também responde | Uma criança do coro vai embora |
-| O trem dos doze compassos (`blues`) | O caminho do blues: 1, 4 e 5 | Virar a chave antes de cada compasso | O trem perde um vagão |
+| As ovelhas na pauta (`staff`) | Ler a pauta | Apertar o arame ou o vão onde mora a nota da ovelha. A flauta também responde, em qualquer oitava; nota fora da pauta (sustenido, bemol) é erro | Uma criança do coro vai embora |
+| O trem dos doze compassos (`blues`) | O caminho do blues: 1, 4 e 5 | Virar a chave antes de cada compasso. Errar o último compasso conta o erro e termina a rodada | O trem perde um vagão |
 | Os sons nos vidros (`timbre`) | Reconhecer os instrumentos de uma música | Abrir os vidros dos instrumentos que estão tocando | O vidro racha até o fim da rodada e um freguês vai embora |
 | A carreta de duas rodas (`poly`) | Dois ritmos ao mesmo tempo | Bater nos dois tambores, um por roda | Uma tábua da cerca cai |
 | O tambor que fala (`contour`) | O contorno da melodia | Escolher o ônibus pintado com o caminho da voz do tambor | O ônibus errado toca o próprio desenho e parte; um passageiro desiste |
