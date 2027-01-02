@@ -67,3 +67,17 @@ test('in a split screen a point is read by the camera of its own pane', t => {
   L.moveSplitCameras(null, [])
   assert.equal(L.paneToWorld(600, 300).x, 600)
 })
+
+test('a target of a Jogo musical under the point goes before the label drawn over it', () => {
+  const { LESSONS, defaultLesson } = loadTs('lib/pigchicken/lessons/index.ts'), { bindLessonPlay } = loadTs('components/pigchicken/lesson-play.ts')
+  const { lessonsSeen } = loadTs('lib/pigchicken/lesson-store.ts')
+  const play = bindLessonPlay({ onStickTap() {}, bullets: [], netBodies: [] }, { engines: () => [], editing: () => false, width: () => 4000 })
+  play.set([{ id: 'sheep', kind: 'lesson', x: 1000, y: 200, w: 1200, h: 600, params: { lesson: defaultLesson('staff') } }])
+  const b = lessonsSeen()[0], spots = LESSONS.staff.spots({})
+  const { x, y, h } = spots[4], label = [b.x + x, b.y + y - h / 2 - 10]
+  assert.equal(play.over(...label), false, 'nothing to press before her turn')
+  b.state.phase = 'play'
+  assert.equal(play.over(...label), true, "the label of a wire's Usar is drawn on the next place")
+  assert.equal(play.over(b.x - 300, b.y), false)
+  play.stop()
+})

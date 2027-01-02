@@ -292,7 +292,7 @@ test('the next bar is queried a few voices per tick and a changed voice is the o
   const { MusicTransport } = loadTs('lib/music/transport.ts')
   const queries = []
   const hap = (begin, note) => ({ whole: { begin, end: begin + .25 }, value: { note }, hasOnset: () => true })
-  const voice = name => ({ queryArc: (begin, end) => { queries.push(`${name}:${begin}`); return [hap(begin, name), hap(begin + .5, name)] } })
+  const voice = name => ({ queryArc: begin => { queries.push(`${name}:${begin}`); return [hap(begin, name), hap(begin + .5, name)] } })
   const voices = Array.from({ length: 12 }, (_, index) => voice(`v${index}`))
   let now = 0
   const attacks = []

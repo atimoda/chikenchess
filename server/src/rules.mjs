@@ -6,6 +6,7 @@ export const COLORS = 13
 export const CHAT_MAX = 140
 export const NAME_MAX = 24
 
+// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f<>]/g
 export const cleanName = name => String(name ?? '').replace(CONTROL, '').trim().slice(0, NAME_MAX)
 export const cleanChat = text => String(text ?? '').replace(CONTROL, ' ').replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX)

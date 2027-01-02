@@ -490,7 +490,6 @@ export function ChickenPatio() {
       openPatioLobby(info.patioId === "default" ? null : info.patioId)
     })()
     return () => { alive = false }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, patioKey, rejoin])
   useEffect(() => () => { void leavePatioOnline() }, [])
   // Friends → Invite: the friend is called into this lobby. A local lobby goes online first, and the invite waits for
@@ -525,7 +524,6 @@ export function ChickenPatio() {
     setToast(net.notice)
     clearNetNotice()
     if (getNetState().status === "off") changeLobby(s => ({ ...s, mode: "local" }))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [net.notice])
   // the Players panel online: this browser's players plus one row per other browser, owner and editors as the server says
   const myPid = net.myPid

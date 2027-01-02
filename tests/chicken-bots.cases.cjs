@@ -147,9 +147,8 @@ test('following: it rests near the player, goes after them once they leave its g
 })
 
 test('following: it jumps, again and again in the air, to get up to where the player is, and drops through the floor to get down', () => {
-  let grounded = true
   // the player on a platform above: jumps (presses with gaps between them: each one a new jump or wing beat)
-  const up = run('follow', 4, t => sense({ me: body(0, 500, { grounded: t < 0.5 || (grounded = false) }), leader: body(120, 200) }), 4)
+  const up = run('follow', 4, t => sense({ me: body(0, 500, { grounded: t < 0.5 }), leader: body(120, 200) }), 4)
   assert.ok(up.seen.jump > 30)
   // the player below, the bot on a floating floor: Agachar + Pular with no direction
   const down = run('follow', 4, sense({ me: body(0, 200), leader: body(60, 500) }), 5)

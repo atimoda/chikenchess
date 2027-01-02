@@ -72,5 +72,7 @@ export const rhythmSolve = (c: Ctx, p: Pattern): { i: number; x: number; at: num
 /** The cues of `laps` laps in a row. */
 export const lapsOf = (p: Pattern, laps: number, lap: (n: number) => readonly Cue[]): Cue[] =>
   Array.from({ length: laps }, (_, n) => lap(n).map(q => ({ ...q, at: q.at + n * lapTime(p) }))).flat()
+/** The time of the stroke a mark is about: the press itself, or (i: -1) the one given up on, a window ago. */
+export const markTime = (c: Ctx, i: number, x: number) => Math.max(0, i < 0 ? x - (c.v.window as number) : x)
 /** Where the lap is now, in steps. */
 export const stepNow = (p: Pattern, t: number) => (t / p.step) % p.steps

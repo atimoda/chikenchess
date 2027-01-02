@@ -2,7 +2,7 @@
 // with the next note of the tune when it gets to their side. So one plays in the gaps of the other, and the tune is
 // whole only with both. With one player near, the Pátio plays the other side.
 import { msg } from '../../i18n'
-import { bpmField, bpmOf, lapTime, lapsOf, rhythmFields, rhythmPress, rhythmSolve, rhythmStart, rhythmTick, type Pattern } from './rhythm'
+import { bpmField, bpmOf, lapTime, lapsOf, markTime, rhythmFields, rhythmPress, rhythmSolve, rhythmStart, rhythmTick, type Pattern } from './rhythm'
 import type { Ctx, Cue, LessonGame, LessonValues, Sound } from './types'
 
 export const HOCKET_STEPS = 8
@@ -56,7 +56,7 @@ export const hocket: LessonGame = {
   },
   // (the bar it fell on shows it)
   mark: (c, i, x) => {
-    const p = hocketWhole(c), k = (Math.max(0, x) / p.step) % HOCKET_STEPS, far = (a: number) => Math.min(Math.abs(a - k), HOCKET_STEPS - Math.abs(a - k))
+    const p = hocketWhole(c), k = (markTime(c, i, x) / p.step) % HOCKET_STEPS, far = (a: number) => Math.min(Math.abs(a - k), HOCKET_STEPS - Math.abs(a - k))
     const near = strokesOf(p).filter(s => i < 0 ? mineHocket(c).includes(s.i) : s.i === i).sort((a, b) => far(a.k) - far(b.k))[0]
     return near ? near.i * HOCKET_STEPS + near.k : 0
   },

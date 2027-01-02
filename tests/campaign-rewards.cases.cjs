@@ -1,3 +1,4 @@
+/* global window */
 // What a phase of the campaign gives (lib/campaign-rewards.ts): the match, the challenge and the city's kit.
 const { test, beforeEach } = require('node:test')
 const assert = require('node:assert/strict')

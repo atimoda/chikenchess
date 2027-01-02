@@ -272,10 +272,18 @@ export class SceneryPainter {
     const parts: { p: Piece; x: number; y: number }[] = []
     let ready = true
     for (let i = c0; i <= c1; i++) for (let j = r0; j <= r1; j++) { const p = this.chunk(u, i, j); if (p) parts.push({ p, x: i * CHUNK, y: j * CHUNK }); else ready = false }
+    // (what repeats begins where it ends: to the left of its first tile is the end of the piece before it)
+    const turn = u.period && c === 0 && b.w >= u.period ? u.period : 0, ends: typeof parts = []
+    if (turn) for (let j = r0; j <= r1; j++) { const i = Math.floor((turn - g) / CHUNK), p = this.chunk(u, i, j); if (p) ends.push({ p, x: i * CHUNK - turn, y: j * CHUNK }); else ready = false }
     if (!ready) return false
     if (sheet.width !== px || sheet.height !== py) { sheet.width = px; sheet.height = py } else { pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, px, py) }
     pen.setTransform(k, 0, 0, k, -x0 * k, -y0 * k)
     for (const { p, x, y } of parts) pen.drawImage(p.image, x, y, p.w, p.h)
+    if (ends.length) {
+      pen.save(); pen.beginPath(); pen.rect(-g, y0, g, side + 2 * g); pen.clip()
+      for (const { p, x, y } of ends) pen.drawImage(p.image, x, y, p.w, p.h)
+      pen.restore()
+    }
     let empty = true, plain = true
     try {
       const bits = new Uint32Array(pen.getImageData(0, 0, px, py).data.buffer)

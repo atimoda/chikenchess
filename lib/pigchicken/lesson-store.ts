@@ -60,7 +60,7 @@ export function pressSpot(id: string, i: number, x?: number) {
   if (!b || (role === 'follower' && !takesPress(b.game, b.params.v, b.state))) return
   const at = x ?? pressTime(b.game, b.params.v, b.state)
   if (role !== 'follower') { tell(b, pressLesson(b.game, b.params.v, b.state, i, at)); return }
-  b.state.rang.set(i, { t: 0, x: at }); news.push({ at: b, event: { kind: 'press', i, x: at } })
+  news.push({ at: b, event: { kind: 'press', i, x: at, s: b.game.sound(ctxOf(b.game, b.params.v, b.state), i, at) } }); b.state.rang.set(i, { t: 0, x: at })
   pressed.push([id, i, round3(at)]); sounded.push(`${id}:${i}`)
   if (sounded.length > 32) sounded.shift()
 }
@@ -152,6 +152,8 @@ export function receiveLessonNet(raw: unknown, fromOwner: boolean) {
     if (!b || !whole(phase, LESSON_PHASES.length - 1) || !real(t, 1e6) || !whole(seed, 1e7) || !whole(round, 99) || !whole(misses, 99) || !whole(people, 99)
       || !Array.isArray(at) || at.length > NET_AT || !at.every(n => whole(n, 1e6, -1e6)) || !Array.isArray(events) || events.length > NET_EVENTS) continue
     const s = b.state, next = LESSON_PHASES[phase], fresh = next !== s.phase || round !== s.round || seed !== s.seed
+    // (what was pressed sounds as the round stood then, if it is a round this browser was in)
+    const then = ctxOf(b.game, b.params.v, { ...s, at: s.at.slice() }), known = seed === s.seed && round === s.round
     if (fresh) { s.phase = next; s.hold = null; if (next === 'idle' || next === 'show') s.hintT = 99 }
     // (in a game in time the clock follows the owner's closely; a small difference is the net's, and is left)
     if (fresh || Math.abs(s.t - t) > 0.3) s.t = t
@@ -165,7 +167,7 @@ export function receiveLessonNet(raw: unknown, fromOwner: boolean) {
         const mine = sounded.indexOf(`${id}:${code}`)
         if (mine >= 0) { sounded.splice(mine, 1); continue }
         s.rang.set(code, { t: 0, x })
-        news.push({ at: b, event: { kind: 'press', i: code, x } })
+        news.push({ at: b, event: { kind: 'press', i: code, x, s: b.game.sound(known ? then : ctxOf(b.game, b.params.v, s), code, x) } })
       } else {
         const kind = kindOf(code)
         if (kind === 'soft') s.missT = 0

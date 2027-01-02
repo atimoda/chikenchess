@@ -807,6 +807,9 @@ export function ParquinhoPlay({ engine, settings, worldRef, groundHeight = 30, e
       if (e.button !== 0 || cameraKey || overUi(e.target) || (e.target as Element | null)?.closest?.("[data-patio-editor]")) return
       const tag = tagAt(e, e.pointerType !== "mouse"), eng = !tag ? null : tag.by === "p1" ? engine : extras?.current?.get(tag.by)
       if (!tag || !eng || eng.getMotionState().held) return
+      // (drawn over another note or target, or near one for a finger: that one is what is pressed, in onFretDown)
+      const p = overOtherPane(e) ? null : screenToWorld(e.clientX, e.clientY)
+      if (p && (fretboardPlay?.over(p.x, p.y) || lessonPlay?.over(p.x, p.y))) return
       e.preventDefault(); e.stopImmediatePropagation()
       eng.setPlate(tag.action)
       plates.set(eng, { pointer: e.pointerId, up: false, frames: 0 })

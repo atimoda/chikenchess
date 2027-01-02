@@ -11,7 +11,7 @@ import type { LayoutElement } from "@/lib/pigchicken/layout"
 import {
   heldIn, holdSpot, lessonGives, lessonsSeen, letGo, moveHeld, nearLesson, pressSpot, pushLessonButton, setLessons, stepLessons, takeLessonNews, type LessonSeen,
 } from "@/lib/pigchicken/lesson-store"
-import { defaultLesson } from "@/lib/pigchicken/lessons"
+import { defaultLesson } from "@/lib/pigchicken/lessons/index"
 import { buttonShown, ctxOf, onButton, playingOf, takesPress } from "@/lib/pigchicken/lessons/core"
 import { STICK } from "@/lib/pigchicken/lessons/clave"
 import type { Drone, LessonGame, LessonValues, Sound, Spot } from "@/lib/pigchicken/lessons/types"
@@ -69,7 +69,7 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
   const flush = () => {
     for (const { at: b, event: e } of takeLessonNews()) {
       const c = ctxOf(b.game, b.params.v, b.state), spot = spotOf(b)
-      if (e.kind === "press") for (const s of b.game.sound(c, e.i, e.x)) sing(s, s.after ?? 0)
+      if (e.kind === "press") for (const s of e.s) sing(s, s.after ?? 0)
       else if (e.kind === "miss") {
         combat.hear("crack")
         const at = b.game.spots(c).find(q => q.i === b.state.missI) ?? { x: b.game.hub.x, y: b.game.size.h - 60 }
@@ -159,6 +159,8 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
       if (s) use(s.b, s.spot, x, `pointer${pointer}`)
       return !!s
     },
+    /** Whether a target or the button is at a point of the world: it goes before the label of Usar drawn there. */
+    over: (x: number, y: number): boolean => !!spotAt(x, y),
     /** A pointer that holds something moves, or lets go. */
     drag(x: number, pointer: number) { const b = grip?.by === `pointer${pointer}` ? lessonsSeen().find(q => q.id === grip!.id) : undefined; if (b && grip!.spot.hold === "slide") moveHeld(b.id, along(b, grip!.spot, x)) },
     release(pointer: number) { release(`pointer${pointer}`) },

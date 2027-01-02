@@ -36,7 +36,9 @@ const judgeBar = (c: Ctx): Verdict => {
   const form = formOf(c.v), right = form[c.s.at[1]] === c.s.at[0]
   c.s.at[1]++
   if (!right) c.s.at[0] = form[c.s.at[1] - 1] // (the band takes the train back to its track)
-  return !right ? 'miss' : c.s.at[1] >= form.length ? 'done' : 'ok'
+  // (the last bar ends the round, right or wrong)
+  const over = c.s.at[1] >= form.length
+  return right ? (over ? 'done' : 'ok') : over ? 'last' : 'miss'
 }
 export const blues: LessonGame = {
   id: 'blues', label: msg('O trem dos doze compassos'), size: { w: 1300, h: 640 }, hub: { x: 650, y: 330 },

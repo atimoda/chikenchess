@@ -2,6 +2,24 @@
 // changelog only open lib/changelog.ts; entries here no longer change, they are only shown in the release notes.
 export const CHANGELOG_ARCHIVE = [
 {
+    version: '2.45.0',
+    date: '01/01/2027',
+    title: 'Oito jogos musicais refeitos',
+    groups: [
+      { title: 'Campanha · Jogos musicais', items: [
+        'Oito fases têm um jogo novo, mais fácil de entender: uma frase curta diz o que fazer, uma mão mostra como na primeira rodada, o verde e o vermelho aparecem onde você apertou e cada erro faz uma pessoa ir embora brava.',
+        '1723 Leipzig: cada ovelha canta uma nota. Aperte na cerca o arame ou o vão onde ela mora.',
+        '1725 Veneza: segure para a ponte crescer, nota por nota, e solte na nota do outro lado.',
+        '1869 Copenhague, agora Voo do cisne: segure e a música cresce e o cisne sobe; solte e ele desce. Acenda os lampiões no caminho.',
+        '1930 Kalamata, agora Passo longo, passo curto: bata o pé cada vez que a roda cai numa pedra.',
+        '1935 Ubud: rebata a bola de luz quando ela chegar do seu lado.',
+        '1961 Nova York: uma voz do acorde se cala. Ache a janela do vizinho que completa.',
+        '1982 Lagos: escolha o ônibus pintado com o caminho da voz do tambor.',
+        '1991 Tóquio: abra os vidros dos instrumentos que estão tocando.',
+      ] },
+    ],
+  },
+{
     version: '2.44.0',
     date: '30/12/2026',
     title: 'Repertório no globo e partitura em movimento',

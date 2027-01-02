@@ -51,7 +51,7 @@ test('the Corrente-gancho is a sports staff, in the utilities, on the racks, wit
 })
 
 test('the cast stops at the first thing it touches, or at the end of its reach with nothing', () => {
-  const wall = (x, y) => x >= 200 ? { kind: 'world' } : null
+  const wall = x => x >= 200 ? { kind: 'world' } : null
   const c = G.hookCast({ x: 0, y: 0 }, 0, 900, wall)
   assert.equal(c.hit.kind, 'world'); assert.ok(c.x >= 200 && c.x < 200 + G.HOOK_STEP)
   const none = G.hookCast({ x: 0, y: 0 }, Math.PI / 2, 300, () => null)
