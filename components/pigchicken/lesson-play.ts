@@ -59,6 +59,8 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
   // what of each tune has been handed to the audio clock, and the notes that go on
   const handed = new Map<string, { key: string; next: number }>(), going = new Map<string, { v: VoiceId; h: Held | null }[]>()
   let grip: { id: string; spot: Spot; by: string } | null = null
+  // a swell is held until it is let go or the turn is over; the others, until the store says so
+  const gripped = (g: { id: string; spot: Spot }) => g.spot.hold === "swell" ? lessonsSeen().some(b => b.id === g.id && b.state.phase === "play") : !!heldIn(g.id)
   const loaded = new Set<string>(), heard = new WeakSet<object>()
   const spotOf = (b: LessonSeen): WinSpot => {
     const { size, hub } = b.game
@@ -67,7 +69,7 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
   const flush = () => {
     for (const { at: b, event: e } of takeLessonNews()) {
       const c = ctxOf(b.game, b.params.v, b.state), spot = spotOf(b)
-      if (e.kind === "press") for (const s of b.game.sound(c, e.i, e.x)) sing(s, 0)
+      if (e.kind === "press") for (const s of b.game.sound(c, e.i, e.x)) sing(s, s.after ?? 0)
       else if (e.kind === "miss") {
         combat.hear("crack")
         const at = b.game.spots(c).find(q => q.i === b.state.missI) ?? { x: b.game.hub.x, y: b.game.size.h - 60 }
@@ -123,12 +125,13 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
   const along = (b: LessonSeen, spot: Spot, x: number) => (x - b.x - spot.l!) / (spot.r! - spot.l!)
   const use = (b: LessonSeen, spot: Spot | null, x: number, by: string) => {
     if (!spot) { pushLessonButton(b.id); combat.hear("button") }
+    else if (spot.hold === "swell") { if (b.state.phase === "play") { grip = { id: b.id, spot, by }; pressSpot(b.id, spot.i) } }
     else if (spot.hold && b.state.phase === "play") { grip = { id: b.id, spot, by }; holdSpot(b.id, spot, spot.hold === "slide" ? Math.max(0, Math.min(1, along(b, spot, x))) : 0) }
     else if (!spot.hold) pressSpot(b.id, spot.i)
     else if (b.state.phase === "won" && spot.hold === "charge") pressSpot(b.id, spot.i, 0.6)
     flush()
   }
-  const release = (by: string) => { if (grip?.by !== by) return; const { id } = grip; grip = null; letGo(id); flush() }
+  const release = (by: string) => { if (grip?.by !== by) return; const { id, spot } = grip; grip = null; if (spot.hold === "swell") pressSpot(id, spot.i + 1); else letGo(id); flush() }
   /** the instruments played near a game that listens to them */
   const listen = () => {
     if (!lessonsSeen().some(b => b.game.hear)) return
@@ -171,7 +174,7 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
       lessonMarks.clear()
       if (!lessonsSeen().length) return
       stepLessons(dt, [...o.engines().map(([, e]) => bodyOf(e)), ...combat.netBodies.filter(b => !b.room)], o.editing())
-      if (grip && !heldIn(grip.id)) grip = null
+      if (grip && !gripped(grip)) grip = null
       listen()
       flush()
       for (const b of lessonsSeen()) { tune(b); if (b.game.drones) drone(b, b.game.drones(ctxOf(b.game, b.params.v, b.state))) }
@@ -197,7 +200,7 @@ export function bindLessonPlay(combat: Combat, o: { engines: () => [string, Chic
         const button = buttonShown(b.state) && Math.abs(x - hub.x) < REACH_ONE
         if (!button && !takesPress(b.game, b.params.v, b.state)) continue
         const spots = b.game.spots(ctxOf(b.game, b.params.v, b.state)), far = spots.length > 2 ? REACH : REACH_ONE, two = spots.length === 2
-        const from = (q: Spot) => q.hold === "slide" ? Math.max(0, q.l! - 40 - x, x - q.r! - 40) : q.w > REACH * 2 ? Math.max(0, Math.abs(x - (q.from ?? q.x)) - q.w / 2) : Math.abs(x - (q.from ?? q.x))
+        const from = (q: Spot) => q.hold === "slide" ? Math.max(0, q.l! - 40 - x, x - q.r! - 40) : q.w > REACH * 2 && q.from === undefined ? Math.max(0, Math.abs(x - q.x) - q.w / 2) : Math.abs(x - (q.from ?? q.x))
         const spot = button ? null : two && Math.abs(x - size.w / 2) < size.w / 2 + REACH ? spots[0] : spots.reduce<Spot | null>((best, q) => from(q) <= far && (!best || from(q) < from(best)) ? q : best, null)
         if (!button && !spot) continue
         const list = lessonMarks.get(b.id) ?? []

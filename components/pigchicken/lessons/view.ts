@@ -14,6 +14,7 @@ export type View = {
   gone(n: number): number // of n things that break, how many are gone
   spoilt: number // 0 to 1
   shake: number // px, right after a mistake
+  left: number // s of listening left before her turn; 0: it is her turn, or nobody is here
 }
 export type LessonDraw = (p: Pen, o: View) => void
 export function viewOf(b: LessonSeen, time: number, edited: boolean, hover: number): View {
@@ -21,6 +22,7 @@ export function viewOf(b: LessonSeen, time: number, edited: boolean, hover: numb
   return {
     c: ctxOf(b.game, v, s), v, s, now, edited, hover, time,
     lit: i => litFor(now, s, i), pressed: i => s.rang.get(i)?.t ?? 99, gone: n => goneOf(v, s, n), spoilt: spoilt(v, s),
+    left: s.phase === "show" ? Math.max(0, b.game.demoTime(ctxOf(b.game, v, s)) - s.t) : 0,
     shake: s.missT < 0.45 ? Math.sin(s.missT * 70) * 7 * (1 - s.missT / 0.45) : 0,
   }
 }

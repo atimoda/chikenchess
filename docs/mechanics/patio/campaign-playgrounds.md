@@ -50,7 +50,8 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 
 - Treze fases de 1 cena, todas com o mesmo caminho, da esquerda para a direita: portal de volta, entrada, um NPC com três falas que dizem o que escutar (em Havana, uma quarta entrega as [Baquetas](sticks.md), também a quem sai da conversa antes), o jogo ([lessons.md](lessons.md)), a mesa da fase e outro portal de volta. A Chave que o jogo solta abre o ChickenChess da mesa.
 - Tudo o que muda de uma para outra é uma entrada de `LESSON_PHASES_LIST` em `lib/pigchicken/playground-lessons.ts`: céu, chão, casas, árvores, falas e os valores do jogo. A zona da fase só dá o tom, sem bateria nem baixo: o que se ouve é o jogo.
-- Brilho dos itens ligado, de 33% a 100%. Sem cutscene nem prêmios próprios ainda. Migração `202612290001_example_patios.sql`.
+- Nas fases com `open`, nenhuma casa ou árvore da rua fica atrás do jogo: ali só aparece o cenário dele.
+- Brilho dos itens ligado, de 33% a 100%. Sem cutscene nem prêmios próprios ainda. Migração `202612290001_example_patios.sql`. Em 01/01/2027 (v2.45.0) oito jogos foram refeitos, com novas falas, e duas fases mudaram de nome (Copenhague e Kalamata): `202701010001_example_layouts.sql` e `202701010002_campaign_patio_names.sql` atualizam as cópias do banco.
 
 | Título | Jogo | Cenário |
 | --- | --- | --- |
@@ -62,8 +63,8 @@ Código: `lib/campaign-playgrounds.ts` (qual cidade tem playground, o link, `isC
 | 1960 Santiago del Estero - Carreta de duas rodas | `poly` | Estrada de terra, cerca e casas baixas. |
 | 1982 Lagos - Tambor que fala | `contour` | Terra vermelha, casas de zinco e baobás. |
 | 1953 Nova Orleans - Rio que treme | `tuning` | Cais no fim da tarde, salgueiros e vaga-lumes. |
-| 1725 Veneza - Pontes que cantam | `interval` | Calçada entre palácios. Um suporte com o violino, que também responde. |
-| 1869 Copenhague - Neve que escuta | `dynamics` | Casas de madeira e pinheiros na neve. |
-| 1930 Kalamata - Roda que manca | `meter` | Aldeia branca, ciprestes e gaivotas. |
+| 1725 Veneza - Pontes que cantam | `interval` | Calçada entre palácios. |
+| 1869 Copenhague - Voo do cisne | `dynamics` | Casas de madeira e pinheiros na neve. |
+| 1930 Kalamata - Passo longo, passo curto | `meter` | Aldeia branca, ciprestes e gaivotas. |
 | 1960 Cairo - Escada que falta degrau | `scale` | Casas de barro e palmeiras. |
 | 1935 Ubud - Metade para cada um | `hocket` | Jardim com palmeiras e morros verdes. |

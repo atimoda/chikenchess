@@ -1,10 +1,7 @@
-// The other games, drawn: O trem dos doze compassos, Os sons nos vidros, O rio que treme and A neve que escuta.
-import { humanSit } from "@/lib/chicken/humanoid"
+// O trem dos doze compassos and O rio que treme, drawn.
 import { BLUES_BAR, TRACKS, bluesBarNow, barTime, formOf } from "@/lib/pigchicken/lessons/blues"
-import { LANTERN, lanternAt, wantedOf } from "@/lib/pigchicken/lessons/dynamics"
-import { crackedJars, jarX, layersOf, type JarIcon } from "@/lib/pigchicken/lessons/timbre"
 import { SLIDE, beatsOf, centsOff, slideX } from "@/lib/pigchicken/lessons/tuning"
-import { INK, box, clamp01, disc, ease, glowOf, hopOf, mixN, noise, personOf, poly, text } from "./pen"
+import { box, disc, ease, glowOf, hopOf, mixN, personOf, poly, text } from "./pen"
 import { fallenOf, type LessonDraw } from "./view"
 
 // ---------- O trem dos doze compassos ----------
@@ -59,39 +56,6 @@ export const drawBlues: LessonDraw = (p, o) => {
   })
 }
 
-// ---------- Os sons nos vidros ----------
-const ICONS: Record<JarIcon, (g: CanvasRenderingContext2D) => void> = {
-  drum: g => { box(g, -24, -12, 48, 30, 4, "#fff6e2", INK, 4); disc(g, 0, -12, 25, INK, 9); disc(g, 0, -12, 21, "#fff6e2", 6); g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.moveTo(-26, -34); g.lineTo(-6, -14); g.moveTo(26, -34); g.lineTo(6, -14); g.stroke() },
-  bass: g => { g.strokeStyle = INK; g.lineWidth = 7; g.beginPath(); g.moveTo(6, -36); g.lineTo(0, 6); g.stroke(); disc(g, -2, 16, 21, INK, 18); disc(g, -2, 16, 16, "#fff6e2", 13); box(g, -2, -40, 16, 9, 3, INK) },
-  keys: g => { box(g, -28, -18, 56, 36, 4, "#fff6e2", INK, 4); g.fillStyle = INK; for (const x of [-14, 0, 14]) g.fillRect(x - 1.5, 0, 3, 16); for (const x of [-18, -4, 10]) g.fillRect(x, -16, 8, 18) },
-  bell: g => { g.beginPath(); g.moveTo(-24, 14); g.bezierCurveTo(-14, 4, -18, -28, 0, -30); g.bezierCurveTo(18, -28, 14, 4, 24, 14); g.closePath(); g.fillStyle = "#fff6e2"; g.fill(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke(); disc(g, 0, 20, 6, INK) },
-  shaker: g => { g.save(); g.rotate(0.5); disc(g, 0, -10, 18, INK, 22); disc(g, 0, -10, 14, "#fff6e2", 18); box(g, -4, 10, 8, 28, 3, INK); g.restore() },
-  flute: g => { g.save(); g.rotate(-0.5); box(g, -36, -6, 72, 12, 6, "#fff6e2", INK, 4); for (const x of [-10, 2, 14, 26]) disc(g, x, 0, 2.6, INK); g.restore() },
-  strings: g => { disc(g, 0, -8, 13, INK); disc(g, 0, 14, 18, INK); disc(g, 0, -8, 9, "#fff6e2"); disc(g, 0, 14, 14, "#fff6e2"); g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.moveTo(0, -36); g.lineTo(0, 20); g.stroke() },
-}
-export const drawTimbre: LessonDraw = (p, o) => {
-  const layers = layersOf(o.v), n = layers.length, cracked = o.s.phase === "idle" ? [] : crackedJars(o.c), found = o.s.phase === "play" ? o.s.at[0] ?? 0 : 0, down = fallenOf(o.s)
-  // the lamps of the machine, one for each mistake it takes, and its horn, that beats with the song
-  const gone = o.gone(5)
-  for (let k = 0; k < 5; k++) { const x = 400 + k * 80, off = k < gone; p.oval(x, 214, 15, 15, "#1c2430"); p.oval(x, 214, 11, 11, off ? "#5a3a3a" : "#7be0c3"); if (!off) p.glow(x, 214, 30, "#7be0c3", 0.4) }
-  const beat = Math.min(...layers.map((_, i) => o.lit(i))), thump = o.now ? glowOf(beat, 0.25) : 0
-  for (const s of [-1, 1]) p.put("timbre-horn", 150, 150, g => { disc(g, 0, 0, 66, "#1c2430"); disc(g, 0, 0, 58, "#46566b"); disc(g, 0, 0, 40, "#2a3544"); disc(g, 0, 0, 17, "#8fa3b8") }, 560 + s * 470, 214, { k: 1 + thump * 0.05 })
-  layers.forEach((l, i) => {
-    const x = jarX(i, n) + o.shake * (o.s.missI === i ? 1 : 0.2), on = glowOf(o.lit(i), 0.4), seen = o.now ? on : 0, crack = cracked.includes(i), open = (found >> i & 1) === 1 || (o.s.phase === "clear" && o.c.q.includes(i)), press = hopOf(o.pressed(i), 8, 0.2), y = 400 + down * (20 + noise(i) * 60)
-    p.put(`timbre-jar:${l.icon}:${crack}`, 140, 210, g => {
-      g.beginPath(); g.moveTo(-36, -78); g.lineTo(-36, -62); g.quadraticCurveTo(-58, -54, -58, -30); g.lineTo(-58, 76); g.quadraticCurveTo(-58, 92, -42, 92); g.lineTo(42, 92); g.quadraticCurveTo(58, 92, 58, 76); g.lineTo(58, -30); g.quadraticCurveTo(58, -54, 36, -62); g.lineTo(36, -78); g.closePath()
-      g.fillStyle = "rgba(216,236,240,.34)"; g.fill()
-      g.save(); g.clip(); g.fillStyle = l.color; g.globalAlpha = crack ? 0.25 : 0.72; g.fillRect(-60, -8, 120, 104); g.restore()
-      g.strokeStyle = "#e4f1f3"; g.lineWidth = 5; g.stroke(); g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 6; g.beginPath(); g.moveTo(-44, -20); g.lineTo(-44, 52); g.stroke()
-      g.save(); g.translate(4, 36); ICONS[l.icon](g); g.restore()
-      if (crack) { g.strokeStyle = "#17120f"; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-30, -50); g.lineTo(-8, -18); g.lineTo(-24, 8); g.lineTo(12, 34); g.lineTo(-2, 62); g.lineTo(26, 88); g.moveTo(-8, -18); g.lineTo(26, -34); g.moveTo(12, 34); g.lineTo(48, 24); g.stroke() }
-    }, x, y - press, { a: down * (noise(i) - 0.5) * 1.2, k: (1 + seen * 0.045) * (o.hover === i ? 1.04 : 1) })
-    p.put("timbre-lid", 90, 30, g => { box(g, -40, -10, 80, 20, 6, "#8a5a34", INK, 4) }, x + (open ? 40 : 0), y - 88 - press - (open ? 34 : 0), { a: open ? 0.7 : 0 })
-    if (seen) { p.glow(x, y + 30, 90, l.color, seen * 0.8); for (let k = 0; k < 3; k++) p.oval(x - 30 + k * 30, y - 20 - (1 - seen) * 40 - k * 6, 5, 5, "#fff6e2", seen) }
-    if (open) { p.glow(x, y - 90, 90, l.color, 0.7); p.ring(x, y - 90, 30 + (o.time * 50) % 40, "#fff6e2", 4, 1 - ((o.time * 50) % 40) / 40) }
-  })
-}
-
 // ---------- O rio que treme ----------
 const RIVER = { l: 0, r: 1300, top: 312, bottom: 452 }
 export const drawTuning: LessonDraw = (p, o) => {
@@ -131,38 +95,4 @@ export const drawTuning: LessonDraw = (p, o) => {
   p.put("tuning-bell", 170, 150, g => { g.beginPath(); g.moveTo(70, -8); g.quadraticCurveTo(0, -10, -56, -62); g.lineTo(-56, 62); g.quadraticCurveTo(0, 14, 70, 8); g.closePath(); g.fillStyle = "#e9b949"; g.fill(); g.strokeStyle = "#6b4a1e"; g.lineWidth = 5; g.stroke(); disc(g, -56, 0, 12, "#b9832c", 60) }, SLIDE.l - 150, y + 2)
   if (good > 0) { p.glow(hx, y + 2, 90, "#ffe08a", good); p.arc(hx, y + 2, 52, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, good), "#fff3c9", 8) }
   p.put(`tuning-handle${!!hold}`, 80, 96, g => { box(g, -22, -40, 44, 80, 20, undefined, "#6b4a1e", 17); box(g, -22, -40, 44, 80, 20, undefined, hold ? "#fff3c9" : "#e9b949", 10) }, hx, y + 2, { k: over ? 1.1 : 1 })
-}
-
-// ---------- A neve que escuta ----------
-export const drawDynamics: LessonDraw = (p, o) => {
-  const n = o.edited || o.s.phase !== "idle" ? o.c.q.length : o.v.length as number, playing = o.s.phase === "play", done = o.s.phase === "clear" || o.s.phase === "won" ? 99 : playing ? o.s.at[0] ?? 0 : 0, known = o.edited || o.s.phase === "clear" || o.s.phase === "won" || (o.c.lit && o.s.phase !== "idle"), down = fallenOf(o.s)
-  const hold = o.s.hold, force = hold ? hold.x : 0
-  for (let k = 0; k < n; k++) {
-    const { x, y } = lanternAt(k, n), age = o.lit(LANTERN + k), on = glowOf(age, 0.8), want = o.c.q.length > k ? wantedOf(o.c, k) : 0.5, lit = k < done, asked = playing && k === done
-    p.line(x, y + 42, x, y + 4, INK, 6)
-    // how strong it is asked: the size of the flame
-    const flame = (size: number, alpha: number, color: string) => { const h = 12 + size * 46; p.glow(x, y - 24, 26 + size * 74, "#ffb347", alpha * 0.8); p.put(`dyn-flame:${color}`, 60, 80, g => { g.beginPath(); g.moveTo(0, -38); g.bezierCurveTo(26, -4, 24, 36, 0, 36); g.bezierCurveTo(-24, 36, -26, -4, 0, -38); g.fillStyle = color; g.fill(); disc(g, 0, 16, 8, "#fff6d8", 14) }, x, y - 12 - h / 2 + Math.sin(o.time * 9 + k) * 1.2, { k: h / 74, alpha }) }
-    p.put(`dyn-lantern${lit || on > 0.2}`, 60, 80, g => { box(g, -17, -26, 34, 50, 5, lit || on > 0.2 ? "rgba(255,214,130,.55)" : "rgba(70,84,110,.5)", INK, 4); poly(g, [[-23, -26], [23, -26], [0, -40]], INK); box(g, -21, 22, 42, 8, 3, INK) }, x, y - 8)
-    if (lit) flame(want, 1, "#ff9d3b"); else if (on) flame(want, on, "#ff9d3b"); else if (known) flame(want, 0.4, "#c9b48c")
-    if (asked) {
-      p.put("dyn-here", 30, 22, g => poly(g, [[-11, -8], [11, -8], [0, 9]], "#d8433b", "#fff6e2", 3), x, y - 92 + Math.sin(o.time * 5) * 3)
-      // the strength she has now, growing over the lantern
-      if (hold) { flame(force, 0.95, force > want + (o.v.near as number) / 100 && known ? "#e0604f" : "#ffd24a"); p.ring(x, y - 20, 24 + force * 44, "#fff6e2", 4, 0.8) }
-    }
-  }
-  // the piano, who plays it, and her strength on its side
-  p.put("dyn-piano", 380, 220, g => {
-    poly(g, [[-150, -30], [-40, -96], [140, -104], [150, -34]], "#26303f", "#11151d", 5)
-    box(g, -170, -34, 330, 46, 8, "#1b2330", "#11151d", 5); box(g, -186, -22, 60, 20, 4, "#f7f2e6", "#11151d", 4); g.fillStyle = "#11151d"; for (let k = 0; k < 4; k++) g.fillRect(-178 + k * 14, -22, 6, 11)
-    for (const x of [-140, 40, 138]) box(g, x - 7, 12, 14, 84, 3, "#1b2330", "#11151d", 3)
-    g.strokeStyle = "#d9a441"; g.lineWidth = 3; g.beginPath(); g.moveTo(-30, -88); g.lineTo(120, -94); g.stroke()
-  }, 232, 494, { a: down * 0.05, k: o.hover === 0 ? 1.02 : 1 })
-  const strike = o.pressed(0)
-  p.person("dyn-pianist", personOf("humano-homem", { skin: "#f4c7a1", top: "#3b4a63", band: "#f7f2e6", legs: "#26303f", shoes: "#11151d", hair: { style: "curto", color: "#c98a3d" } }), 26, 578, { tall: 150, pose: [`sit${strike < 0.2 || !!hold}`, () => { const s = humanSit({ skel: "adult" }, 0); return { ...s, armF: { a: strike < 0.2 || hold ? 76 : 62, b: 18 }, armB: { a: 60, b: 24 } } }] })
-  if (hold) { p.rect(90, 380, 260, 16, "#11151d", 0.8); p.rect(93, 383, 254 * force, 10, force > 0.8 ? "#ff9d3b" : "#ffd24a") }
-  if (strike < 0.6) p.ripple(232, 440, 30 + (o.s.rang.get(0)?.x ?? 0.5) * 60, strike, "#fff6e2", 0.6)
-  // the snow that comes down with each mistake, and stays over the piano
-  const gone = o.gone(5), falling = o.s.missT < 1 && o.s.missI >= 0 && (playing || o.s.phase === "broken") ? 1 - o.s.missT : 0
-  for (let k = 0; k < gone; k++) for (let j = 0; j < 6; j++) { const last = k === gone - 1 && o.s.missI >= 0 ? ease(o.s.missT / 0.9) : 1, x = 60 + j * 66 + noise(k * 7 + j) * 30, y = 604 - k * 27 - noise(j + k) * 14; p.oval(mixN(700 + j * 40, x, last), mixN(330, y, last), 58, 24 + noise(j * 3 + k) * 9, k % 2 ? "#eef3f7" : "#ffffff") }
-  if (falling) for (let k = 0; k < 14; k++) p.oval(760 - (1 - falling) * 560 + noise(k) * 180, 300 + (1 - falling) * 230 + noise(k + 30) * 70, 9 + noise(k + 3) * 12, 9 + noise(k + 3) * 10, "#ffffff", clamp01(falling * 1.6))
 }

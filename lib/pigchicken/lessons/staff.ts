@@ -1,7 +1,8 @@
-// As ovelhas na pauta (Leipzig 1723): a fence of five wires is a staff and each sheep a note on it. She plays their
-// notes on the bells under the fence, from left to right; the flute counts too. A wrong one snaps a wire.
+// As ovelhas na pauta (Leipzig 1723): a fence of five wires is a staff. One sheep comes at a time, sings its note and has
+// its name on it, and she presses the wire, or the gap between two wires, where that note lives. In their places they
+// are the tune, from left to right. With help every place has its name on the post; later, only the clef's own.
 import { msg } from '../../i18n'
-import { MAJOR, degreeMidi, gapField, note, pick } from './tones'
+import { MAJOR, degreeMidi, note, pick } from './tones'
 import type { Cue, LessonGame, LessonValues } from './types'
 
 // nine places, from the lowest line to the highest: the note of the first one in each clef, by its degree over C
@@ -9,27 +10,31 @@ const CLEFS = { treble: { low: 2, octave: 60 }, bass: { low: 4, octave: 36 } } a
 export const PLACES = 9
 /** The note of a place on the staff (0: the lowest line, 1: the space over it, and so on). */
 export const placeMidi = (v: LessonValues, place: number) => { const c = CLEFS[v.clef as keyof typeof CLEFS]; return degreeMidi(c.octave, MAJOR, c.low + place) }
-export const STAFF = { bottom: 366, gap: 26, l: 250, r: 1060 } // the lowest wire, and px from one place to the next
+export const STAFF = { bottom: 424, gap: 34, l: 330, r: 1010 } // the lowest wire, px from one place to the next, and where the tune goes
 export const placeY = (place: number) => STAFF.bottom - place * STAFF.gap
 export const sheepX = (k: number, n: number) => STAFF.l + (k + 0.5) * (STAFF.r - STAFF.l) / n
-export const bellX = (i: number) => 250 + i * 87
+/** The place the clef itself names: Sol, or Fá. */
+export const clefPlace = (v: LessonValues) => v.clef === 'bass' ? 6 : 2
 const placesOf = (v: LessonValues) => Array.from({ length: PLACES }, (_, i) => i).filter(i => v.where === 'both' || (i % 2 === 0) === (v.where === 'lines'))
-/** A sheep lights by its place in the row. */
+// the tune of the Menuet below, as far as it stays on the nine places
+const TUNES = [[6, 2, 3, 4, 5], [7, 5, 6, 7], [5, 6, 5, 4, 3], [4, 5, 4, 3, 2]]
+/** The sheep that sings now lights with this; once they all stand in their places, each by its own after it. */
 export const SHEEP = 100
 export const staff: LessonGame = {
-  id: 'staff', label: msg('As ovelhas na pauta'), size: { w: 1200, h: 600 }, hub: { x: 600, y: 170 },
-  base: { rounds: 4, maxRounds: 10, misses: 5, lights: 1, again: 10 },
+  id: 'staff', label: msg('As ovelhas na pauta'), size: { w: 1200, h: 600 }, above: 90, hub: { x: 670, y: 90 },
+  base: { rounds: 4, maxRounds: 10, misses: 5, lights: 2, again: 7 }, ask: true,
   fields: [
-    { kind: 'range', key: 'length', label: msg('Ovelhas na primeira rodada'), min: 2, max: 10, value: 4 },
-    { kind: 'range', key: 'grow', label: msg('Ovelhas a mais por rodada'), min: 0, max: 3, value: 1 },
-    { kind: 'select', key: 'where', label: msg('Onde elas ficam'), group: 'music', value: 'both', options: { both: msg('Nos arames e entre eles'), lines: msg('Só nos arames'), spaces: msg('Só entre os arames') } },
+    { kind: 'select', key: 'tune', label: msg('Melodia'), group: 'music', value: 'minuet', options: { minuet: msg('Minueto em Sol'), random: msg('Sorteada') } },
+    { kind: 'range', key: 'length', label: msg('Ovelhas na primeira rodada'), min: 2, max: 10, value: 4, when: v => v.tune === 'random' },
+    { kind: 'range', key: 'grow', label: msg('Ovelhas a mais por rodada'), min: 0, max: 3, value: 1, when: v => v.tune === 'random' },
+    { kind: 'select', key: 'where', label: msg('Onde elas ficam'), group: 'music', value: 'both', options: { both: msg('Nos arames e entre eles'), lines: msg('Só nos arames'), spaces: msg('Só entre os arames') }, when: v => v.tune === 'random' },
+    { kind: 'range', key: 'leap', label: msg('Maior salto entre duas notas'), group: 'music', min: 1, max: 8, value: 3, when: v => v.tune === 'random' },
     { kind: 'select', key: 'clef', label: msg('Clave da pauta'), group: 'music', value: 'treble', options: { treble: msg('Clave de Sol'), bass: msg('Clave de Fá') } },
-    { kind: 'range', key: 'leap', label: msg('Maior salto entre duas notas'), group: 'music', min: 1, max: 8, value: 3 },
-    gapField(0.5),
-    { kind: 'select', key: 'names', label: msg('Escrito nos sinos'), group: 'help', value: 'letters', options: { letters: msg('Nome da nota'), none: msg('Nada') } },
+    { kind: 'check', key: 'names', label: msg('Nome da nota na ovelha'), hint: msg('Sem o nome, só o som diz qual é a nota.'), group: 'help', value: true },
     { kind: 'check', key: 'flute', label: msg('Flauta também responde'), value: true },
   ],
   question: (v, round, rand) => {
+    if (v.tune === 'minuet') return [...TUNES[round % TUNES.length]]
     const at = placesOf(v), n = Math.min(12, (v.length as number) + round * (v.grow as number)), leap = Math.max(1, Math.round((v.leap as number) / (v.where === 'both' ? 1 : 2)))
     let k = pick(rand, at.length)
     return Array.from({ length: n }, () => {
@@ -38,14 +43,15 @@ export const staff: LessonGame = {
       return here
     })
   },
-  // (after the rounds with help the sheep are silent: only where they stand says the note)
-  demo: c => c.q.map((p, k) => ({ at: 0.4 + k * (c.v.gap as number), i: SHEEP + k, ...(c.lit ? { s: note('oboe', placeMidi(c.v, p), (c.v.gap as number) * 0.9, 0.6) } : {}) })),
-  demoTime: c => 0.7 + c.q.length * (c.v.gap as number),
-  spots: () => Array.from({ length: PLACES }, (_, i) => ({ i, x: bellX(i), y: 500, w: 84, h: 150 })),
+  // the sheep that is asked now comes and sings (s.at: how many are in their places)
+  demo: c => { const place = c.q[c.s.at[0] ?? 0]; return place === undefined ? [] : [{ at: c.s.phase === 'show' ? 1.1 : 0.35, i: SHEEP, s: note('oboe', placeMidi(c.v, place), 0.8, 0.7) }] },
+  demoTime: c => c.s.phase === 'show' ? 1.8 : 1.2,
+  // (Usar: the farther to the right she stands, the higher the place)
+  spots: () => Array.from({ length: PLACES }, (_, i) => ({ i, x: 670, y: placeY(i), w: 900, h: STAFF.gap, from: 270 + i * 100 })),
   press: (c, i) => { if (c.q[c.s.at[0]] !== i) return 'miss'; c.s.at[0]++; return c.s.at[0] >= c.q.length ? 'done' : 'ok' },
-  sound: (c, i) => [note('flute', placeMidi(c.v, i), 0.6, 0.8), note('bells', placeMidi(c.v, i) + 12, 0.4, 0.3)],
-  reward: c => c.q.map((p, k) => ({ at: k * 0.3, i: SHEEP + k, s: [note('oboe', placeMidi(c.v, p), 0.32, 0.6), note('bassoon', placeMidi(c.v, p) - 12, 0.32, 0.45)] })),
-  rewardTime: c => c.q.length * 0.3 + 0.7,
+  sound: (c, i) => [note('flute', placeMidi(c.v, i), 0.6, 0.8), note('harp', placeMidi(c.v, i), 0.6, 0.5)],
+  reward: c => c.q.map((p, k) => ({ at: k * 0.34, i: SHEEP + 1 + k, s: [note('oboe', placeMidi(c.v, p), 0.36, 0.65), note('bassoon', placeMidi(c.v, p) - 12, 0.36, 0.45)] })),
+  rewardTime: c => c.q.length * 0.34 + 0.8,
   finale: () => MINUET,
   solve: c => c.s.at[0] < c.q.length ? { i: c.q[c.s.at[0]], x: 0 } : null,
   hear: (c, voice, midi) => {

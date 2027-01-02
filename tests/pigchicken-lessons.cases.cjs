@@ -24,7 +24,7 @@ function play(g, v, { stop = s => s.phase === 'won' && s.t > 2, seconds = 400, p
     if (s.phase !== 'play' || (wait -= DT) > 0) continue
     const c = core.ctxOf(g, v, s), next = g.solve(c)
     if (!next || (next.at !== undefined && next.at > s.t)) continue
-    assert.ok(g.spots(c).some(o => o.i === next.i), `${g.id}: ${next.i} can be pressed`)
+    assert.ok(g.spots(c).some(o => o.i === next.i || (o.hold === 'swell' && o.i + 1 === next.i)), `${g.id}: ${next.i} can be pressed`)
     let i = next.i, x = next.at === undefined ? next.x : s.t
     if (wrong(s)) {
       // (in time, nobody goes on after the first press; else any other target, or the farthest strength)
@@ -110,6 +110,47 @@ test('the flute answers the sheep, in any octave; another instrument does not', 
   const s = { ...core.newLesson(), phase: 'play', seed: 5, at: [0] }, c = core.ctxOf(g, v, s)
   assert.equal(g.hear(c, 'flute', placeMidi(v, c.q[0]) + 12), c.q[0]); assert.equal(g.hear(c, 'sax', placeMidi(v, c.q[0])), -1)
 })
+test('chords: the voices that go out are the only windows that close the chord, and a wrong one costs a mistake', () => {
+  const g = LESSONS.chords, { v } = defaultLesson('chords'), { chordOf, staying, outOf } = loadTs('lib/pigchicken/lessons/chords.ts')
+  for (let round = 0; round < core.roundsOf(g, v); round++) {
+    const s = { ...core.newLesson(), phase: 'play', seed: 9, round, at: [] }, c = core.ctxOf(g, v, s), all = chordOf(c).slice().sort((a, b) => a - b)
+    assert.deepEqual(all.slice(1).map((h, k) => h - all[k]), all.slice(1).map(() => 2), 'one house between two voices')
+    assert.equal(outOf(c).length, round < 2 ? 1 : 2); assert.equal(g.press(c, staying(c)[0], 0), 'none')
+    assert.equal(g.press(c, all[0] + 1, 0), 'miss')
+    assert.deepEqual(outOf(c).map(h => g.press(c, h, 0)), outOf(c).map((_, k, l) => k === l.length - 1 ? 'done' : 'ok'))
+  }
+})
+test('interval: the bridge is as long as the two notes are apart, and only that length gets across', () => {
+  const g = LESSONS.interval, { v } = defaultLesson('interval'), { stonesAt, STONES } = loadTs('lib/pigchicken/lessons/interval.ts')
+  assert.equal(stonesAt(0), 1); assert.equal(stonesAt(1), STONES)
+  for (let seed = 1; seed < 9; seed++) for (const off of [-1, 0, 1]) {
+    const s = { ...core.newLesson(), phase: 'play', seed, at: [] }, c = core.ctxOf(g, v, s), { i, x } = g.solve(c), n = stonesAt(x) + off
+    if (n < 1 || n > STONES) continue
+    assert.equal(g.press(c, i, (n - 0.5) / STONES), off ? 'miss' : 'done', `${n} stones`)
+  }
+})
+test('dynamics: holding grows, letting go fades; a pass with a dark lantern is one mistake', () => {
+  const g = LESSONS.dynamics, { v } = defaultLesson('dynamics'), { strengthAt, passTime } = loadTs('lib/pigchicken/lessons/dynamics.ts')
+  const s = { ...core.newLesson(), phase: 'play', seed: 3, at: g.start(core.ctxOf(g, v, { ...core.newLesson(), phase: 'play', seed: 3 })) }, i = g.spots(core.ctxOf(g, v, s))[0].i
+  s.t = 0.2; core.pressLesson(g, v, s, i, 0.2); s.t = 1
+  const c = core.ctxOf(g, v, s), up = strengthAt(c, 1).level; assert.ok(up > strengthAt(c, 0.5).level && up > 0.3)
+  core.pressLesson(g, v, s, i + 1, 1); assert.ok(strengthAt(core.ctxOf(g, v, s), 1.3).level < up)
+  const long = passTime(c); while (s.t < long * 1.9) core.stepLesson(g, v, s, DT, 1, true, 0, rand())
+  assert.equal(s.phase, 'play'); assert.equal(s.misses, 1)
+})
+test('contour: no two buses have the same line, and one of them is the drum’s', () => {
+  const g = LESSONS.contour, { v } = defaultLesson('contour'), { busLine, busCount } = loadTs('lib/pigchicken/lessons/contour.ts')
+  for (let seed = 1; seed < 30; seed++) for (let round = 0; round < v.rounds; round++) {
+    const s = { ...core.newLesson(), phase: 'play', seed, round, at: [0] }, c = core.ctxOf(g, v, s), n = busCount(c)
+    const shapes = Array.from({ length: n }, (_, b) => busLine(c, b).slice(1).map((l, k) => Math.sign(l - busLine(c, b)[k])).join())
+    assert.equal(new Set(shapes).size, n, `seed ${seed}, round ${round}`); assert.ok(g.solve(c).i < n)
+  }
+})
+test('timbre: one sound at first, then more, and one jar at least is silent', () => {
+  const g = LESSONS.timbre, { v } = defaultLesson('timbre')
+  const many = Array.from({ length: v.rounds }, (_, round) => core.ctxOf(g, v, { ...core.newLesson(), seed: 4, round }).q.length)
+  assert.deepEqual(many, [1, 1, 2, 2, 3])
+})
 test('Uma escala é uma escada: every stair adds up to the octave', () => {
   for (const [k, { steps }] of Object.entries(loadTs('lib/pigchicken/lessons/scale.ts').STAIRS)) assert.equal(steps.reduce((a, b) => a + b, 0), 12, k)
 })
@@ -151,7 +192,7 @@ test('clave: a right stroke lights its lamp green, a wrong one the lamp it fell 
   assert.deepEqual(off.press(8 * step).at(-1), { kind: 'miss', mark: 8 }); assert.equal(off.s.misses, 1); assert.equal(off.s.marks.get(8).good, false)
 })
 test('clave: each mistake is one of "Erros até quebrar", and the last of them breaks it', () => {
-  const step = 30 / 132, { g, v, s, press } = claveAt(8 * step, { misses: 10 })
+  const step = 30 / 132, { s, press } = claveAt(8 * step, { misses: 10 })
   for (let i = 1; i <= 10; i++) { assert.equal(s.phase, 'play'); press(s.t); assert.equal(s.misses, i) }
   assert.equal(s.phase, 'broken')
 })

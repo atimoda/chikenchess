@@ -24,12 +24,13 @@ export type LessonField = FieldBase & (
 export type LessonParams = { game: LessonId; v: LessonValues; clear: WinEvent; win: WinEvent }
 
 // ---------- what sounds ----------
-/** v: a voice of the game's synth; vox: a sung sample; kit: a row of a zone's kit; drum: the synth's own drums. */
-export type Sound =
+/** v: a voice of the game's synth; vox: a sung sample; kit: a row of a zone's kit; drum: the synth's own drums.
+ *  after: s it waits, in what a press plays (a press may answer with a whole phrase). */
+export type Sound = { after?: number } & (
   | { v: VoiceId; m: number; d?: number; g?: number }
   | { vox: 'aah' | 'ooh' | 'doo' | 'bom'; m: number; g?: number }
   | { kit: KitId; row: DrumRow; g?: number }
-  | { drum: Drum; g?: number }
+  | { drum: Drum; g?: number })
 /** Something that sounds and lights up at a moment: `i` is what lights (a target, a lamp: the game's own number). */
 export type Cue = { at: number; i?: number; s?: Sound | readonly Sound[] }
 /** A note that goes on: its pitch may move (midi with decimals). */
@@ -37,8 +38,9 @@ export type Drone = { v: VoiceId; m: number; g: number }
 
 // ---------- what is pressed ----------
 /** A target: its box round its middle, in px of the element. from: where she has to stand for Usar (its middle, without
- *  it). hold: it is held: `charge` gains strength while it is, `slide` follows the pointer between l and r. */
-export type Spot = { i: number; x: number; y: number; w: number; h: number; round?: boolean; from?: number; hold?: 'charge' | 'slide'; l?: number; r?: number }
+ *  it). hold: it is held: `charge` gains strength while it is, `slide` follows the pointer between l and r, `swell` is a game
+ *  in time told when it is taken (pressed as i) and when it is let go (pressed as i + 1). */
+export type Spot = { i: number; x: number; y: number; w: number; h: number; round?: boolean; from?: number; hold?: 'charge' | 'slide' | 'swell'; l?: number; r?: number }
 
 // ---------- the state ----------
 // idle: nobody has come · show: the round is played for them · play: they answer · clear: the round done · broken: too
@@ -88,6 +90,8 @@ export type LessonGame = {
   /** what listening plays, and how long it is (0: the round starts at once) */
   demo(c: Ctx): readonly Cue[]
   demoTime(c: Ctx): number
+  /** it asks one thing after another: what listening plays is heard again after each answer */
+  ask?: boolean
   /** a game in time: what plays under the answer, one lap after another */
   loop?(c: Ctx, lap: number): { time: number; cues: readonly Cue[] }
   spots(c: Ctx): readonly Spot[]

@@ -36,6 +36,8 @@ type House = [x: number, w: number, h: number, more?: Partial<HouseParams>]
 export type LessonPhase = {
   /** name: "[year] [city] - [the game]", like every phase of the campaign */
   id: string; name: string; city: string; game: LessonId; values?: LessonValues
+  /** no house or tree shows behind the game, whose own scenery fills its place: a square in the street */
+  open?: boolean
   sky: Partial<SkyParams>; ground: GroundBiome; rails?: boolean
   trees?: readonly Tree[]
   /** a row of houses across the street: their style, how far back, and each one */
@@ -69,23 +71,23 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 60, bpm: 100, color: '#e0705a' },
   },
   {
-    id: '5e7a0c11-0017-4e5a-9c0d-ec5a3b1e0017', name: '1961 Nova York - Quatro vozes na esquina', city: 'new-york-1961', game: 'chords',
+    id: '5e7a0c11-0017-4e5a-9c0d-ec5a3b1e0017', name: '1961 Nova York - Quatro vozes na esquina', city: 'new-york-1961', game: 'chords', open: true,
     sky: sky(19.4, [[0, '#1f2b52'], [0.4, '#40538a'], [0.68, '#8f7fa8'], [0.88, '#e09a86'], [1, '#e8a070']], { light: 90 }), ground: 'paving',
     trees: [['plane', 1220, 0.86], ['plane', 3260, 0.9], ['plane', 4700, 0.92]],
     houses: { style: 'town', depth: 0.22, walls: ['#7e4a44', '#6f5560', '#8a5f4a', '#59627a'], roofs: ['#3a2f3a', '#443040'], look: { texture: 'brick', roof: 'flat', pitch: 8, floors: 4, shop: 'none', sign: '', balcony: false, shutters: false, wear: 34 }, row: row(-200, 0, [[520, 760], [470, 700], [560, 800], [480, 730], [540, 780], [500, 700], [560, 790], [470, 740], [520, 700], [500, 780], [560, 730]]) },
     lamps: { x: [1480, 3420, 4400], color: '#ffd9a0', intensity: 90 },
-    who: { name: 'Porteiro', breed: 'humano-zelador', lines: ['Toda noite eles cantam aí embaixo. Quatro, sem instrumento nenhum.', 'Cada um segura uma nota e ninguém sai do lugar.', 'Um deles anda perdido. Vai pisando até o acorde fechar.'], barks: ['Abaixa isso! Não, espera. Continua.', 'Falta uma voz.'] },
+    who: { name: 'Porteiro', breed: 'humano-zelador', lines: ['Quatro vozes, e uma delas sempre para no meio da música.', 'Escuta o acorde inteiro. Depois bate na janela de quem falta.', 'Repara nas casas: entre uma voz e outra sempre fica um vizinho calado.'], barks: ['Falta uma voz. Está ouvindo o buraco?', 'Pula uma casa. Sempre pula uma.'] },
     zone: { root: 60, bpm: 92, color: '#ff8f6b' }, mountains: { show: false },
     skyline: { depth: 72, haze: 55, height: 190, heightVar: 60, width: 90, gap: 8, lit: 34, wall: '#3b456e', wallAmount: 60, light: '#ffdf9a' },
   },
   {
-    id: '5e7a0c11-0018-4e5a-9c0d-ec5a3b1e0018', name: '1723 Leipzig - Ovelhas na pauta', city: 'leipzig-1723', game: 'staff',
+    id: '5e7a0c11-0018-4e5a-9c0d-ec5a3b1e0018', name: '1723 Leipzig - Ovelhas na pauta', city: 'leipzig-1723', game: 'staff', open: true,
     sky: sky(8.6, [[0, '#6fa3c4'], [0.4, '#a9c9cf'], [0.7, '#e9e2bd'], [1, '#f2cf9b']]), ground: 'meadow',
     trees: [['oak', 180, 0.8, 0.3], ['oak', 1140, 1.05], ['birch', 1440, 0.9], ['oak', 3240, 1.08], ['birch', 3560, 0.95], ['oak', 4700, 1.1], ['oak', 5300, 0.9, 0.2]],
     houses: { style: 'storybook', depth: 0.5, walls: ['#d9c7a2', '#c9a48a', '#b7bfa6'], roofs: ['#8a4c3c', '#6f4538'], look: { floors: 2, windows: 2, roof: 'gable' }, row: [[300, 330, 430], [660, 300, 400], [3500, 340, 440], [3870, 300, 390], [4800, 330, 430]] },
     props: [['fence', 820], ['fence', 3700], ['garden', 5000]],
     racks: [['flute', 1330]],
-    who: { name: 'Pastora', breed: 'humano-menina', lines: ['Cada fio da cerca é um som. O vão entre dois fios também.', 'Ovelha mais alta, sino mais agudo. Elas pulam na ordem.', 'Pode tocar os sinos, ou responder com a flauta.'], barks: ['Uma linha, um vão, uma linha.', 'Aquela ali é teimosa.'] },
+    who: { name: 'Pastora', breed: 'humano-menina', lines: ['Cada ovelha sabe cantar uma nota só. O nome vai escrito na lã.', 'Cada arame da cerca é a casa de uma nota. O vão entre dois arames também.', 'Aperta na cerca o lugar onde ela mora. Todas no lugar, sai a música.'], barks: ['Mais alto na cerca, mais agudo o canto.', 'Arame, vão, arame, vão. Um degrau de cada vez.'] },
     zone: { root: 60, bpm: 88, color: '#8ba35d' }, mountains: { ranges: 2, height: 60, rough: 20, tint: '#6d8a72', tintAmount: 55, shape: 12 },
   },
   {
@@ -98,12 +100,12 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     skyline: { depth: 70, haze: 65, height: 150, heightVar: 55, width: 110, gap: 12, roof: 60, antenna: 30, lit: 22, wall: '#5a4a58', wallAmount: 55, light: '#ffcf8a' },
   },
   {
-    id: '5e7a0c11-0020-4e5a-9c0d-ec5a3b1e0020', name: '1991 Tóquio - Sons nos vidros', city: 'tokyo', game: 'timbre',
+    id: '5e7a0c11-0020-4e5a-9c0d-ec5a3b1e0020', name: '1991 Tóquio - Sons nos vidros', city: 'tokyo', game: 'timbre', open: true,
     sky: sky(20.2, [[0, '#141b3a'], [0.45, '#2c3468'], [0.75, '#5a4a88'], [1, '#a8628e']], { light: 80, starCount: 40 }), ground: 'paving',
     trees: [['plum', 1200, 0.85], ['plum', 3260, 0.9], ['plum', 4680, 0.95]],
     houses: { style: 'town', depth: 0.22, walls: ['#4a5070', '#5a4866', '#3f5a6a', '#64506a'], roofs: ['#262a44', '#2f2840'], look: { texture: 'smooth', roof: 'flat', pitch: 8, floors: 4, windows: 5, shutters: false, balcony: false, wear: 8 }, row: row(-200, 12, [[420, 800], [360, 690], [460, 860], [380, 720], [430, 820], [360, 700], [470, 880], [400, 740], [420, 830], [380, 700], [450, 860], [400, 760], [420, 820]]).map(([x, w, h], i) => [x, w, h, TOKYO_SHOPS[i % TOKYO_SHOPS.length]]) },
     lamps: { x: [1420, 3420, 4400], color: '#bfe4ff', intensity: 90 },
-    who: { name: 'Técnica de som', breed: 'humano-mulher', lines: ['Cada vidro guarda um som só. Ninguém ouve mais nada sozinho.', 'A máquina toca todos juntos e depois tira um.', 'Diz pra ela qual foi embora.'], barks: ['Fecha os olhos.', 'Sumiu. Ouviu?'] },
+    who: { name: 'Técnica de som', breed: 'humano-mulher', lines: ['Cada vidro guarda um instrumento. A máquina toca alguns de cada vez.', 'Escuta o que está tocando e abre os vidros desses instrumentos.', 'As bolinhas lá em cima dizem quantos são.'], barks: ['Separa com o ouvido. Um de cada vez.', 'O grave é sempre o mais tímido.'] },
     zone: { root: 60, bpm: 104, color: '#6fd8b8' }, mountains: { show: false },
     skyline: { depth: 66, haze: 40, height: 230, heightVar: 60, width: 80, gap: 6, lit: 55, antenna: 35, wall: '#2a2f5a', wallAmount: 60, light: '#ffb6d9' },
   },
@@ -117,12 +119,12 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 57, bpm: 96, color: '#c79a62' }, mountains: { ranges: 2, height: 55, rough: 45, tint: '#a07a68', tintAmount: 60, shape: 33 },
   },
   {
-    id: '5e7a0c11-0022-4e5a-9c0d-ec5a3b1e0022', name: '1982 Lagos - Tambor que fala', city: 'lagos-1982', game: 'contour',
+    id: '5e7a0c11-0022-4e5a-9c0d-ec5a3b1e0022', name: '1982 Lagos - Tambor que fala', city: 'lagos-1982', game: 'contour', open: true,
     sky: sky(15.8, [[0, '#4a90b0'], [0.4, '#93c0b6'], [0.7, '#f2cf8c'], [1, '#ee9a5a']]), ground: 'gouacheOrange',
     trees: [['baobab', 260, 0.8, 0.3], ['palm', 1160, 1], ['baobab', 1500, 0.72, 0.16], ['palm', 3260, 1.04], ['baobab', 3620, 0.95], ['palm', 4680, 1.08], ['palm', 5260, 0.94]],
     houses: { style: 'stacked', depth: 0.3, walls: ['#d9a441', '#2f8a7f', '#c8614a', '#4a86a8'], roofs: ['#7a4a3a', '#5a4a48'], look: { floors: 2, texture: 'corrugated' }, row: [[-100, 420, 520], [430, 380, 460], [930, 420, 540], [3000, 400, 500], [3500, 430, 540], [4500, 400, 480], [4980, 430, 530]] },
     props: [['banana', 5320]],
-    who: { name: 'Radialista', breed: 'humano-mulher', lines: ['Lá no morro o tambor está dando a notícia. Sem palavra nenhuma.', 'A voz sobe, desce ou fica. É só isso que ele diz.', 'Repete o caminho dela, que eu ponho no ar.'], barks: ['Subiu? Desceu?', 'Estamos quase no ar.'] },
+    who: { name: 'Radialista', breed: 'humano-mulher', lines: ['Aquele tambor fala sem palavra nenhuma. A voz dele só sobe, desce ou fica.', 'Cada ônibus tem um desenho pintado. Um deles é o caminho que a voz fez.', 'Aperta o ônibus certo que o pessoal embarca.'], barks: ['Subiu? Desceu? Ou ficou?', 'Desenha com o dedo enquanto escuta.'] },
     zone: { root: 57, bpm: 108, color: '#d9a441' }, mountains: { ranges: 2, height: 70, rough: 25, tint: '#5f8f6a', tintAmount: 60, shape: 51 },
   },
   {
@@ -135,31 +137,30 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 58, bpm: 84, color: '#79b3b8' }, mountains: { show: false }, settings: { fireflies: { amount: 24, lightRadius: 60 } },
   },
   {
-    id: '5e7a0c11-0024-4e5a-9c0d-ec5a3b1e0024', name: '1725 Veneza - Pontes que cantam', city: 'venice-1725', game: 'interval',
+    id: '5e7a0c11-0024-4e5a-9c0d-ec5a3b1e0024', name: '1725 Veneza - Pontes que cantam', city: 'venice-1725', game: 'interval', open: true,
     sky: sky(16, [[0, '#6b9fc0'], [0.4, '#a9c4c4'], [0.7, '#f0d6ae'], [1, '#eeb08a']]), ground: 'paving',
     houses: { style: 'ornamental', depth: 0.3, walls: ['#d99a7a', '#e0bd8a', '#c98a86', '#cfc3a4'], roofs: ['#9a5a44', '#8a4c40'], look: { roof: 'hip', pitch: 12, floors: 3, windowShape: 'arch', shutters: true, wear: 52 }, row: row(-160, 4, [[400, 640], [460, 720], [380, 600], [440, 690], [400, 640], [470, 730], [390, 610], [450, 700], [400, 650], [460, 720], [380, 620], [440, 690], [420, 650]]) },
     lamps: { x: [1300, 3480, 4400], color: '#ffe0a8', intensity: 60 },
-    racks: [['violin', 1440]],
-    who: { name: 'Violinista', breed: 'humano-homem', lines: ['Duas notas são duas margens. O que importa é a distância.', 'Conta as pedras da primeira até a segunda. As duas entram na conta.', 'Serve pisar na pedra ou tocar a nota no violino.'], barks: ['Terça. Ou quarta?', 'O gondoleiro passa quando a ponte fecha.'] },
+    who: { name: 'Violinista', breed: 'humano-homem', lines: ['Lá do outro lado tem alguém tocando. Entre a minha nota e a dele tem uma ponte.', 'Segura, e a ponte cresce uma pedra por nota. Solta quando ela chegar na nota dele.', 'Nota perto, ponte curta. Nota longe, ponte comprida. Quando a neblina desce, só o ouvido mede.'], barks: ['Canta junto, que você não erra.', 'Curta demais molha o pé.'] },
     zone: { root: 62, bpm: 80, color: '#2f7f86' }, mountains: { show: false },
     skyline: { depth: 74, haze: 70, height: 60, heightVar: 50, width: 80, gap: 12, antenna: 0, lit: 8, wall: '#d9b79a', wallAmount: 60 },
   },
   {
-    id: '5e7a0c11-0025-4e5a-9c0d-ec5a3b1e0025', name: '1869 Copenhague - Neve que escuta', city: 'copenhagen-1869', game: 'dynamics',
+    id: '5e7a0c11-0025-4e5a-9c0d-ec5a3b1e0025', name: '1869 Copenhague - Voo do cisne', city: 'copenhagen-1869', game: 'dynamics', open: true,
     sky: sky(15.6, [[0, '#33486e'], [0.4, '#6d86a8'], [0.72, '#c3c6d2'], [1, '#e6c3ae']], { light: 95 }), ground: 'snow',
     trees: [['pine', 220, 0.86, 0.3], ['pine', 1120, 1.1], ['pine', 1440, 0.9], ['pine', 3260, 1.05], ['pine', 3580, 1.18], ['pine', 4680, 1.1], ['pine', 5220, 1]],
     houses: { style: 'nordic', depth: 0.34, walls: ['#a8564a', '#c9a25a', '#5a7f92', '#8a9a84'], roofs: ['#e4ebf1', '#d5dfe8'], look: { floors: 2, glass: 'warm' }, row: [[-100, 400, 520], [380, 380, 480], [860, 400, 540], [3380, 400, 520], [3860, 380, 500], [4760, 400, 530], [5240, 390, 490]] },
     lamps: { x: [1290, 3440, 4400], color: '#ffdca6', intensity: 90 },
-    who: { name: 'Acendedor de lampiões', breed: 'humano-zelador', lines: ['Lampião longe só acende com nota forte. O de perto se apaga com ela.', 'Quanto mais tempo segura, mais forte sai.', 'Cuidado com o morro. A neve escuta tudo.'], barks: ['Piano. Piano...', 'Agora sim, com força.'] },
+    who: { name: 'Acendedor de lampiões', breed: 'humano-zelador', lines: ['Aquele cisne voa na força da música. Forte, ele sobe. Fraco, ele desce.', 'Segura e a música cresce. Solta e ela vai sumindo.', 'Passa na altura de cada lampião que ele acende.'], barks: ['Crescendo... agora deixa cair.', 'Não é pressa. É força.'] },
     zone: { root: 60, bpm: 76, color: '#cfdce6' }, mountains: { ranges: 3, height: 90, snow: 80, tint: '#8296b4', tintAmount: 40, shape: 8 },
     settings: { snowfall: { amount: 26, size: 100, speed: 70, wind: 10, opacity: 80 } },
   },
   {
-    id: '5e7a0c11-0026-4e5a-9c0d-ec5a3b1e0026', name: '1930 Kalamata - Roda que manca', city: 'kalamata-1930', game: 'meter',
+    id: '5e7a0c11-0026-4e5a-9c0d-ec5a3b1e0026', name: '1930 Kalamata - Passo longo, passo curto', city: 'kalamata-1930', game: 'meter', open: true,
     sky: sky(16, [[0, '#4f93bb'], [0.4, '#9cc6cc'], [0.7, '#f3dcae'], [1, '#f0a878']]), ground: 'gouachePeach',
     trees: [['cypress', 240, 0.9, 0.24], ['cypress', 1120, 1], ['oak', 1440, 0.84], ['cypress', 3220, 1.02], ['oak', 3560, 0.88], ['cypress', 4620, 1], ['cypress', 4860, 0.86], ['oak', 5260, 0.9]],
     houses: { style: 'garden', depth: 0.42, walls: ['#f2ead8', '#ebe0c8', '#f4eee0'], roofs: ['#b0603f', '#3f7f98'], look: { floors: 1, windows: 2, doorShape: 'arch' }, row: [[-60, 400, 380], [430, 380, 340], [900, 390, 400], [3080, 400, 380], [3560, 390, 350], [4540, 400, 390], [5020, 380, 340]] },
-    who: { name: 'Dançarina', breed: 'humano-mulher', lines: ['Um passo comprido e dois curtos. Três, dois, dois.', 'Quem conta igual tropeça. A roda manca de propósito.', 'Bate no começo de cada passo.'], barks: ['Loooongo, curto, curto.', 'Sete. Não oito.'] },
+    who: { name: 'Dançarina', breed: 'humano-mulher', lines: ['Nossa dança tem um passo longo e dois curtos. Loooongo, curto, curto.', 'Cada pedra é um passo. Longe uma da outra, o passo demora. Perto, é ligeiro.', 'Bate o pé toda vez que a gente cair numa pedra.'], barks: ['Loooongo, curto, curto.', 'Três, dois, dois. Dá sete.'] },
     zone: { root: 62, bpm: 120, color: '#e2a336' }, mountains: { ranges: 3, height: 95, rough: 60, tint: '#7f8fa8', tintAmount: 50, shape: 27 },
     settings: { seagulls: { amount: 10, height: 60, style: 'clean' } as PatioSettings['seagulls'] },
   },
@@ -172,12 +173,12 @@ export const LESSON_PHASES_LIST: readonly LessonPhase[] = [
     zone: { root: 62, bpm: 88, scale: 'harmonicMinor', chordScale: 'harmonicMinor', color: '#d9c08c' }, mountains: { ranges: 2, height: 60, rough: 10, peak: 'wave', tint: '#c9a06a', tintAmount: 65, shape: 5 },
   },
   {
-    id: '5e7a0c11-0028-4e5a-9c0d-ec5a3b1e0028', name: '1935 Ubud - Metade para cada um', city: 'ubud-1935', game: 'hocket',
+    id: '5e7a0c11-0028-4e5a-9c0d-ec5a3b1e0028', name: '1935 Ubud - Metade para cada um', city: 'ubud-1935', game: 'hocket', open: true,
     sky: sky(8, [[0, '#5a8fb0'], [0.4, '#a3c4bc'], [0.7, '#f3d8ae'], [1, '#f0ab8c']], { haze: 55 }), ground: 'meadow',
     trees: [['palm', 220, 0.8, 0.3], ['tule', 1500, 0.55, 0.2], ['palm', 1180, 1], ['palm', 3240, 1.04], ['tule', 3560, 0.6, 0.2], ['palm', 4660, 1.06], ['palm', 5280, 1]],
     houses: { style: 'folk', depth: 0.4, walls: ['#b5654a', '#c9855e', '#a8583f'], roofs: ['#5a4632', '#6b5236'], look: { roof: 'hip', floors: 1, windows: 1, wear: 35 }, row: [[-60, 380, 400], [440, 360, 360], [3080, 380, 400], [3780, 360, 380], [4820, 380, 400]] },
     props: [['banana', 800], ['garden', 3980], ['banana', 5320]],
-    who: { name: 'Gamelanista', breed: 'humano-homem', lines: ['Aqui ninguém toca a melodia inteira. Cada um sabe metade.', 'Tua batida cai no buraco da minha.', 'Sozinha, eu te acompanho. Em duas, cada uma fica com um lado.'], barks: ['Não me siga. Me complete.', 'O teu silêncio é a minha nota.'] },
+    who: { name: 'Gamelanista', breed: 'humano-homem', lines: ['A melodia vai e volta que nem uma bola. Uma nota é tua, a outra é minha.', 'Quando a bola chegar do teu lado, bate nela.', 'Sozinha, eu fico do outro lado. Em duas, cada uma cuida do seu.'], barks: ['Não corre atrás. Espera chegar.', 'O teu silêncio é a minha nota.'] },
     zone: { root: 61, bpm: 100, color: '#e9c46a' }, mountains: { ranges: 3, height: 130, rough: 20, tint: '#4f7f78', tintAmount: 60, shape: 44 },
   },
 ]
@@ -199,10 +200,13 @@ export function lessonPhaseLayout(p: LessonPhase): PatioLayout {
 
   // ---------- the city: its ground, the houses across, what grows there ----------
   add('ground', { x: -700, y: G, w: WIDTH + 1400, h: 90, layer: 'back', solid: false, hard: false, params: { surface: { style: p.ground, points: FLAT, ...(p.rails ? { rails: true } : {}) } } })
-  p.houses?.row.forEach(([x, hw, hh, more], i) => add('house', { x, y: G + 4 - hh, w: hw, h: hh, layer: 'back', solid: false, depth: p.houses!.depth, params: { house: {
+  // where a house or a tree is seen from the middle of the game: the farther back, the less it moves away
+  const behind = (x: number, hw: number, depth: number) => { const at = LESSON_GAME_X + (x - LESSON_GAME_X) * (1 - depth); return at < LESSON_GAME_X + w / 2 + 30 && at + hw > LESSON_GAME_X - w / 2 - 30 }
+  p.houses?.row.forEach(([x, hw, hh, more], i) => (p.open && behind(x, hw, p.houses!.depth)) || add('house', { x, y: G + 4 - hh, w: hw, h: hh, layer: 'back', solid: false, depth: p.houses!.depth, params: { house: {
     ...housePreset(p.houses!.style, 1700 + i * 17), wall: p.houses!.walls[i % p.houses!.walls.length], roofColor: p.houses!.roofs[i % p.houses!.roofs.length], doorPosition: (['left', 'center', 'right'] as const)[i % 3], ...p.houses!.look, ...more } as HouseParams } }))
   p.trees?.forEach(([style, cx, k, depth = 0], i) => {
     const seed = 31 + i, size = treeDraftSize({ style, seed })
+    if (p.open && behind(cx - size.w * k / 2, size.w * k, depth)) return
     add('tree', { x: cx - size.w * k / 2, y: G + 8 - size.h * k, w: size.w * k, h: size.h * k, layer: 'back', depth, params: { tree: { ...treePreset(style, seed), climbTrunk: false, walkBranches: false, walkCrown: false } } })
   })
   p.props?.forEach(([style, cx]) => { const s = FARM_PROP_SIZE[style]; add('farmprop', { x: cx - s.w / 2, y: G + 4 - s.h, w: s.w, h: s.h, layer: 'back', params: { farmProp: { style, flip: false } } }) })
